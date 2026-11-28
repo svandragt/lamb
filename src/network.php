@@ -132,12 +132,17 @@ function crawl_feeds(callable $output, ?array $feeds = null, ?callable $crawler 
 }
 
 /**
- * Registers the feed reader's hooks. Called once per request from index.php.
+ * Registers the feed reader's hooks, once per process. Called from index.php.
  *
  * @return void
  */
 function register_hooks(): void
 {
+    static $registered = false;
+    if ($registered) {
+        return;
+    }
+    $registered = true;
     Hooks\add_action('cron.fetch', static function (callable $output): void {
         crawl_feeds($output);
     });

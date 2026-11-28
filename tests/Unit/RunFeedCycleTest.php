@@ -236,6 +236,50 @@ class RunFeedCycleTest extends TestCase
             \Lamb\Hooks\reset('cron.fetch');
         }
 
-        $this->assertSame(['fetched' . PHP_EOL, ''], $lines);
+        $this->assertSame(['fetched' . PHP_EOL, 'Feed fetch failed; see the PHP error log.' . PHP_EOL, ''], $lines);
+    }
+
+    public function testAFetchPhaseThatThrowsIsReportedInTheOutput(): void
+    {
+        $lines = [];
+        \Lamb\Hooks\add_action('cron.fetch', function (): void {
+            throw new \RuntimeException('database is locked');
+        });
+
+        $log = ini_set('error_log', '/dev/null');
+        try {
+            run_feed_cycle(
+                module_drain: $this->noopModuleDrain(),
+                webmention_drain: $this->noopWebmentionDrain(),
+                advance_watermark: function (): void {
+                },
+                output: $this->collectingOutput($lines)
+            );
+        } finally {
+            if ($log !== false) {
+                ini_set('error_log', $log);
+            }
+            \Lamb\Hooks\reset('cron.fetch');
+        }
+
+        $this->assertContains('Feed fetch failed; see the PHP error log.' . PHP_EOL, $lines);
+    }
+
+    public function testRegisterHooksWiresTheCrawlToCronFetchOnce(): void
+    {
+        global $config;
+        $saved = $config;
+        $config = ['feeds' => []];
+        $lines = [];
+        try {
+            \Lamb\Network\register_hooks();
+            \Lamb\Network\register_hooks();
+            \Lamb\Hooks\do_action_safely('cron.fetch', $this->collectingOutput($lines));
+        } finally {
+            $config = $saved;
+            \Lamb\Hooks\reset('cron.fetch');
+        }
+
+        $this->assertSame(['Updating feeds...' . PHP_EOL], $lines);
     }
 }

@@ -75,9 +75,9 @@ function webmention_line(array $sent): string
  * Extracted from process_feeds() so the run's orchestration is unit-testable —
  * process_feeds() itself is not, because it sends a header, takes a file lock
  * and ends in exit()/die(). Every collaborator is injectable so a test drives
- * the loop and drains without touching the network; real /_cron requests get
- * the production collaborators from the defaults, and the output is byte-for-byte
- * what process_feeds() emitted inline before.
+ * the phases without touching the network; real /_cron requests get the
+ * production collaborators from the defaults. The feed crawl's own due checks
+ * use Network\crawl_feeds()'s clock, not this one.
  *
  * The watermark advance and both drains run in a `finally`, so a feed that fails
  * — or the fetch phase throwing outright — can never starve webmention/WebSub
@@ -94,7 +94,7 @@ function webmention_line(array $sent): string
  * @param callable(int): void|null $advance_watermark Persists the run timestamp
  *        (default writes the last_processed_date option).
  * @param callable(string): void|null $output Output sink (default echo).
- * @param callable(): int|null $clock Current Unix timestamp (default time()).
+ * @param callable(): int|null $clock The run timestamp for the watermark (default time()).
  * @return void
  */
 function run_feed_cycle(
@@ -105,7 +105,13 @@ function run_feed_cycle(
     ?callable $output = null,
     ?callable $clock = null
 ): void {
-    $fetch ??= static fn(callable $output) => \Lamb\Hooks\do_action_safely('cron.fetch', $output);
+    $fetch ??= static function (callable $output): void {
+        // A crawl that threw is logged by do_action_safely(); say so in the reply
+        // too, so the scheduler's log shows the run was cut short.
+        if (\Lamb\Hooks\do_action_safely('cron.fetch', $output) > 0) {
+            $output('Feed fetch failed; see the PHP error log.' . PHP_EOL);
+        }
+    };
     $module_drain ??= static fn(callable $output) => run_cron_hooks($output);
     $webmention_drain ??= static fn(): array => \Lamb\Webmention\process_outbound();
     $output ??= static function (string $line): void {
