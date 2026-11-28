@@ -6,15 +6,15 @@ use PHPUnit\Framework\TestCase;
 use SimplePie\Item as SimplePieItem;
 use RedBeanPHP\R;
 
-use function Lamb\Network\acquire_cron_lock;
+use function Lamb\Cron\acquire_cron_lock;
 use function Lamb\Network\attributed_content;
-use function Lamb\Network\count_line;
+use function Lamb\Cron\count_line;
 use function Lamb\Network\crawl_line;
-use function Lamb\Network\cron_run_due;
+use function Lamb\Cron\cron_run_due;
 use function Lamb\Network\feed_fetch_due;
 use function Lamb\Network\get_structured_content;
-use function Lamb\Network\purge_deleted_posts;
-use function Lamb\Network\webmention_line;
+use function Lamb\Cron\purge_deleted_posts;
+use function Lamb\Cron\webmention_line;
 use function Lamb\Post\parse_matter;
 
 class NetworkTest extends TestCase

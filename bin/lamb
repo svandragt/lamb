@@ -194,8 +194,8 @@ if ($command === 'migrate') {
     // migrations once the code changes. A dry run writes nothing, so it takes
     // no lock. A lock file this user cannot open and a held lock both exit 3:
     // nothing ran here, and the site's next /_cron request will migrate.
-    $lock_path = Network\cron_lock_path($data_dir);
-    $lock = $dry_run ? null : Network\acquire_cron_lock($lock_path);
+    $lock_path = Cron\cron_lock_path($data_dir);
+    $lock = $dry_run ? null : Cron\acquire_cron_lock($lock_path);
     if ($lock === false) {
         fwrite(STDERR, "bin/lamb: cannot take the lock on $lock_path, so no migration ran. Is the data directory writable, and does its filesystem support file locks? The site's next /_cron request runs the migrations.\n");
         exit(3);

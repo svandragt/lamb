@@ -42,6 +42,7 @@
         },
         "files": [
             "src/constants.php",
+            "src/cron.php",
             "src/bootstrap.php",
             "src/config.php",
             "src/export.php",

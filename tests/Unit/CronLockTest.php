@@ -5,8 +5,8 @@ namespace Tests\Unit;
 use PHPUnit\Framework\TestCase;
 
 use function Lamb\Bootstrap\data_dir;
-use function Lamb\Network\acquire_cron_lock;
-use function Lamb\Network\cron_lock_path;
+use function Lamb\Cron\acquire_cron_lock;
+use function Lamb\Cron\cron_lock_path;
 
 /**
  * The /_cron lock has to live in the install's own data directory. It used to

@@ -6,7 +6,7 @@ use PHPUnit\Framework\TestCase;
 use RedBeanPHP\R;
 
 use function Lamb\Network\feed_status_bean;
-use function Lamb\Network\run_feed_cycle;
+use function Lamb\Cron\run_feed_cycle;
 
 /**
  * process_feeds() cannot be unit-tested directly — it calls header(), takes a

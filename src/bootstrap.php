@@ -941,7 +941,7 @@ function run_pending_data_migrations(?int $now = null): array
 
         $failure = get_option(DATA_MIGRATION_FAILED_OPTION, '');
         [$failed_at, $failed_marker] = array_pad(explode(' ', (string) $failure->value, 2), 2, '');
-        if ($failed_marker === $marker && !\Lamb\Network\cron_run_due((int) $failed_at, $now)) {
+        if ($failed_marker === $marker && !\Lamb\Cron\cron_run_due((int) $failed_at, $now)) {
             return ['result' => 'failed', 'lines' => ['The last data migration failed, see the error log. The next attempt is due after a minute.']];
         }
 

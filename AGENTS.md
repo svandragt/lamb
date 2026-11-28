@@ -188,7 +188,8 @@ lamb/
 │   ├── security.php      # require_login(), require_csrf()
 │   ├── theme.php         # Template helpers, part(); more helpers in theme/
 │   ├── theme/            # Theme helper split: assets.php (styles/scripts), formatting.php (escape, human_time), meta.php (opengraph, titles)
-│   ├── network.php       # Feed ingestion cron orchestrator (_cron route); helpers split into network/
+│   ├── cron.php          # The /_cron run: lock, rate limit, migrations, housekeeping, feed crawl, notification drains
+│   ├── network.php       # Crawling one feed; the rest of the feed reader is split into network/
 │   ├── network/          # Feed ingestion split: sources.php (config/SimplePie/RSS crawl), json_feed.php (JSON Feed parse + adapter), ingest.php (item→post pipeline), status.php (feedstatus health bean)
 │   ├── http.php          # get_request_uri(); shared HTTP client: fetch(), parse_status_line()
 │   ├── webmention.php    # Webmention receiving + outbound sending queue (via /_cron)
@@ -246,6 +247,7 @@ Each file declares a namespace; functions are called with the namespace prefix:
 | `highlight.php` | `Lamb\Highlight` |
 | `http.php` | `Lamb\Http` |
 | `lamb.php` | `Lamb` |
+| `cron.php` | `Lamb\Cron` |
 | `network.php` + `network/*.php` | `Lamb\Network` |
 | `post.php` | `Lamb\Post` |
 | `response.php` + `response/*.php` | `Lamb\Response` |
@@ -560,7 +562,7 @@ Parts you rarely need to override: `edit.php`, `login.php`, `settings.php`, `404
 
 ### Feed Ingestion (Cron)
 
-`GET /_cron` triggers `Network\process_feeds()`. After it takes the cron lock, and before the rate-limit check, it runs the data migrations when the code has changed (see Data migrations above). It then reads `[feeds]` from config, fetches each RSS/Atom feed via SimplePie, and creates/updates posts. Rate-limited: minimum 1 minute between full runs, 30 minutes per feed. Feed items get a `feeditem_uuid` (md5 of feed name + item ID) for deduplication. Before the crawl, the run queues webmentions for posts still marked `webmentions_pending` (`Webmention\enqueue_pending_posts()`, at most `ENQUEUE_SWEEP_LIMIT` per run). `Post\save()` writes a random token to the column on a `notify` save of a post that sends webmentions (`is_notifiable()`: not a draft, not a feed item), in the same transaction as the row. `enqueue_for_post()` clears it, only while the row still holds the token its bean carries, in the same transaction as the rows it queues (`enqueue_outbound()`'s `$claim` callback, which also makes a call with a stale token write nothing), so a `post.published` queueing that failed (a publish or an edit) is retried and a slow queueing of an earlier save cannot clear a later save's mark. The sweep reads only the ids up front and each post just before queueing it. Imports and checkbox toggles do not notify, so they never set it. The same run also drains the outbound webmention queue via `Webmention\process_outbound()`.
+`GET /_cron` triggers `Cron\process_feeds()` (`src/cron.php`). After it takes the cron lock, and before the rate-limit check, it runs the data migrations when the code has changed (see Data migrations above). It then reads `[feeds]` from config, fetches each RSS/Atom feed via SimplePie, and creates/updates posts. Rate-limited: minimum 1 minute between full runs, 30 minutes per feed. Feed items get a `feeditem_uuid` (md5 of feed name + item ID) for deduplication. Before the crawl, the run queues webmentions for posts still marked `webmentions_pending` (`Webmention\enqueue_pending_posts()`, at most `ENQUEUE_SWEEP_LIMIT` per run). `Post\save()` writes a random token to the column on a `notify` save of a post that sends webmentions (`is_notifiable()`: not a draft, not a feed item), in the same transaction as the row. `enqueue_for_post()` clears it, only while the row still holds the token its bean carries, in the same transaction as the rows it queues (`enqueue_outbound()`'s `$claim` callback, which also makes a call with a stale token write nothing), so a `post.published` queueing that failed (a publish or an edit) is retried and a slow queueing of an earlier save cannot clear a later save's mark. The sweep reads only the ids up front and each post just before queueing it. Imports and checkbox toggles do not notify, so they never set it. The same run also drains the outbound webmention queue via `Webmention\process_outbound()`.
 
 ### IndieWeb Endpoints
 

@@ -13,13 +13,16 @@ namespaces — callers don't care which file a function lives in):
 
 | File | Responsibility |
 |------|----------------|
-| `../network.php` | `/_cron` orchestrator: lock, rate-limit, maintenance steps, per-feed dispatch, output lines |
+| `../network.php` | Crawling one feed (`crawl_feed()`, `crawl_feed_guarded()`), the per-feed fetch window, its output line |
+| `../cron.php` (`Lamb\Cron`, core) | The `/_cron` run: lock, rate limit, maintenance steps, per-feed dispatch, output lines |
 | `sources.php` | Feed config, SimplePie setup, the SSRF/body-cap-hardened `SafeFile` fetch class |
 | `json_feed.php` | JSON Feed (jsonfeed.org) detection, parsing, and the `JsonFeedItem` adapter |
 | `ingest.php` | Turning a feed item into a post: dedup, watermark decisions, slug, citation |
 | `status.php` | The per-feed `feedstatus` health bean (read by the Logs tab) |
 
-The `/_cron` route is registered centrally in `Lamb\Route\register_app_routes()`.
+The `/_cron` route is registered centrally in `Lamb\Route\register_app_routes()`. The
+sections below on the run (lock, rate limit, migrations, finishing the run) describe
+`src/cron.php`.
 
 ## The run — trigger, lock, rate-limit
 

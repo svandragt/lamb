@@ -22,7 +22,7 @@ use Symfony\Component\Process\Process;
  * `$query` is the request's query string, which PHP would put into $_GET. A `uri` that carries
  * a query string supplies it instead; passing a different `$query` as well throws.
  *
- * The CLI ignores header(), so the child records the headers that code in `Lamb\Network` sets,
+ * The CLI ignores header(), so the child records the headers that code in `Lamb\Cron` sets,
  * each with the number of bytes the request had printed by then.
  *
  * The CLI also keeps no response cookies. The child therefore defines Lamb\Response\setcookie(),
@@ -70,7 +70,7 @@ final class CronProbe
      *     root_url: string|null
      * } What the client received, what the request printed after fastcgi_finish_request() (always
      *     '' without `$fastcgi`), what PHP and error_log() wrote to stderr, the exit code, the HTTP
-     *     response code, the headers set from `Lamb\Network` with the bytes printed before each, the
+     *     response code, the headers set from `Lamb\Cron` with the bytes printed before each, the
      *     cookies Lamb set, the session (whether the request started one, and the Secure attribute
      *     its cookie gets) and the ROOT_URL that absolute links are built from.
      */
@@ -204,7 +204,7 @@ namespace {
 
         return $chunk;
     }, 1);
-    eval('namespace Lamb\Network; function header(string $header, bool $replace = true, int $response_code = 0): void { '
+    eval('namespace Lamb\Cron; function header(string $header, bool $replace = true, int $response_code = 0): void { '
         . '$GLOBALS["lamb_probe_headers"][] = [$header, $GLOBALS["lamb_probe_printed"]]; \header($header, $replace, $response_code); }');
 
     register_shutdown_function(function () {
