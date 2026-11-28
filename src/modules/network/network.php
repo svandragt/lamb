@@ -8,7 +8,7 @@ use function Lamb\Cron\feed_fetch_due;
 
 // MINUTE_IN_SECONDS is defined in constants.php
 //
-// Feed ingestion is split across src/network/ (all in this namespace):
+// Feed ingestion is split across src/modules/network/ (all in this namespace):
 //   - sources.php   feed config, SimplePie setup, RSS/Atom crawl recording
 //   - json_feed.php JSON Feed (jsonfeed.org) detection, parsing and adapter
 //   - ingest.php    turning a feed item into a post (dedup, slug, citation)
@@ -118,8 +118,8 @@ function crawl_feeds(callable $output, ?array $feeds = null, ?callable $crawler 
 }
 
 /**
- * Registers the feed reader's hooks. Calling it again adds nothing, so a test
- * can re-register after resetting the hooks.
+ * Registers the feed reader's hooks (from module.php). Calling it again adds
+ * nothing, so a test can re-register after resetting the hooks.
  *
  * @return void
  */

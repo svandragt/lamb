@@ -924,7 +924,7 @@ function data_migration_result_line(string $result): string
  *
  * The caller must hold the cron lock. Any failure, a database error while reading
  * the option included, is logged and returned as `failed`, not thrown, and leaves
- * the marker alone. The retry rules are in src/network/README.md ("Data migrations
+ * the marker alone. The retry rules are in src/cron/README.md ("Data migrations
  * after an upgrade").
  *
  * @param int|null $now Unix time; null means now.

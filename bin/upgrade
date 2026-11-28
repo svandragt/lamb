@@ -85,7 +85,7 @@ new_marker=$(bin/lamb marker code 2>/dev/null) || new_marker=""
 # refusal, held or unopenable lock), so the site migrates through /_cron?migrations
 # as the database's owner. Any other nonzero exit is a failed migration. Migrations
 # only move forward, so this script never prints a rollback hint for them.
-# See src/network/README.md ("Data migrations after an upgrade").
+# See src/cron/README.md ("Data migrations after an upgrade").
 migrate_log=$(mktemp "${TMPDIR:-/tmp}/lamb-upgrade-migrate.XXXXXX")
 trap 'rm -f "$migrate_log"' EXIT
 migrate_status=0

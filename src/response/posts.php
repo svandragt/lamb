@@ -426,7 +426,7 @@ function redirect_edited(): void
  *
  * Posts that did not originate from a feed (`feeditem_uuid` empty) are left
  * untouched. This is the response-side half of the `feed_locked` invariant; see
- * ../network/README.md ("The watermark model") for why it exists and how the
+ * ../modules/network/README.md ("The watermark model") for why it exists and how the
  * crawl side reads it.
  *
  * @param OODBBean $bean The post being saved.

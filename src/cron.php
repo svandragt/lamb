@@ -11,8 +11,8 @@ use function Lamb\set_option;
 // The /_cron run: its lock, its rate limit, the data migrations it triggers,
 // and the housekeeping and notification steps around the feed crawl, plus the
 // per-fetch window (feed_fetch_due()) that the feed reader and SocialSpec's
-// following-list refresh share. The feed reader itself lives in src/network.php
-// and src/network/.
+// following-list refresh share. The feed reader itself is the network module
+// (src/modules/network/). See cron/README.md for the run's design.
 //
 // MINUTE_IN_SECONDS is defined in constants.php. The `/_cron` route is
 // registered centrally in Lamb\Route\register_app_routes().
@@ -167,7 +167,7 @@ function run_cron_hooks(callable $output): void
 /**
  * The /_cron route: takes the lock, runs pending data migrations, then (when a
  * run is due) the housekeeping steps and run_feed_cycle(), and ends the request.
- * The name predates the move out of src/network.php. See network/README.md for
+ * The name predates the move out of src/network.php. See cron/README.md for
  * the run's design.
  *
  * @return void Never returns: it ends the request with exit().
@@ -184,7 +184,7 @@ function run_cron_hooks(callable $output): void
     // below, and because the watermark is unwritten the next run walks the same
     // feeds and dies the same way — webmentions then never deliver. Raise the
     // limit so a normal run (each fetch bounded to FEED_FETCH_TIMEOUT) finishes
-    // well within it. See network/README.md ("Finishing the run").
+    // well within it. See cron/README.md ("Finishing the run").
     //
     // A finite cap, not 0: the run holds the cron flock until the process ends,
     // so an unbounded run that wedged would leave every later /_cron stuck on
@@ -198,7 +198,7 @@ function run_cron_hooks(callable $output): void
     // Serialise overlapping runs before anything else: /_cron is unauthenticated
     // and the rate-limit watermark is only written after all work finishes, so a
     // concurrent burst without this lock would run in parallel on the same stale
-    // watermark. See network/README.md ("The run") for what that duplicates.
+    // watermark. See cron/README.md ("The run") for what that duplicates.
     $lock = acquire_cron_lock();
     if ($lock === false) {
         http_response_code(500);
@@ -220,7 +220,7 @@ function run_cron_hooks(callable $output): void
     foreach ($migration['lines'] as $line) {
         echo $line . PHP_EOL;
     }
-    // See network/README.md ("Data migrations after an upgrade") for why each of these ends the run.
+    // See cron/README.md ("Data migrations after an upgrade") for why each of these ends the run.
     if ($result === 'failed' || isset($_GET['migrations'])) {
         exit;
     }
@@ -279,7 +279,7 @@ function cron_lock_path(?string $data_dir = null): string
  *
  * The two failure modes are kept apart deliberately — a lock file that cannot
  * be *opened* is a broken install (false), not another run in progress (null);
- * collapsing them once silently stopped every cron run. See network/README.md
+ * collapsing them once silently stopped every cron run. See cron/README.md
  * ("The run").
  *
  * A file that cannot be opened for writing is opened read-only: flock() needs no

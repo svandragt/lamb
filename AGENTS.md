@@ -189,8 +189,7 @@ lamb/
 │   ├── theme.php         # Template helpers, part(); more helpers in theme/
 │   ├── theme/            # Theme helper split: assets.php (styles/scripts), formatting.php (escape, human_time), meta.php (opengraph, titles)
 │   ├── cron.php          # The /_cron run: lock, rate limit, migrations, housekeeping, feed crawl, notification drains
-│   ├── network.php       # Crawling one feed; the rest of the feed reader is split into network/
-│   ├── network/          # Feed ingestion split: sources.php (config/SimplePie/RSS crawl), json_feed.php (JSON Feed parse + adapter), ingest.php (item→post pipeline), status.php (feedstatus health bean)
+│   ├── cron/             # README.md only: the design of the /_cron run (cron.php)
 │   ├── http.php          # get_request_uri(); shared HTTP client: fetch(), parse_status_line()
 │   ├── webmention.php    # Webmention receiving + outbound sending queue (via /_cron)
 │   ├── hooks.php         # Hook API (actions, filters, module loader)
@@ -198,6 +197,7 @@ lamb/
 │   │   ├── highlight/    # Syntax highlighting of fenced code blocks (Phiki)
 │   │   ├── known/        # Known (RSS export) import source for bin/lamb import
 │   │   ├── micropub/     # Micropub endpoint (taproot/micropub-adapter subclass) + media endpoint
+│   │   ├── network/      # The feed reader: network.php (crawl, hook callbacks), sources.php (config/SimplePie), json_feed.php (JSON Feed), ingest.php (item→post), status.php (feedstatus health bean)
 │   │   ├── wordpress/    # WordPress (WXR) import source for bin/lamb import
 │   │   └── websub/       # WebSub hub pings on publish, hub links in the feeds
 │   ├── highlight.php     # Extracts/restores fenced code blocks around hashtag linking
@@ -248,7 +248,6 @@ Each file declares a namespace; functions are called with the namespace prefix:
 | `highlight.php` | `Lamb\Highlight` |
 | `http.php` | `Lamb\Http` |
 | `lamb.php` | `Lamb` |
-| `network.php` + `network/*.php` | `Lamb\Network` |
 | `post.php` | `Lamb\Post` |
 | `response.php` + `response/*.php` | `Lamb\Response` |
 | `restore.php` | `Lamb\Restore` |
@@ -260,10 +259,11 @@ Each file declares a namespace; functions are called with the namespace prefix:
 | `modules/highlight/*.php` | `Lamb\Highlight` |
 | `modules/known/*.php` | `Lamb\Known` |
 | `modules/micropub/*.php` | `Lamb\Micropub` |
+| `modules/network/*.php` | `Lamb\Network` |
 | `modules/websub/*.php` | `Lamb\Websub` |
 | `modules/wordpress/*.php` | `Lamb\WordPress` |
 
-`response/`, `theme/` and `network/` are namespace splits, not new namespaces: each file inside declares the parent's namespace, so callers don't care which file a function lives in.
+`response/`, `theme/` and `modules/network/` are namespace splits, not new namespaces: each file inside declares the parent's namespace, so callers don't care which file a function lives in.
 
 `modules/known/known.php` and `modules/wordpress/wordpress.php` are thin sources over `Lamb\Import\import_item()`, which holds the one shared pipeline body (dedup, HTML prep, markdown conversion, save, redirects). A new importer adds a source array of callables (`uuid`, `allowed_types`, `title`, `slug`, `dom_pass`, `markdown`, `tags`, `finalize_markdown`, `store_redirects`) passed to that shared function — never a copy of `import_item()` itself.
 
@@ -631,9 +631,9 @@ A rationale that runs to a paragraph and explains a *subsystem* rather than a
 single function is documentation. Put it in the module's README
 (`src/<module>/README.md`) and leave a one-line pointer on the symbol
 (`// SSRF model: see network/README.md`), so a design essay lives in one place
-instead of being restated across every function it touches. `src/network/` is
-the first module to follow this; see its `README.md` and the `2026-08-21`
-decision log entry.
+instead of being restated across every function it touches. The feed reader
+(now `src/modules/network/`) was the first to follow this; see its `README.md`
+and the `2026-08-21` decision log entry.
 
 Inline `//` rationale stays scarce — around **8% of non-docblock lines**.
 
