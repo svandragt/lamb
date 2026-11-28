@@ -1,0 +1,1 @@
+- When the feed crawl fails partway, the scheduled tasks (`/_cron`) now finish their other steps and say "Feed fetch failed; see the PHP error log." instead of ending with a server error.
