@@ -299,7 +299,24 @@ class RunFeedCycleTest extends TestCase
         $this->assertSame(2, $again, 'prune and crawl, registered again after the reset');
     }
 
-    public function testAFailingPruneDoesNotStopTheCrawl(): void
+    public function testRegisterHooksRunsThePruneAsItsOwnCallbackBeforeTheCrawl(): void
+    {
+        try {
+            \Lamb\Hooks\reset('cron.fetch');
+            \Lamb\Network\register_hooks();
+            $callbacks = \Lamb\Hooks\callbacks('cron.fetch');
+        } finally {
+            foreach (['cron.fetch', 'data.migrate', 'settings.data'] as $hook) {
+                \Lamb\Hooks\reset($hook);
+            }
+        }
+
+        // Separate callbacks, prune first: do_action_safely() isolates each, so a
+        // failing prune (next test) cannot stop the crawl.
+        $this->assertSame(['Lamb\\Network\\prune_step', 'Lamb\\Network\\crawl_feeds'], $callbacks);
+    }
+
+    public function testAThrowingEarlierFetchCallbackDoesNotStopTheCrawl(): void
     {
         $lines = [];
         \Lamb\Hooks\add('cron.fetch', function (): void {
