@@ -7,6 +7,7 @@ use RedBeanPHP\R;
 use SimplePie\Item as SimplePieItem;
 use Symfony\Component\Process\Process;
 
+use function Lamb\Network\feed_fields;
 use function Lamb\Post\populate_bean;
 
 /**
@@ -40,7 +41,7 @@ class FeedDraftEditTest extends TestCase
 
         $body = "---\ntitle: Hello feed\n---\n\nSee [elsewhere](https://other.example/a).";
 
-        return populate_bean($body, $item, 'TestBlog')->body;
+        return populate_bean($body, feed_fields($item), 'TestBlog')->body;
     }
 
     public function testEditingAFeedDraftWithoutTouchingItsFrontMatterKeepsItADraft(): void

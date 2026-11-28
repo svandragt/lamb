@@ -18,7 +18,6 @@ use function Lamb\get_tags;
 use function Lamb\Config\author_name;
 use function Lamb\Config\is_menu_item;
 use function Lamb\Http\is_valid_http_url;
-use function Lamb\Network\get_feeds;
 use function Lamb\permalink;
 use function Lamb\permalink_path;
 use function Lamb\Post\body_has_tag;
@@ -359,10 +358,14 @@ function title_link(OODBBean $bean): string
  */
 function link_source(OODBBean $bean): string
 {
+    global $config;
+
     if (!isset($bean->feed_name)) {
         return '';
     }
-    $feeds = get_feeds();
+    // Read straight from config, not the feed reader: a feed post keeps its
+    // attribution even without the reader. Only http(s) URLs pass the check below.
+    $feeds = $config['feeds'] ?? [];
 
     $url = $bean->source_url ?? $feeds[$bean->feed_name] ?? '';
 

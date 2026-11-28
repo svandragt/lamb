@@ -3,11 +3,9 @@
 namespace Lamb\Post;
 
 use Lamb\Hooks;
-use Lamb\Network\JsonFeedItem;
 use RedBeanPHP\OODBBean;
 use RedBeanPHP\R;
 use RedBeanPHP\RedException\SQL;
-use SimplePie\Item;
 use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
 
@@ -24,13 +22,15 @@ use const Lamb\HOME_SLUG;
  * Populates and returns an OODBBean instance with the given text and optional feed information.
  *
  * @param string $text The text content to be set in the bean.
- * @param Item|JsonFeedItem|null $feed_item An optional feed item to extract creation date and ID from.
+ * @param array{id: string, created: ?string, updated: ?string, permalink: ?string}|null $feed_item
+ *        An optional feed item's fields (Network\feed_fields() builds them), for
+ *        its dates, ID and permalink. Plain data, so core needs no feed library.
  * @param string|null $feed_name An optional feed name to prefix the slug and associate with the bean.
  * @param OODBBean|null $bean An optional existing bean to populate. If null, a new 'post' bean is dispensed.
  * @return OODBBean The populated bean instance.
  * @noinspection CallableParameterUseCaseInTypeContextInspection
  */
-function populate_bean(string $text, Item|JsonFeedItem|null $feed_item = null, ?string $feed_name = null, ?OODBBean $bean = null): OODBBean
+function populate_bean(string $text, ?array $feed_item = null, ?string $feed_name = null, ?OODBBean $bean = null): OODBBean
 {
     global $config;
 
@@ -54,11 +54,11 @@ function populate_bean(string $text, Item|JsonFeedItem|null $feed_item = null, ?
     $bean->updated = \Lamb\now();
     if ($feed_item) {
         if ($is_new) {
-            $bean->created = $feed_item->get_date("Y-m-d H:i:s");
+            $bean->created = $feed_item['created'];
         }
-        $bean->updated = $feed_item->get_updated_date("Y-m-d H:i:s");
+        $bean->updated = $feed_item['updated'];
         if ($feed_name) {
-            $bean->feeditem_uuid = md5($feed_name . $feed_item->get_id());
+            $bean->feeditem_uuid = md5($feed_name . $feed_item['id']);
             $bean->feed_name = $feed_name;
         }
         // A feed item's permalink is attacker-influenced (any feed the site
@@ -66,7 +66,7 @@ function populate_bean(string $text, Item|JsonFeedItem|null $feed_item = null, ?
         // by Theme\link_source() — reject anything that isn't a well-formed
         // http(s) URL so a `javascript:`/other-scheme permalink can't reach
         // that attribute unescaped for scheme.
-        $permalink = (string) $feed_item->get_permalink();
+        $permalink = (string) $feed_item['permalink'];
         $bean->source_url = is_valid_http_url($permalink) ? $permalink : null;
     }
 

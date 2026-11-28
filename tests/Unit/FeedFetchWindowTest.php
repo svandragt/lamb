@@ -7,7 +7,7 @@ use SimplePie\SimplePie;
 use Tests\Support\Filesystem;
 
 use function Lamb\Network\configure_simplepie_feed;
-use function Lamb\Network\feed_fetch_due;
+use function Lamb\Cron\feed_fetch_due;
 
 /**
  * SimplePie's own cache must not outlive the /_cron re-fetch window.

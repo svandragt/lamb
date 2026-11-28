@@ -32,6 +32,23 @@ function cron_run_due(int $last_run, int $now): bool
 }
 
 /**
+ * Whether an individual feed is due another fetch. Core because SocialSpec's
+ * following-list refresh shares the same window.
+ *
+ * Gated on the last *attempt*, not the last success, so a failing feed is retried
+ * on schedule rather than locked out — and a healthy one is not re-fetched inside
+ * the 30-minute window.
+ *
+ * @param int $last_attempt Unix timestamp of the last fetch attempt (0 = never).
+ * @param int $now          Current Unix timestamp.
+ * @return bool
+ */
+function feed_fetch_due(int $last_attempt, int $now): bool
+{
+    return ($now - $last_attempt) >= FEED_FETCH_INTERVAL;
+}
+
+/**
  * A maintenance report line, or '' when the count is zero.
  *
  * The cron output stays quiet about work that did not happen, so every

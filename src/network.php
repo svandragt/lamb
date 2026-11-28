@@ -4,6 +4,8 @@ namespace Lamb\Network;
 
 use Lamb\Hooks;
 
+use function Lamb\Cron\feed_fetch_due;
+
 // MINUTE_IN_SECONDS is defined in constants.php
 //
 // Feed ingestion is split across src/network/ (all in this namespace):
@@ -13,22 +15,6 @@ use Lamb\Hooks;
 //   - status.php    the per-feed `feedstatus` health bean (read by the Logs tab)
 //
 // The /_cron run that drives the crawl is in src/cron.php (Lamb\Cron).
-
-/**
- * Whether an individual feed is due another fetch.
- *
- * Gated on the last *attempt*, not the last success, so a failing feed is retried
- * on schedule rather than locked out — and a healthy one is not re-fetched inside
- * the 30-minute window.
- *
- * @param int $last_attempt Unix timestamp of the last fetch attempt (0 = never).
- * @param int $now          Current Unix timestamp.
- * @return bool
- */
-function feed_fetch_due(int $last_attempt, int $now): bool
-{
-    return ($now - $last_attempt) >= FEED_FETCH_INTERVAL;
-}
 
 /**
  * The per-feed outcome line for the cron output.

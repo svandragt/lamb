@@ -8,7 +8,7 @@ use SimplePie\Item as SimplePieItem;
 use SimplePie\SimplePie;
 
 use function Lamb\Network\begin_crawl;
-use function Lamb\Network\feed_fetch_due;
+use function Lamb\Cron\feed_fetch_due;
 use function Lamb\Network\feed_status_bean;
 use function Lamb\Network\get_feed_statuses;
 use function Lamb\Network\migrate_feed_watermarks;

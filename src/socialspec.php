@@ -22,7 +22,7 @@ use Symfony\Component\Yaml\Yaml;
 use function Lamb\Config\author_display_name;
 use function Lamb\Http\fetch_guarded;
 use function Lamb\Http\is_valid_http_url;
-use function Lamb\Network\feed_fetch_due;
+use function Lamb\Cron\feed_fetch_due;
 use function Lamb\Post\parse_matter;
 use function Lamb\Post\split_frontmatter;
 
