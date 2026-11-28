@@ -16,14 +16,26 @@ use function Lamb\Route\register_route;
 
 class HooksTest extends TestCase
 {
+    /** @var array<string, string|null> */
+    private array $savedModules;
+
+    /** @var array<string, true> */
+    private array $savedRenders;
+
     protected function setUp(): void
     {
         reset();
+        $this->savedModules = \Lamb\Hooks\module_registry();
+        $this->savedRenders = \Lamb\Hooks\render_module_registry();
     }
 
     protected function tearDown(): void
     {
         reset();
+        $modules = &\Lamb\Hooks\module_registry();
+        $modules = $this->savedModules;
+        $renders = &\Lamb\Hooks\render_module_registry();
+        $renders = $this->savedRenders;
     }
 
     public function testActionsRunByPriorityThenRegistrationOrder(): void
