@@ -99,6 +99,7 @@ class FeedStatusTest extends TestCase
         $this->assertSame(1, $count);
         $bean = feed_status_bean('TestBlog', 'https://testblog.example.com/feed');
         $this->assertSame(1700000000, (int)$bean->last_success);
+        $this->assertSame(1700000000, (int)$bean->last_item_date, 'the create/skip mark, so trashed entries stay gone');
     }
 
     public function testMigrateFeedWatermarksDryRunChangesNothing(): void

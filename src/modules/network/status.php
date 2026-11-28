@@ -78,6 +78,11 @@ function migrate_feed_watermarks(array $feeds, bool $dry_run = false): int
         }
         $bean = feed_status_bean((string) $name, (string) $url);
         $bean->last_success = (int) $legacy->value;
+        // The create/skip decision reads last_item_date. Left at 0, the first crawl
+        // would treat every entry still in the feed as new and re-create posts the
+        // author trashed. The legacy crawl time is at least as new as any entry seen
+        // then. See README.md ("The watermark model").
+        $bean->last_item_date = (int) $legacy->value;
         R::store($bean);
     }
 

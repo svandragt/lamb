@@ -145,8 +145,9 @@ Config is the source of truth for *which* feeds exist; `feedstatus` records only
 crawl *health*, keyed by `md5(name . url)`. Beans are created lazily
 (`feed_status_bean()`, which starts every timestamp at 0). The one-time
 `migrate_feed_watermarks()` data migration copies a legacy
-`last_processed_date_<key>` option into a new bean's `last_success`; the
-create/skip decision reads `last_item_date`, not `last_success`. Beans are
+`last_processed_date_<key>` option into a new bean's `last_success` and
+`last_item_date`, the create/skip mark, so the first crawl after the upgrade does
+not re-create entries the author trashed. Beans are
 pruned when their feed leaves config
 (`prune_feed_status()`, at the start of the feed reader's `cron.fetch` step).
 `get_feed_statuses()` returns a zeroed row for never-crawled feeds so the Logs
