@@ -396,7 +396,7 @@ index.php
 | `tag` | `posts`, `pagination`, `title`, `intro`, `feed_url` | — |
 | `search` | `posts`, `pagination`, `title`, `intro` | — |
 | `drafts` | `posts`, `pagination`, `title` | — |
-| `settings` | `title`, `ini_text` (the stored INI, which the form is prefilled from via `Config\settings_form_prefill()`), `theme_settings` (what `Config\theme_settings()` read from the active theme's `settings.php`), `feed_statuses`, `redirects` | `form_values` (the typed fields, on a refused save) |
+| `settings` | `title`, `ini_text` (the stored INI, which the form is prefilled from via `Config\settings_form_prefill()`), `theme_settings` (what `Config\theme_settings()` read from the active theme's `settings.php`), `redirects` | `feed_statuses` (added by the feed reader through `settings.data`), `form_values` (the typed fields, on a refused save) |
 | `mentions` | `title`, `mentions` (list of `{mention, post}`: the received webmention bean and the bean of the live post it mentions) | — |
 | `404` | `action` | — |
 

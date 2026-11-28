@@ -539,6 +539,20 @@ class ResponseHandlersTest extends TestCase
         $this->assertIsArray($result['feed_statuses']);
     }
 
+    public function testASettingsDataFilterCannotDropCoreKeys(): void
+    {
+        $_SESSION[SESSION_LOGIN] = true;
+        \Lamb\Hooks\add_filter('settings.data', fn(): array => ['my_panel' => 1]);
+        try {
+            $result = respond_settings();
+        } finally {
+            \Lamb\Hooks\reset('settings.data');
+        }
+
+        $this->assertArrayHasKey('ini_text', $result);
+        $this->assertSame(1, $result['my_panel']);
+    }
+
     // respond_drafts
 
     public function testRespondDraftsReturnsArray(): void

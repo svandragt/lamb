@@ -827,7 +827,11 @@ function migrate_data(bool $dry_run = false): array
 
     // Modules' own migrations (the feed reader's). Not fired safely on purpose: a
     // migration that throws must fail the run, as a core step does.
-    foreach (\Lamb\Hooks\apply_filters('data.migrate', [], $dry_run) as $line) {
+    $module_lines = \Lamb\Hooks\apply_filters('data.migrate', [], $dry_run);
+    if (!\Lamb\Hooks\is_string_list($module_lines)) {
+        throw new RuntimeException('A data.migrate callback returned something other than a list of strings.');
+    }
+    foreach ($module_lines as $line) {
         $lines[] = $prefix . $line;
     }
 

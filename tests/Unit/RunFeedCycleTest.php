@@ -265,24 +265,58 @@ class RunFeedCycleTest extends TestCase
         $this->assertContains('Feed fetch failed; see the PHP error log.' . PHP_EOL, $lines);
     }
 
-    public function testRegisterHooksWiresTheCrawlToCronFetchOnce(): void
+    public function testRegisterHooksWiresTheReaderOnceAndAgainAfterAReset(): void
     {
         global $config;
         $saved = $config;
         $config = ['feeds' => []];
         $lines = [];
+        $hooks = ['cron.fetch', 'data.migrate', 'settings.data'];
         try {
             \Lamb\Network\register_hooks();
             \Lamb\Network\register_hooks();
             \Lamb\Hooks\do_action_safely('cron.fetch', $this->collectingOutput($lines));
+            $migrations = \Lamb\Hooks\apply_filters('data.migrate', [], true);
+            $settings = \Lamb\Hooks\apply_filters('settings.data', ['title' => 'Settings']);
+
+            foreach ($hooks as $hook) {
+                \Lamb\Hooks\reset($hook);
+            }
+            \Lamb\Network\register_hooks();
+            $again = count(\Lamb\Hooks\callbacks('cron.fetch'));
         } finally {
             $config = $saved;
-            foreach (['cron.fetch', 'data.migrate', 'settings.data'] as $hook) {
+            foreach ($hooks as $hook) {
                 \Lamb\Hooks\reset($hook);
             }
         }
 
-        // The prune line is empty when nothing was pruned (count_line()).
-        $this->assertSame(['', 'Updating feeds...' . PHP_EOL], $lines);
+        $this->assertSame(['Updating feeds...' . PHP_EOL], $lines, 'nothing pruned prints nothing');
+        $this->assertCount(2, $migrations);
+        $this->assertStringStartsWith('migrate_feed_watermarks: would seed', $migrations[0]);
+        $this->assertStringStartsWith('migrate_feed_drafts: would add', $migrations[1]);
+        $this->assertArrayHasKey('feed_statuses', $settings);
+        $this->assertSame(2, $again, 'prune and crawl, registered again after the reset');
+    }
+
+    public function testAFailingPruneDoesNotStopTheCrawl(): void
+    {
+        $lines = [];
+        \Lamb\Hooks\add('cron.fetch', function (): void {
+            throw new \RuntimeException('locked');
+        }, \Lamb\Hooks\DEFAULT_PRIORITY - 1);
+        \Lamb\Hooks\add_action('cron.fetch', fn(callable $output) => crawl_feeds($output, []));
+
+        $log = ini_set('error_log', '/dev/null');
+        try {
+            \Lamb\Hooks\do_action_safely('cron.fetch', $this->collectingOutput($lines));
+        } finally {
+            if ($log !== false) {
+                ini_set('error_log', $log);
+            }
+            \Lamb\Hooks\reset('cron.fetch');
+        }
+
+        $this->assertSame(['Updating feeds...' . PHP_EOL], $lines);
     }
 }

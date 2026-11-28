@@ -118,37 +118,60 @@ function crawl_feeds(callable $output, ?array $feeds = null, ?callable $crawler 
 }
 
 /**
- * Registers the feed reader's hooks, once per process. Called from index.php.
+ * Registers the feed reader's hooks. Calling it again adds nothing, so a test
+ * can re-register after resetting the hooks.
  *
  * @return void
  */
 function register_hooks(): void
 {
-    static $registered = false;
-    if ($registered) {
-        return;
+    $add = static function (string $hook, callable $callback, int $priority = Hooks\DEFAULT_PRIORITY): void {
+        if (!in_array($callback, Hooks\callbacks($hook), true)) {
+            Hooks\add($hook, $callback, $priority);
+        }
+    };
+    // The prune is its own callback, first, so a failing prune cannot stop the crawl.
+    $add('cron.fetch', __NAMESPACE__ . '\\prune_step', Hooks\DEFAULT_PRIORITY - 1);
+    $add('cron.fetch', __NAMESPACE__ . '\\crawl_feeds');
+    $add('data.migrate', __NAMESPACE__ . '\\add_data_migration_lines');
+    $add('settings.data', __NAMESPACE__ . '\\add_settings_data');
+}
+
+/**
+ * The `cron.fetch` step that drops the health rows of feeds no longer in config.
+ *
+ * @param callable(string): void $output Output sink.
+ * @return void
+ */
+function prune_step(callable $output): void
+{
+    $line = \Lamb\Cron\count_line(prune_feed_status(), 'Pruned %d stale feed status row(s).');
+    if ($line !== '') {
+        $output($line);
     }
-    $registered = true;
-    Hooks\add_action('cron.fetch', static function (callable $output): void {
-        $output(\Lamb\Cron\count_line(prune_feed_status(), 'Pruned %d stale feed status row(s).'));
-        crawl_feeds($output);
-    });
-    Hooks\add_filter(
-        'data.migrate',
-        /**
-         * @param list<string> $lines
-         * @return list<string>
-         */
-        static fn(array $lines, bool $dry_run): array => [...$lines, ...data_migration_lines($dry_run)]
-    );
-    Hooks\add_filter(
-        'settings.data',
-        /**
-         * @param array<string, mixed> $data
-         * @return array<string, mixed>
-         */
-        static fn(array $data): array => [...$data, 'feed_statuses' => get_feed_statuses()]
-    );
+}
+
+/**
+ * The `data.migrate` callback: appends the feed reader's report lines.
+ *
+ * @param list<string> $lines   The lines so far.
+ * @param bool         $dry_run When true, report what would change but write nothing.
+ * @return list<string>
+ */
+function add_data_migration_lines(array $lines, bool $dry_run): array
+{
+    return [...$lines, ...data_migration_lines($dry_run)];
+}
+
+/**
+ * The `settings.data` callback: adds the Logs tab's feed health.
+ *
+ * @param array<string, mixed> $data The settings template data.
+ * @return array<string, mixed>
+ */
+function add_settings_data(array $data): array
+{
+    return [...$data, 'feed_statuses' => get_feed_statuses()];
 }
 
 /**

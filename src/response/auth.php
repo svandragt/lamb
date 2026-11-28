@@ -577,8 +577,9 @@ function respond_settings(): array
         'theme_settings' => $theme_settings,
         'redirects' => \Lamb\get_all_redirects(),
     ];
-    // Modules add their own panels' data (the feed reader's feed health).
-    $data = \Lamb\Hooks\apply_filters_safely('settings.data', $data, 'is_array');
+    // Modules add their own panels' data (the feed reader's feed health). `+`
+    // keeps core's keys, so a module can add to the page but not break it.
+    $data = $data + \Lamb\Hooks\apply_filters_safely('settings.data', $data, 'is_array');
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         Security\require_csrf();
