@@ -128,13 +128,20 @@ function register_app_routes(
     // Last, so module routes count as reserved (is_reserved_route()) and a post
     // slug cannot shadow them. A module cannot replace a core route: a module that
     // took over `login` or `settings` would lock the author out.
-    global $routes;
+    global $routes, $private_routes;
     $core_routes = $routes;
+    $core_private = $private_routes ?? [];
     Hooks\do_action('routes.register', $action, $lookup, $sublookup);
     foreach ($core_routes as $name => $route) {
-        if ($routes[$name] !== $route) {
+        $was_private = isset($core_private[$name]);
+        if (($routes[$name] ?? null) !== $route || isset($private_routes[$name]) !== $was_private) {
             error_log(sprintf('A module tried to replace the core route "%s"; kept the core route.', $name));
             $routes[$name] = $route;
+            if ($was_private) {
+                $private_routes[$name] = true;
+            } else {
+                unset($private_routes[$name]);
+            }
         }
     }
 }

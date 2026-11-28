@@ -588,7 +588,12 @@ function filter_code_block(string $block): string
         return $block;
     }
 
-    return is_string($filtered) ? $filtered : $block;
+    if (is_string($filtered)) {
+        return $filtered;
+    }
+    error_log(sprintf('render.code_block filter returned %s; expected a string.', get_debug_type($filtered)));
+
+    return $block;
 }
 
 /**

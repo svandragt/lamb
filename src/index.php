@@ -67,6 +67,7 @@ $core_link_headers = [
 $link_headers = Hooks\apply_filters('http.link_headers', $core_link_headers);
 // A filter that forgets to return its list must not drop endpoint discovery.
 if (!is_array($link_headers) || array_filter($link_headers, 'is_string') !== $link_headers) {
+    error_log('http.link_headers filter returned a non-list of strings; using the core Link headers.');
     $link_headers = $core_link_headers;
 }
 foreach ($link_headers as $link_header) {
