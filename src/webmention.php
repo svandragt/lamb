@@ -641,7 +641,7 @@ function pending_posts_query(): array
  *
  * Post\save() sets `webmentions_pending` on a notify save and emits
  * `post.published` after its commit. enqueue_for_post() clears the mark with the
- * rows it queues, but emit() only logs a subscriber's SQL failure (a locked
+ * rows it queues, but emit() only logs a subscriber's failure (a locked
  * database), so a failed queueing leaves the mark set. This sweep takes the ids
  * of the marked posts that are publicly visible (a scheduled post is picked up
  * once its time has passed), at most ENQUEUE_SWEEP_LIMIT per run, and runs

@@ -826,9 +826,10 @@ function on(string $event, callable $subscriber): void
 /**
  * Calls every subscriber registered for an event, in hook order.
  *
- * Events follow a committed write, so a subscriber that fails the database (a
- * locked file while /_cron holds it) is logged and the remaining subscribers
- * still run. Any other Throwable is a programming error and propagates.
+ * Events follow a committed write, so a subscriber that throws (a locked
+ * database while /_cron holds it, or a bug in a module) is logged and the
+ * remaining subscribers still run. Failing the request instead would report a
+ * saved post as failed, and a Micropub client would retry and post it twice.
  *
  * @param string   $event The event name to emit.
  * @param OODBBean $bean  The stored post bean to hand each subscriber.
@@ -836,20 +837,7 @@ function on(string $event, callable $subscriber): void
  */
 function emit(string $event, OODBBean $bean): void
 {
-    foreach (Hooks\callbacks($event) as $subscriber) {
-        try {
-            $subscriber($bean);
-        } catch (SQL $e) {
-            error_log(sprintf(
-                '%s subscriber failed: %s: %s in %s:%d',
-                $event,
-                $e::class,
-                $e->getMessage(),
-                $e->getFile(),
-                $e->getLine()
-            ));
-        }
-    }
+    Hooks\do_action_safely($event, $bean);
 }
 
 /**
