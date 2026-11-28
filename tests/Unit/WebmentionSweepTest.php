@@ -22,7 +22,7 @@ use const Lamb\Webmention\ENQUEUE_SWEEP_LIMIT;
 /**
  * Post\save() marks a notify save `webmentions_pending` and emits post.published
  * after its commit. The subscriber clears the mark once the webmentions are
- * queued, but emit() only logs its SQL failure (a locked database), so a failed
+ * queued, but emit() only logs its failure (a locked database), so a failed
  * queueing leaves the mark set and /_cron retries the post.
  */
 class WebmentionSweepTest extends TestCase

@@ -133,7 +133,9 @@ function register_app_routes(
     global $routes, $private_routes;
     $core_routes = $routes;
     $core_private = $private_routes ?? [];
-    Hooks\do_action('routes.register', $action, $lookup, $sublookup);
+    // Safely: this fires on every request, so a module that throws here must not
+    // take the whole site down.
+    Hooks\do_action_safely('routes.register', $action, $lookup, $sublookup);
     foreach ($core_routes as $name => $route) {
         $was_private = isset($core_private[$name]);
         if (($routes[$name] ?? null) !== $route || isset($private_routes[$name]) !== $was_private) {

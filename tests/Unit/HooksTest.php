@@ -65,6 +65,44 @@ class HooksTest extends TestCase
         $this->assertSame('x', apply_filters('unhooked', 'x'));
     }
 
+    public function testApplyFiltersSafelySkipsOnlyTheBrokenCallbacks(): void
+    {
+        add_filter('links', fn(array $l): array => [...$l, 'a']);
+        add_filter('links', fn() => throw new \RuntimeException('boom'));
+        add_filter('links', fn() => null);
+        add_filter('links', fn(array $l): array => [...$l, 'b']);
+
+        $log = ini_set('error_log', '/dev/null');
+        try {
+            $links = \Lamb\Hooks\apply_filters_safely('links', ['core'], \Lamb\Hooks\is_string_list(...));
+        } finally {
+            if ($log !== false) {
+                ini_set('error_log', $log);
+            }
+        }
+
+        $this->assertSame(['core', 'a', 'b'], $links);
+    }
+
+    public function testAThrowingRouteCallbackDoesNotBreakRouting(): void
+    {
+        global $routes;
+        add_action('routes.register', function (): void {
+            throw new \RuntimeException('broken module');
+        });
+
+        $log = ini_set('error_log', '/dev/null');
+        try {
+            register_app_routes('home');
+        } finally {
+            if ($log !== false) {
+                ini_set('error_log', $log);
+            }
+        }
+
+        $this->assertSame('Lamb\\Response\\redirect_login', $routes['login'][0]);
+    }
+
     public function testResetClearsOneHookOrAll(): void
     {
         add_action('a', fn() => null);
