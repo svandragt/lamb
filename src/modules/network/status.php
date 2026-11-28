@@ -42,10 +42,11 @@ function feed_status_bean(string $name, string $url): OODBBean
 }
 
 /**
- * One-time migration: seeds a feed's success watermark from its legacy
- * `last_processed_date_<key>` option row, so an install upgrading from before
- * the feedstatus table existed does not re-ingest every item in that feed on
- * its first crawl. feed_status_bean() used to do this itself, implicitly, the
+ * One-time migration: seeds a feed's `last_success` and `last_item_date` from
+ * its legacy `last_processed_date_<key>` option row, so an install upgrading
+ * from before the feedstatus table existed does not re-ingest every item in
+ * that feed, trashed ones included, on its first crawl (`last_item_date` is
+ * the create/skip mark). feed_status_bean() used to do this itself, implicitly, the
  * first time anything dispensed a fresh bean for the feed; it now only runs
  * from `bin/lamb migrate` (#811).
  *
