@@ -310,5 +310,8 @@ crawl *health*, keyed by `md5(name . url)`. Beans are created lazily
 (`feed_status_bean()`), seed their success watermark from any legacy
 `last_processed_date_<key>` option so upgraded installs don't re-ingest
 everything on the first run, and are pruned when their feed leaves config
-(`prune_feed_status()`). `get_feed_statuses()` returns a zeroed row for
-never-crawled feeds so the Logs tab lists them too.
+(`prune_feed_status()`, at the start of the feed reader's `cron.fetch` step).
+`get_feed_statuses()` returns a zeroed row for never-crawled feeds so the Logs
+tab lists them too; the reader adds them to the settings page through the
+`settings.data` hook. Its two data migrations (`migrate_feed_watermarks()`,
+`migrate_feed_drafts()`) run through the `data.migrate` hook.

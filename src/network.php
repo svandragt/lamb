@@ -130,6 +130,41 @@ function register_hooks(): void
     }
     $registered = true;
     Hooks\add_action('cron.fetch', static function (callable $output): void {
+        $output(\Lamb\Cron\count_line(prune_feed_status(), 'Pruned %d stale feed status row(s).'));
         crawl_feeds($output);
     });
+    Hooks\add_filter(
+        'data.migrate',
+        /**
+         * @param list<string> $lines
+         * @return list<string>
+         */
+        static fn(array $lines, bool $dry_run): array => [...$lines, ...data_migration_lines($dry_run)]
+    );
+    Hooks\add_filter(
+        'settings.data',
+        /**
+         * @param array<string, mixed> $data
+         * @return array<string, mixed>
+         */
+        static fn(array $data): array => [...$data, 'feed_statuses' => get_feed_statuses()]
+    );
+}
+
+/**
+ * The feed reader's data migrations, one report line each, for the
+ * `data.migrate` hook (Bootstrap\migrate_data() adds the dry-run prefix).
+ *
+ * @param bool $dry_run When true, report what would change but write nothing.
+ * @return list<string> The report lines.
+ */
+function data_migration_lines(bool $dry_run): array
+{
+    $count = migrate_feed_watermarks(get_feeds(), $dry_run);
+    $watermarks = 'migrate_feed_watermarks: ' . ($dry_run ? 'would seed' : 'seeded') . " $count feed(s) from their legacy watermark";
+
+    $count = migrate_feed_drafts($dry_run);
+    $drafts = 'migrate_feed_drafts: ' . ($dry_run ? 'would add' : 'added') . " draft: true to $count feed draft(s)";
+
+    return [$watermarks, $drafts];
 }

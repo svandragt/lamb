@@ -6,7 +6,6 @@ use JetBrains\PhpStorm\NoReturn;
 use RedBeanPHP\R;
 
 use function Lamb\get_option;
-use function Lamb\Network\prune_feed_status;
 use function Lamb\set_option;
 
 // The /_cron run: its lock, its rate limit, the data migrations it triggers,
@@ -235,7 +234,6 @@ function run_cron_hooks(callable $output): void
     }
 
     echo count_line(purge_deleted_posts(), 'Purged %d deleted post(s).');
-    echo count_line(prune_feed_status(), 'Pruned %d stale feed status row(s).');
     echo count_line(\Lamb\flatten_redirects(), 'Flattened %d redirect(s).');
     // Before the drain in run_feed_cycle(), so a post queued here is sent in this run.
     echo count_line(\Lamb\Webmention\enqueue_pending_posts(), 'Queued webmentions for %d post(s).');

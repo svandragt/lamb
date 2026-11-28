@@ -25,6 +25,11 @@
  *    being rendered, as `<pre><code …>…</code></pre>` HTML.
  *  - import.sources (action) — fired by bin/lamb only; call
  *    Import\register_source() here to add a `bin/lamb import` source.
+ *  - data.migrate (filter, list<string> $lines, bool $dry_run) — a module's data
+ *    migrations; return one report line per step. Not fired safely: a
+ *    migration that throws fails the run.
+ *  - settings.data (filter, array $data) — the /settings template data; add
+ *    keys for a module's panel. Fired safely.
  *  - cron.fetch (action, callable(string): void $output) — the slow part of a
  *    /_cron run (the feed crawl), before the run watermark; fired safely.
  *  - cron.run (action, callable(string): void $output) — work for each /_cron

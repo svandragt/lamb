@@ -277,9 +277,12 @@ class RunFeedCycleTest extends TestCase
             \Lamb\Hooks\do_action_safely('cron.fetch', $this->collectingOutput($lines));
         } finally {
             $config = $saved;
-            \Lamb\Hooks\reset('cron.fetch');
+            foreach (['cron.fetch', 'data.migrate', 'settings.data'] as $hook) {
+                \Lamb\Hooks\reset($hook);
+            }
         }
 
-        $this->assertSame(['Updating feeds...' . PHP_EOL], $lines);
+        // The prune line is empty when nothing was pruned (count_line()).
+        $this->assertSame(['', 'Updating feeds...' . PHP_EOL], $lines);
     }
 }

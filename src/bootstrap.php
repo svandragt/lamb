@@ -825,11 +825,11 @@ function migrate_data(bool $dry_run = false): array
     $count = backfill_imported_post_identity($columns, $dry_run);
     $lines[] = "{$prefix}backfill_imported_post_identity: " . ($dry_run ? 'would move' : 'moved') . " $count post(s) onto import_uuid";
 
-    $count = \Lamb\Network\migrate_feed_watermarks(\Lamb\Network\get_feeds(), $dry_run);
-    $lines[] = "{$prefix}migrate_feed_watermarks: " . ($dry_run ? 'would seed' : 'seeded') . " $count feed(s) from their legacy watermark";
-
-    $count = \Lamb\Network\migrate_feed_drafts($dry_run);
-    $lines[] = "{$prefix}migrate_feed_drafts: " . ($dry_run ? 'would add' : 'added') . " draft: true to $count feed draft(s)";
+    // Modules' own migrations (the feed reader's). Not fired safely on purpose: a
+    // migration that throws must fail the run, as a core step does.
+    foreach (\Lamb\Hooks\apply_filters('data.migrate', [], $dry_run) as $line) {
+        $lines[] = $prefix . $line;
+    }
 
     $count = drop_experimental_gate_stamp($dry_run);
     $lines[] = "{$prefix}drop_experimental_gate_stamp: " . ($dry_run ? 'would delete' : 'deleted') . " $count unused option row(s)";
