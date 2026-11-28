@@ -243,11 +243,11 @@ Each file declares a namespace; functions are called with the namespace prefix:
 |------|-----------|
 | `bootstrap.php` | `Lamb\Bootstrap` |
 | `config.php` | `Lamb\Config` |
+| `cron.php` | `Lamb\Cron` |
 | `export.php` | `Lamb\Export` |
 | `highlight.php` | `Lamb\Highlight` |
 | `http.php` | `Lamb\Http` |
 | `lamb.php` | `Lamb` |
-| `cron.php` | `Lamb\Cron` |
 | `network.php` + `network/*.php` | `Lamb\Network` |
 | `post.php` | `Lamb\Post` |
 | `response.php` + `response/*.php` | `Lamb\Response` |

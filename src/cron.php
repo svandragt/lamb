@@ -156,6 +156,14 @@ function run_cron_hooks(callable $output): void
     \Lamb\Hooks\do_action_safely('cron.run', $output);
 }
 
+/**
+ * The /_cron route: takes the lock, runs pending data migrations, then (when a
+ * run is due) the housekeeping steps and run_feed_cycle(), and ends the request.
+ * The name predates the move out of src/network.php. See network/README.md for
+ * the run's design.
+ *
+ * @return void Never returns: it ends the request with exit().
+ */
 #[NoReturn] function process_feeds(): void
 {
     header('Content-Type: text/plain');
@@ -247,6 +255,7 @@ function run_cron_hooks(callable $output): void
  * @param string|null $data_dir The data directory; null means the web default
  *                              from Bootstrap\data_dir(). A CLI entry point passes
  *                              the directory it resolved against its own root.
+ * @return string The lock file path.
  */
 function cron_lock_path(?string $data_dir = null): string
 {
