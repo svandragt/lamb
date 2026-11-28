@@ -170,3 +170,22 @@ function ping_scheduled_publishes(?array $config = null, ?callable $sender = nul
 
     return $count;
 }
+
+/**
+ * The /_cron line for the scheduled-post ping.
+ *
+ * Says nothing when no post went live or no hub is configured, because then no
+ * hub was pinged.
+ *
+ * @param int          $count Scheduled posts that went live since the last run.
+ * @param list<string> $hubs  The configured hub URLs.
+ * @return string The line including its newline, or ''.
+ */
+function scheduled_ping_line(int $count, array $hubs): string
+{
+    if ($count === 0 || $hubs === []) {
+        return '';
+    }
+
+    return sprintf('WebSub: pinged %d hub(s) for %d scheduled post(s) now published.', count($hubs), $count) . PHP_EOL;
+}

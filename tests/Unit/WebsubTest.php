@@ -78,6 +78,22 @@ class WebsubTest extends TestCase
         $this->assertFalse($called, 'Sender must not be invoked without a configured hub');
     }
 
+    // scheduled_ping_line ------------------------------------------------------
+
+    public function testScheduledPingLineNamesTheHubsThatWerePinged(): void
+    {
+        $this->assertSame(
+            'WebSub: pinged 2 hub(s) for 3 scheduled post(s) now published.' . PHP_EOL,
+            \Lamb\Websub\scheduled_ping_line(3, ['https://a.example/', 'https://b.example/'])
+        );
+    }
+
+    public function testScheduledPingLineIsEmptyWithoutAHubOrAPost(): void
+    {
+        $this->assertSame('', \Lamb\Websub\scheduled_ping_line(3, []), 'No hub configured, so none was pinged');
+        $this->assertSame('', \Lamb\Websub\scheduled_ping_line(0, ['https://a.example/']));
+    }
+
     // module ------------------------------------------------------------------
 
     public function testModuleWiresPublishFeedHubsAndCron(): void

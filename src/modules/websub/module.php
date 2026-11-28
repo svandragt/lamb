@@ -10,8 +10,6 @@ namespace Lamb\Websub;
 
 use Lamb\Hooks;
 
-use function Lamb\Network\count_line;
-
 require_once __DIR__ . '/websub.php';
 
 return static function (): void {
@@ -26,9 +24,7 @@ return static function (): void {
         static fn(array $hubs, array $config): array => [...$hubs, ...hub_urls($config)]
     );
     Hooks\add_action('cron.run', static function (callable $output): void {
-        $output(count_line(
-            ping_scheduled_publishes(),
-            'WebSub: pinged hub for %d scheduled post(s) now published.'
-        ));
+        // Always run the ping step: it advances the watermark even with no hub.
+        $output(scheduled_ping_line(ping_scheduled_publishes(), hub_urls()));
     });
 };

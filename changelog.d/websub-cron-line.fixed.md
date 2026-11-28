@@ -1,0 +1,1 @@
+- The scheduled tasks output (`/_cron`) no longer says it pinged a WebSub hub when no hub is configured, and now says how many hubs it pinged.
