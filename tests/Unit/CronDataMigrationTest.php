@@ -8,8 +8,8 @@ use Tests\Support\CronProbe;
 use Tests\Support\Filesystem;
 
 use function Lamb\Bootstrap\code_marker;
-use function Lamb\Network\acquire_cron_lock;
-use function Lamb\Network\cron_lock_path;
+use function Lamb\Cron\acquire_cron_lock;
+use function Lamb\Cron\cron_lock_path;
 
 /**
  * /_cron runs as the web server user, which owns the database, so it is where the data

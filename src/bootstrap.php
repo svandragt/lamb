@@ -834,11 +834,63 @@ function migrate_data(bool $dry_run = false): array
     $count = drop_experimental_gate_stamp($dry_run);
     $lines[] = "{$prefix}drop_experimental_gate_stamp: " . ($dry_run ? 'would delete' : 'deleted') . " $count unused option row(s)";
 
+    $marked = rerender_for_module_change($dry_run);
+    $lines[] = "{$prefix}rerender_for_module_change: " . ($dry_run ? 'would mark' : 'marked') . " $marked post(s) for re-rendering";
+
     [$needing_upgrade, $upgraded] = \Lamb\Response\upgrade_all_posts($dry_run);
-    $count = $dry_run ? $needing_upgrade : $upgraded;
+    // A dry run leaves the marked posts at POST_VERSION, so count them here.
+    $count = $dry_run ? $needing_upgrade + $marked : $upgraded;
     $lines[] = "{$prefix}upgrade_all_posts: " . ($dry_run ? 'would upgrade' : 'upgraded') . " $count post(s) to version " . POST_VERSION;
 
     return $lines;
+}
+
+/**
+ * Option row that holds the modules the stored post HTML was rendered with, as
+ * the comma-separated names Hooks\render_modules() returns.
+ */
+const RENDER_MODULES_OPTION = 'render_modules';
+
+/**
+ * The render modules that match HTML stored before the option existed: core
+ * highlighted code itself until the highlight module took that over.
+ */
+const LEGACY_RENDER_MODULES = 'highlight';
+
+/**
+ * Marks every current post for re-rendering when the set of modules that change
+ * rendering (they register a `render.*` hook) has changed since the posts were
+ * rendered. Other modules (websub, importers) never trigger it.
+ *
+ * A module can change rendering (the highlight module's `render.code_block`
+ * filter), and each post caches its HTML in `transformed`. Adding or removing a
+ * module changes the code marker, so migrate_data() runs and this sets the
+ * posts' version one below POST_VERSION, so upgrade_all_posts() right after it
+ * re-renders them. Posts rendered before the option existed count as rendered
+ * with LEGACY_RENDER_MODULES, so a site that runs without the highlight module
+ * from the start is still re-rendered.
+ *
+ * @param bool $dry_run When true, report the row count but write nothing.
+ * @return int Number of posts marked (or that dry-run would mark).
+ */
+function rerender_for_module_change(bool $dry_run = false): int
+{
+    $current = implode(',', \Lamb\Hooks\render_modules());
+    $option = get_option(RENDER_MODULES_OPTION, null);
+    $stored = $option->id === 0 ? LEGACY_RENDER_MODULES : (string) $option->value;
+    if ($option->id !== 0 && $stored === $current) {
+        return 0;
+    }
+    $count = $stored === $current ? 0 : (int) R::getCell('SELECT COUNT(*) FROM post WHERE version = ?', [POST_VERSION]);
+    if ($dry_run) {
+        return $count;
+    }
+    if ($count > 0) {
+        R::exec('UPDATE post SET version = ? WHERE version = ?', [POST_VERSION - 1, POST_VERSION]);
+    }
+    set_option($option, $current);
+
+    return $count;
 }
 
 /**
@@ -889,7 +941,7 @@ function run_pending_data_migrations(?int $now = null): array
 
         $failure = get_option(DATA_MIGRATION_FAILED_OPTION, '');
         [$failed_at, $failed_marker] = array_pad(explode(' ', (string) $failure->value, 2), 2, '');
-        if ($failed_marker === $marker && !\Lamb\Network\cron_run_due((int) $failed_at, $now)) {
+        if ($failed_marker === $marker && !\Lamb\Cron\cron_run_due((int) $failed_at, $now)) {
             return ['result' => 'failed', 'lines' => ['The last data migration failed, see the error log. The next attempt is due after a minute.']];
         }
 

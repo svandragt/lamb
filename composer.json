@@ -42,6 +42,7 @@
         },
         "files": [
             "src/constants.php",
+            "src/cron.php",
             "src/bootstrap.php",
             "src/config.php",
             "src/export.php",
@@ -49,7 +50,6 @@
             "src/hooks.php",
             "src/http.php",
             "src/import.php",
-            "src/known.php",
             "src/lamb.php",
             "src/routes.php",
             "src/network.php",
@@ -72,9 +72,7 @@
             "src/theme/assets.php",
             "src/theme/formatting.php",
             "src/theme/meta.php",
-            "src/micropub.php",
-            "src/webmention.php",
-            "src/wordpress.php"
+            "src/webmention.php"
         ]
     },
     "autoload-dev": {

@@ -17,8 +17,14 @@
  *  - routes.register (action, $action, $lookup, $sublookup) — call
  *    Route\register_route() here to add routes.
  *  - http.link_headers (filter, list<string> $links) — `Link:` header values.
+ *  - theme.head (action) — fired inside each theme's <head> with
+ *    do_action_safely(); echo extra tags (the micropub module's discovery link).
  *  - feed.hubs (filter, list<string> $hubs, array $config) — WebSub hub URLs
  *    advertised in the Atom and JSON feeds.
+ *  - render.code_block (filter, string $html) — one fenced code block of a post
+ *    being rendered, as `<pre><code …>…</code></pre>` HTML.
+ *  - import.sources (action) — fired by bin/lamb only; call
+ *    Import\register_source() here to add a `bin/lamb import` source.
  *  - cron.run (action, callable(string): void $output) — work for each /_cron
  *    run, after the feeds are crawled; write result lines to $output.
  */
@@ -251,17 +257,17 @@ function reset(?string $hook = null): void
  */
 function load_modules(string $dir): array
 {
-    static $seen = [];
+    $seen = &module_registry();
 
     $files = glob(rtrim($dir, '/') . '/*/module.php') ?: [];
     usort($files, static fn(string $a, string $b): int => strcmp(basename(dirname($a)), basename(dirname($b))));
     $loaded = [];
     foreach ($files as $file) {
         $key = realpath($file) ?: $file;
-        if (isset($seen[$key])) {
+        if (array_key_exists($key, $seen)) {
             continue;
         }
-        $seen[$key] = true;
+        $seen[$key] = null;
         $hooks_before = registry();
         try {
             $register = require $file;
@@ -269,15 +275,89 @@ function load_modules(string $dir): array
                 error_log(sprintf('Module %s did not return a callable; skipped.', $file));
                 continue;
             }
+            $render_hooks = render_hook_count();
             $register();
+            if (render_hook_count() !== $render_hooks) {
+                $renders = &render_module_registry();
+                $renders[basename(dirname($file))] = true;
+            }
         } catch (\Throwable $e) {
             error_log(sprintf('Module %s failed to load: %s: %s', $file, $e::class, $e->getMessage()));
             $hooks = &registry();
             $hooks = $hooks_before;
             continue;
         }
-        $loaded[] = basename(dirname($file));
+        $loaded[] = $seen[$key] = basename(dirname($file));
     }
 
     return $loaded;
+}
+
+/**
+ * Every module file load_modules() has tried this process, by real path, with
+ * the module's name once it loaded (null when it failed).
+ *
+ * @return array<string, string|null> The mutable registry.
+ */
+function &module_registry(): array
+{
+    static $seen = [];
+
+    return $seen;
+}
+
+/**
+ * The names of the modules that loaded this process, sorted.
+ *
+ * @return list<string> Module names.
+ */
+function loaded_modules(): array
+{
+    $names = array_values(array_filter(module_registry(), 'is_string'));
+    sort($names);
+
+    return $names;
+}
+
+/**
+ * Modules that registered a `render.*` hook while loading, keyed by name.
+ *
+ * @return array<string, true> The mutable registry.
+ */
+function &render_module_registry(): array
+{
+    static $renders = [];
+
+    return $renders;
+}
+
+/**
+ * The names of the loaded modules that change how posts render (they register
+ * a `render.*` hook), sorted. Stored post HTML depends on exactly these.
+ *
+ * @return list<string> Module names.
+ */
+function render_modules(): array
+{
+    $names = array_values(array_intersect(loaded_modules(), array_keys(render_module_registry())));
+    sort($names);
+
+    return $names;
+}
+
+/**
+ * The number of callbacks registered on `render.*` hooks.
+ *
+ * @return int The callback count.
+ */
+function render_hook_count(): int
+{
+    $count = 0;
+    foreach (array_keys(registry()) as $hook) {
+        if (str_starts_with($hook, 'render.')) {
+            $count += count(callbacks($hook));
+        }
+    }
+
+    return $count;
 }

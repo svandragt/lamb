@@ -10,8 +10,8 @@ use function Lamb\Bootstrap\db_owned_by_another_user;
 use function Lamb\Import\get_source;
 use function Lamb\Import\register_source;
 use function Lamb\Import\source_names;
-use function Lamb\Network\acquire_cron_lock;
-use function Lamb\Network\cron_lock_path;
+use function Lamb\Cron\acquire_cron_lock;
+use function Lamb\Cron\cron_lock_path;
 
 /**
  * Covers the importer registry (Import\register_source / get_source /

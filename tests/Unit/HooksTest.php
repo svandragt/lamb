@@ -16,14 +16,26 @@ use function Lamb\Route\register_route;
 
 class HooksTest extends TestCase
 {
+    /** @var array<string, string|null> */
+    private array $savedModules;
+
+    /** @var array<string, true> */
+    private array $savedRenders;
+
     protected function setUp(): void
     {
         reset();
+        $this->savedModules = \Lamb\Hooks\module_registry();
+        $this->savedRenders = \Lamb\Hooks\render_module_registry();
     }
 
     protected function tearDown(): void
     {
         reset();
+        $modules = &\Lamb\Hooks\module_registry();
+        $modules = $this->savedModules;
+        $renders = &\Lamb\Hooks\render_module_registry();
+        $renders = $this->savedRenders;
     }
 
     public function testActionsRunByPriorityThenRegistrationOrder(): void
@@ -51,6 +63,33 @@ class HooksTest extends TestCase
 
         $this->assertSame(7, apply_filters('f', 3, 2));
         $this->assertSame('x', apply_filters('unhooked', 'x'));
+    }
+
+    public function testDoActionSafelyLogsAThrowingCallbackAndRunsTheRest(): void
+    {
+        $ran = false;
+        add_action('s', function (): void {
+            throw new \Error('broken module');
+        });
+        add_action('s', function () use (&$ran): void {
+            $ran = true;
+        });
+
+        $logFile = (string) tempnam(sys_get_temp_dir(), 'lamb-log-');
+        $log = ini_set('error_log', $logFile);
+        try {
+            $failures = \Lamb\Hooks\do_action_safely('s');
+            $logged = (string) file_get_contents($logFile);
+        } finally {
+            if ($log !== false) {
+                ini_set('error_log', $log);
+            }
+            unlink($logFile);
+        }
+
+        $this->assertSame(1, $failures);
+        $this->assertTrue($ran);
+        $this->assertStringContainsString('s callback failed: Error: broken module', $logged);
     }
 
     public function testApplyFiltersSafelySkipsOnlyTheBrokenCallbacks(): void
@@ -111,7 +150,7 @@ class HooksTest extends TestCase
         mkdir("$dir/alpha", 0777, true);
         mkdir("$dir/broken", 0777, true);
         file_put_contents("$dir/beta/module.php", '<?php return fn() => \Lamb\Hooks\add_action("m", fn() => null);');
-        file_put_contents("$dir/alpha/module.php", '<?php return fn() => null;');
+        file_put_contents("$dir/alpha/module.php", '<?php return fn() => \Lamb\Hooks\add_filter("render.test", fn($v) => $v);');
         mkdir("$dir/throws", 0777, true);
         file_put_contents("$dir/broken/module.php", '<?php return 1;');
         file_put_contents("$dir/throws/module.php", '<?php return function () { \Lamb\Hooks\add_action("leftover", fn() => null); throw new \RuntimeException("boom"); };');
@@ -131,6 +170,8 @@ class HooksTest extends TestCase
 
         $this->assertSame(['alpha', 'beta'], $loaded);
         $this->assertSame([], $again, 'A module loads at most once per process');
+        $this->assertContains('alpha', \Lamb\Hooks\render_modules(), 'alpha registers a render.* hook');
+        $this->assertNotContains('beta', \Lamb\Hooks\render_modules());
         $this->assertTrue(has('m'));
         $this->assertFalse(has('leftover'), 'A failed module\'s hooks are rolled back');
     }

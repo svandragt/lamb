@@ -302,7 +302,7 @@ const DEFAULT_FETCH_TIMEOUT = 30;
  * nameservers are configured (commonly 2-3) — on top of, not counted
  * against, the curl-side FEED_FETCH_TIMEOUT that starts only once DNS
  * resolves. Still finite either way: bounded by process_feeds()'s overall
- * 1800s /_cron time limit (see network.php), just a larger per-feed delay
+ * 1800s /_cron time limit (see cron.php), just a larger per-feed delay
  * than FEED_FETCH_TIMEOUT alone suggests when a resolver is unreachable.
  *
  * "Applied" only actually holds when {@see apply_dns_resolve_timeout} wins the
