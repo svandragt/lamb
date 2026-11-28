@@ -277,7 +277,8 @@ function load_modules(string $dir): array
         $seen[$key] = null;
         $hooks_before = registry();
         try {
-            $register = require $file;
+            // In its own scope, so a module's variables cannot overwrite the loader's.
+            $register = (static fn(string $module_file): mixed => require $module_file)($file);
             if (!is_callable($register)) {
                 error_log(sprintf('Module %s did not return a callable; skipped.', $file));
                 continue;

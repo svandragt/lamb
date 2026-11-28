@@ -26,11 +26,11 @@
   },
   "escalations": [
     {
-      "when": "paths:src/security.php,src/response/auth.php,src/micropub.php",
+      "when": "paths:src/security.php,src/response/auth.php,src/modules/micropub/*.php",
       "action": "review uses opus — session auth, login throttling and IndieAuth/Micropub token verification; a subtle miss here is an authentication bypass, not a bug report"
     },
     {
-      "when": "paths:src/response/upload.php,src/export.php,src/network.php,src/webmention.php",
+      "when": "paths:src/response/upload.php,src/export.php,src/modules/network/*.php,src/webmention.php",
       "action": "review uses opus — untrusted input crossing a trust boundary: uploaded files under the web root, archive paths and secret allowlisting on export, outbound fetches (SSRF)"
     },
     {

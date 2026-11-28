@@ -3,7 +3,8 @@
 Developer notes for the scheduled run: its trigger, lock and rate limit, the data
 migrations it triggers after an upgrade, and what keeps it finishing. The feed
 reader's own design (watermarks, fetch hardening, feed drafts) is in
-[`../modules/network/README.md`](../modules/network/README.md).
+[`../modules/network/README.md`](../modules/network/README.md). The `/_cron` route is
+registered centrally in `Lamb\Route\register_app_routes()`.
 
 ## The run — trigger, lock, rate-limit
 

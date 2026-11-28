@@ -8,9 +8,11 @@
 
 namespace Lamb\Network;
 
-foreach (['network', 'sources', 'json_feed', 'ingest', 'status'] as $file) {
-    require_once __DIR__ . "/$file.php";
-}
+require_once __DIR__ . '/network.php';
+require_once __DIR__ . '/sources.php';
+require_once __DIR__ . '/json_feed.php';
+require_once __DIR__ . '/ingest.php';
+require_once __DIR__ . '/status.php';
 
 return static function (): void {
     register_hooks();
