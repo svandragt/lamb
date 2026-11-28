@@ -75,17 +75,21 @@ class HooksTest extends TestCase
             $ran = true;
         });
 
-        $log = ini_set('error_log', '/dev/null');
+        $logFile = (string) tempnam(sys_get_temp_dir(), 'lamb-log-');
+        $log = ini_set('error_log', $logFile);
         try {
             $failures = \Lamb\Hooks\do_action_safely('s');
+            $logged = (string) file_get_contents($logFile);
         } finally {
             if ($log !== false) {
                 ini_set('error_log', $log);
             }
+            unlink($logFile);
         }
 
         $this->assertSame(1, $failures);
         $this->assertTrue($ran);
+        $this->assertStringContainsString('s callback failed: Error: broken module', $logged);
     }
 
     public function testResetClearsOneHookOrAll(): void
