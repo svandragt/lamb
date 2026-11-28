@@ -269,7 +269,7 @@ Each file declares a namespace; functions are called with the namespace prefix:
 
 ### Database
 
-RedBeanPHP on SQLite. Production freezes the schema at the end of `bootstrap_db()` (`R::freeze(true)`), so a write naming a column that `SCHEMA` in `src/bootstrap.php` does not list throws instead of adding the column. Unit tests run fluid unless a test freezes the schema. Beans are dispensed/loaded with `R::dispense`, `R::load`, `R::findOne`, `R::find`, `R::findAll`.
+RedBeanPHP on SQLite. Production freezes the schema at the end of `bootstrap_db()` (`R::freeze(true)`), so a write naming a column that `Bootstrap\schema()` does not list throws instead of adding the column. `schema()` is core's `SCHEMA` (in `src/bootstrap.php`) plus what modules add through the `db.schema` filter (table => column => `TEXT`/`INTEGER`/`REAL`; core's columns win, unsafe names are skipped), and post indexes come from `POST_INDEXES` plus `db.post_indexes`. `index.php` and `bin/lamb` load modules before `bootstrap_db()`, so a module must not touch the database when it loads. Unit tests run fluid unless a test freezes the schema. Beans are dispensed/loaded with `R::dispense`, `R::load`, `R::findOne`, `R::find`, `R::findAll`.
 
 **Tables used:**
 - `post` — blog posts; columns include `body`, `slug`, `title`, `description`, `transformed`, `created`, `updated`, `version`, `feed_name`, `feeditem_uuid`, `import_uuid`, `source_url`, `webmentions_pending`

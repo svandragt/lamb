@@ -6,7 +6,8 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
 
 /**
- * bootstrap_db() declares every table/column up front (Bootstrap\SCHEMA) and
+ * bootstrap_db() declares every table/column up front (Bootstrap\schema(): core's
+ * SCHEMA plus the modules' `db.schema` tables) and
  * ends by calling R::freeze(true), so an accidental column is rejected
  * instead of silently created (issue tracked in the explicit-schema-freeze
  * work). Both halves of that guarantee need a real R::setup() connection,
@@ -24,6 +25,8 @@ class SchemaFreezeTest extends TestCase
         use RedBeanPHP\R;
 
         require "vendor/autoload.php";
+        // As index.php does: modules first, so their tables (feedstatus) exist.
+        \Lamb\Hooks\load_modules("src/modules");
         \Lamb\Bootstrap\bootstrap_db($argv[1]);
 
         $beans = [
