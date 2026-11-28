@@ -25,6 +25,8 @@
  *    being rendered, as `<pre><code …>…</code></pre>` HTML.
  *  - import.sources (action) — fired by bin/lamb only; call
  *    Import\register_source() here to add a `bin/lamb import` source.
+ *  - cron.fetch (action, callable(string): void $output) — the slow part of a
+ *    /_cron run (the feed crawl), before the run watermark; fired safely.
  *  - cron.run (action, callable(string): void $output) — work for each /_cron
  *    run, after the feeds are crawled; write result lines to $output.
  */

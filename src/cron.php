@@ -6,11 +6,6 @@ use JetBrains\PhpStorm\NoReturn;
 use RedBeanPHP\R;
 
 use function Lamb\get_option;
-use function Lamb\Network\crawl_feed_guarded;
-use function Lamb\Network\crawl_line;
-use function Lamb\Network\feed_fetch_due;
-use function Lamb\Network\feed_status_bean;
-use function Lamb\Network\get_feeds;
 use function Lamb\Network\prune_feed_status;
 use function Lamb\set_option;
 
@@ -73,8 +68,9 @@ function webmention_line(array $sent): string
 }
 
 /**
- * Crawls every due feed, then drains the notification queues and advances the
- * run watermark.
+ * Runs the fetch phase (`cron.fetch`: the feed reader crawls its feeds), then
+ * advances the run watermark and runs the drain phase (`cron.run` and the
+ * outbound webmentions).
  *
  * Extracted from process_feeds() so the run's orchestration is unit-testable —
  * process_feeds() itself is not, because it sends a header, takes a file lock
@@ -84,13 +80,13 @@ function webmention_line(array $sent): string
  * what process_feeds() emitted inline before.
  *
  * The watermark advance and both drains run in a `finally`, so a feed that fails
- * — or the loop throwing outright — can never starve webmention/WebSub delivery.
- * The watermark is advanced before draining so a partial run still rate-limits
- * the next one even if a drain throws; the drains then retry on the next run.
+ * — or the fetch phase throwing outright — can never starve webmention/WebSub
+ * delivery. The watermark is advanced after the fetch phase and before draining,
+ * so a partial run still rate-limits the next one even if a drain throws; the
+ * drains then retry on the next run.
  *
- * @param array<string, string>|null $feeds Feed name => URL map (default get_feeds()).
- * @param callable(string, string): array{ok: bool, items: int, error: ?string}|null $crawler
- *        Per-feed crawler (default crawl_feed_guarded(), which never throws).
+ * @param callable(callable(string): void): void|null $fetch Runs the fetch
+ *        phase, handed the output sink (default fires `cron.fetch` safely).
  * @param callable(callable(string): void): void|null $module_drain Runs the
  *        modules' cron work, handed the output sink (default fires `cron.run`).
  * @param callable(): array{sent: int, failed: int, skipped: int, cancelled: int}|null $webmention_drain
@@ -102,16 +98,14 @@ function webmention_line(array $sent): string
  * @return void
  */
 function run_feed_cycle(
-    ?array $feeds = null,
-    ?callable $crawler = null,
+    ?callable $fetch = null,
     ?callable $module_drain = null,
     ?callable $webmention_drain = null,
     ?callable $advance_watermark = null,
     ?callable $output = null,
     ?callable $clock = null
 ): void {
-    $feeds ??= get_feeds();
-    $crawler ??= static fn(string $name, string $url): array => crawl_feed_guarded($name, $url);
+    $fetch ??= static fn(callable $output) => \Lamb\Hooks\do_action_safely('cron.fetch', $output);
     $module_drain ??= static fn(callable $output) => run_cron_hooks($output);
     $webmention_drain ??= static fn(): array => \Lamb\Webmention\process_outbound();
     $output ??= static function (string $line): void {
@@ -123,17 +117,7 @@ function run_feed_cycle(
     };
 
     try {
-        $output("Updating feeds..." . PHP_EOL);
-        foreach ($feeds as $name => $url) {
-            flush();
-            $status = feed_status_bean($name, $url);
-            if (!feed_fetch_due((int)$status->last_attempt, $clock())) {
-                $output('Skipped ' . $url . PHP_EOL);
-                continue;
-            }
-
-            $output(crawl_line($name, $crawler($name, $url)));
-        }
+        $fetch($output);
     } finally {
         $advance_watermark($clock());
 

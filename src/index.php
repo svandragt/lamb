@@ -20,6 +20,7 @@ $site_url = Config\canonical_site_url($config);
 define('IS_HTTPS', Http\is_https($_SERVER, $site_url));
 Bootstrap\bootstrap_session($data_dir, IS_HTTPS);
 Post\register_default_subscribers();
+Network\register_hooks();
 Hooks\load_modules(ROOT_DIR . '/modules');
 
 Config\apply_timezone($config);

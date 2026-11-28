@@ -2,6 +2,8 @@
 
 namespace Lamb\Network;
 
+use Lamb\Hooks;
+
 // MINUTE_IN_SECONDS is defined in constants.php
 //
 // Feed ingestion is split across src/network/ (all in this namespace):
@@ -95,4 +97,48 @@ function crawl_feed_guarded(string $name, string $url, ?callable $crawler = null
         begin_crawl($name, $url);
         return ['ok' => false, 'items' => 0, 'error' => $e->getMessage()];
     }
+}
+
+/**
+ * Crawls every due feed for a /_cron run, writing one line per feed.
+ *
+ * The feed reader's part of the run: Cron\run_feed_cycle() fires it through the
+ * `cron.fetch` hook, before the run watermark and the drains.
+ *
+ * @param callable(string): void $output Output sink.
+ * @param array<string, string>|null $feeds Feed name => URL map (default get_feeds()).
+ * @param callable(string, string): array{ok: bool, items: int, error: ?string}|null $crawler
+ *        Per-feed crawler (default crawl_feed_guarded(), which never throws).
+ * @param callable(): int|null $clock Current Unix timestamp (default time()).
+ * @return void
+ */
+function crawl_feeds(callable $output, ?array $feeds = null, ?callable $crawler = null, ?callable $clock = null): void
+{
+    $feeds ??= get_feeds();
+    $crawler ??= static fn(string $name, string $url): array => crawl_feed_guarded($name, $url);
+    $clock ??= static fn(): int => time();
+
+    $output("Updating feeds..." . PHP_EOL);
+    foreach ($feeds as $name => $url) {
+        flush();
+        $status = feed_status_bean($name, $url);
+        if (!feed_fetch_due((int)$status->last_attempt, $clock())) {
+            $output('Skipped ' . $url . PHP_EOL);
+            continue;
+        }
+
+        $output(crawl_line($name, $crawler($name, $url)));
+    }
+}
+
+/**
+ * Registers the feed reader's hooks. Called once per request from index.php.
+ *
+ * @return void
+ */
+function register_hooks(): void
+{
+    Hooks\add_action('cron.fetch', static function (callable $output): void {
+        crawl_feeds($output);
+    });
 }
