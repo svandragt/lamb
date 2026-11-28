@@ -339,11 +339,11 @@ class ThemeAssetsTest extends TestCase
     {
         $groups = $this->scriptGroupsFor(
             'lamb-scripts',
-            ['b.js', 'a.js', 'notes.txt', 'logged_in/z.js'],
+            ['b.js', 'a.js', 'notes.txt', 'logged_in/z.js', 'logged_in/a.js'],
             ['empty']
         );
 
-        $this->assertSame(['' => ['a.js', 'b.js'], 'logged_in' => ['z.js']], $groups);
+        $this->assertSame(['' => ['a.js', 'b.js'], 'logged_in' => ['a.js', 'z.js']], $groups);
     }
 
     public function testScriptGroupsFindsScriptsWhenThePathHasGlobCharacters(): void
