@@ -216,20 +216,31 @@ class PostSaveTest extends TestCase
         $this->assertStringContainsString('PostSaveTest.php:', $logged);
     }
 
-    public function testASubscriberErrorThatIsNotADatabaseFailureSurfaces(): void
+    public function testASubscriberErrorThatIsNotADatabaseFailureIsLoggedNotRaised(): void
     {
         on('post.created', function (): void {
             throw new \Error('programming error');
         });
+        $later = [];
+        on('post.created', function () use (&$later): void {
+            $later[] = 'ran';
+        });
 
+        $log = (string) tempnam(sys_get_temp_dir(), 'lamb-log-');
+        $previous_log = ini_set('error_log', $log);
         try {
             save(populate_bean('A status.'));
-            $this->fail('The Error should have propagated.');
-        } catch (\Error $e) {
-            $this->assertSame('programming error', $e->getMessage());
+            $logged = (string) file_get_contents($log);
+        } finally {
+            if ($previous_log !== false) {
+                ini_set('error_log', $previous_log);
+            }
+            unlink($log);
         }
 
         $this->assertSame(1, R::count('post'), 'The save had already committed.');
+        $this->assertSame(['ran'], $later, 'The next subscriber still runs.');
+        $this->assertStringContainsString('post.created callback failed: Error: programming error', $logged);
     }
 
     public function testAFailedContentMarkWriteRollsTheSaveBack(): void
@@ -412,7 +423,7 @@ class PostSaveTest extends TestCase
 
         $this->assertSame(
             ['\Lamb\Webmention\enqueue_for_post', '\Lamb\Websub\ping_for_post'],
-            \Lamb\Post\event_subscribers()['post.published'] ?? []
+            \Lamb\Hooks\callbacks('post.published')
         );
     }
 
