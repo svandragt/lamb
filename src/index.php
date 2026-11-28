@@ -65,12 +65,9 @@ $core_link_headers = [
     '<' . $config['authorization_endpoint'] . '>; rel="authorization_endpoint"',
     '<' . $config['token_endpoint'] . '>; rel="token_endpoint"',
 ];
-$link_headers = Hooks\apply_filters('http.link_headers', $core_link_headers);
-// A filter that forgets to return its list must not drop endpoint discovery.
-if (!is_array($link_headers) || array_filter($link_headers, 'is_string') !== $link_headers) {
-    error_log('http.link_headers filter returned a non-list of strings; using the core Link headers.');
-    $link_headers = $core_link_headers;
-}
+// A filter that throws or forgets to return its list is skipped, so it cannot
+// drop endpoint discovery or another module's links.
+$link_headers = Hooks\apply_filters_safely('http.link_headers', $core_link_headers, Hooks\is_string_list(...));
 foreach ($link_headers as $link_header) {
     header('Link: ' . $link_header, false);
 }
