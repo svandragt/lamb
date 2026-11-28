@@ -47,7 +47,8 @@ an external scheduler — so it defends itself three ways:
    another run holds it. Any other failure, such as a filesystem that cannot lock
    (NFS), is an error and a 500, because "busy" would stop every run for good.
 2. **A whole-run gate** of one run per minute (`cron_run_due()`).
-3. **A per-feed gate** of one fetch per 30 minutes (`feed_fetch_due()`), keyed on
+3. **A per-feed gate** of one fetch per 30 minutes (`Cron\feed_fetch_due()`, core
+   because SocialSpec's following-list refresh shares the window), keyed on
    the last **attempt**, not the last success — so a failing feed is retried on
    schedule instead of locked out, and a healthy one isn't re-fetched early.
 

@@ -10,8 +10,10 @@ use function Lamb\Network\prune_feed_status;
 use function Lamb\set_option;
 
 // The /_cron run: its lock, its rate limit, the data migrations it triggers,
-// and the housekeeping and notification steps around the feed crawl. The feed
-// reader itself lives in src/network.php and src/network/.
+// and the housekeeping and notification steps around the feed crawl, plus the
+// per-fetch window (feed_fetch_due()) that the feed reader and SocialSpec's
+// following-list refresh share. The feed reader itself lives in src/network.php
+// and src/network/.
 //
 // MINUTE_IN_SECONDS is defined in constants.php. The `/_cron` route is
 // registered centrally in Lamb\Route\register_app_routes().

@@ -11,15 +11,13 @@ use function Lamb\Http\resolve_validated_ip;
 // FEED_FETCH_TIMEOUT and FEED_FETCH_MAX_BYTES are defined in constants.php
 
 /**
- * @return array<array-key, mixed> Configured feed URLs keyed by feed name.
+ * @return array<string, string> Configured feed URLs keyed by feed name (see Config\feed_urls()).
  */
 function get_feeds(): array
 {
     global $config;
 
-    // A setting accidentally placed under [feeds] (e.g. `feeds_draft = false`)
-    // would otherwise be fetched as a feed URL. Only keep http(s) URLs.
-    return array_filter($config['feeds'] ?? [], fn($url) => is_valid_http_url((string) $url));
+    return \Lamb\Config\feed_urls($config ?? []);
 }
 
 /**

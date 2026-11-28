@@ -363,9 +363,8 @@ function link_source(OODBBean $bean): string
     if (!isset($bean->feed_name)) {
         return '';
     }
-    // Read straight from config, not the feed reader: a feed post keeps its
-    // attribution even without the reader. Only http(s) URLs pass the check below.
-    $feeds = $config['feeds'] ?? [];
+    // Core, not the feed reader: a feed post keeps its attribution without it.
+    $feeds = \Lamb\Config\feed_urls($config ?? []);
 
     $url = $bean->source_url ?? $feeds[$bean->feed_name] ?? '';
 
