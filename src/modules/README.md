@@ -29,7 +29,7 @@ return static function (): void {
     Hooks\add_filter('http.link_headers', static fn(array $links): array =>
         [...$links, '<https://example.com/hub>; rel="hub"']);
     Hooks\add_action('post.published', static function ($bean): void {
-        // Side effect for a newly published post.
+        // Side effect for a save that requests notification (edits too).
     });
 };
 ```

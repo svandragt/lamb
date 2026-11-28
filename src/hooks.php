@@ -157,8 +157,10 @@ function reset(?string $hook = null): void
  *
  * A module is a directory holding `module.php`, which returns a callable that
  * registers the module's hooks. Modules load in directory-name order, each at
- * most once per process. A module that fails to load is logged and skipped, so
- * one broken module cannot take down the site (and the login to fix it).
+ * most once per process. A module that fails to load is logged and skipped, and
+ * any hooks it registered before failing are removed, so one broken module
+ * cannot stop the others from loading. Callbacks that throw later are the
+ * caller's to contain.
  *
  * @param string $dir The modules directory.
  * @return list<string> The names of the loaded modules.
@@ -168,7 +170,7 @@ function load_modules(string $dir): array
     static $seen = [];
 
     $files = glob(rtrim($dir, '/') . '/*/module.php') ?: [];
-    sort($files);
+    usort($files, static fn(string $a, string $b): int => strcmp(basename(dirname($a)), basename(dirname($b))));
     $loaded = [];
     foreach ($files as $file) {
         $key = realpath($file) ?: $file;
@@ -176,6 +178,7 @@ function load_modules(string $dir): array
             continue;
         }
         $seen[$key] = true;
+        $hooks_before = registry();
         try {
             $register = require $file;
             if (!is_callable($register)) {
@@ -185,6 +188,8 @@ function load_modules(string $dir): array
             $register();
         } catch (\Throwable $e) {
             error_log(sprintf('Module %s failed to load: %s: %s', $file, $e::class, $e->getMessage()));
+            $hooks = &registry();
+            $hooks = $hooks_before;
             continue;
         }
         $loaded[] = basename(dirname($file));
