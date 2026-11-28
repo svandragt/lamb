@@ -16,14 +16,26 @@ use function Lamb\Route\register_route;
 
 class HooksTest extends TestCase
 {
+    /** @var array<string, string|null> */
+    private array $savedModules;
+
+    /** @var array<string, true> */
+    private array $savedRenders;
+
     protected function setUp(): void
     {
         reset();
+        $this->savedModules = \Lamb\Hooks\module_registry();
+        $this->savedRenders = \Lamb\Hooks\render_module_registry();
     }
 
     protected function tearDown(): void
     {
         reset();
+        $modules = &\Lamb\Hooks\module_registry();
+        $modules = $this->savedModules;
+        $renders = &\Lamb\Hooks\render_module_registry();
+        $renders = $this->savedRenders;
     }
 
     public function testActionsRunByPriorityThenRegistrationOrder(): void
@@ -99,7 +111,7 @@ class HooksTest extends TestCase
         file_put_contents("$dir/alpha/module.php", '<?php return fn() => \Lamb\Hooks\add_filter("render.test", fn($v) => $v);');
         mkdir("$dir/throws", 0777, true);
         file_put_contents("$dir/broken/module.php", '<?php return 1;');
-        file_put_contents("$dir/throws/module.php", '<?php return fn() => throw new \RuntimeException("boom");');
+        file_put_contents("$dir/throws/module.php", '<?php return function () { \Lamb\Hooks\add_action("leftover", fn() => null); throw new \RuntimeException("boom"); };');
 
         $log = ini_set('error_log', '/dev/null');
         try {
@@ -119,6 +131,7 @@ class HooksTest extends TestCase
         $this->assertContains('alpha', \Lamb\Hooks\render_modules(), 'alpha registers a render.* hook');
         $this->assertNotContains('beta', \Lamb\Hooks\render_modules());
         $this->assertTrue(has('m'));
+        $this->assertFalse(has('leftover'), 'A failed module\'s hooks are rolled back');
     }
 
     public function testAModuleCannotReplaceACoreRoute(): void
@@ -127,6 +140,7 @@ class HooksTest extends TestCase
         add_action('routes.register', function (): void {
             register_route('login', 'Tests\\Unit\\hijack');
             register_route('hello', 'Tests\\Unit\\hello');
+            \Lamb\Route\register_private_route('tag', 'Lamb\\Response\\respond_tag');
         });
 
         $log = ini_set('error_log', '/dev/null');
@@ -140,5 +154,6 @@ class HooksTest extends TestCase
 
         $this->assertSame('Lamb\\Response\\redirect_login', $routes['login'][0]);
         $this->assertSame('Tests\\Unit\\hello', $routes['hello'][0]);
+        $this->assertFalse(\Lamb\Route\is_private_route('tag'), 'A module cannot make a core route private');
     }
 }

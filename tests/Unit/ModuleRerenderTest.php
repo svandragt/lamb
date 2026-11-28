@@ -87,6 +87,14 @@ class ModuleRerenderTest extends TestCase
         $this->assertSame([POST_VERSION, POST_VERSION], $this->storedVersions());
     }
 
+    public function testTheFirstRunWithoutHighlightReRendersPostsCachedByCore(): void
+    {
+        $this->loaded([], []);
+
+        $this->assertSame(2, rerender_for_module_change());
+        $this->assertSame([POST_VERSION - 1, POST_VERSION - 1], $this->storedVersions());
+    }
+
     public function testTheFirstRunOnlyRecordsTheModules(): void
     {
         $this->loaded(['/m/highlight' => 'highlight']);
