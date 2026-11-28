@@ -143,9 +143,11 @@ stored before that get it from `migrate_feed_drafts()`, run by `bin/lamb migrate
 
 Config is the source of truth for *which* feeds exist; `feedstatus` records only
 crawl *health*, keyed by `md5(name . url)`. Beans are created lazily
-(`feed_status_bean()`), seed their success watermark from any legacy
-`last_processed_date_<key>` option so upgraded installs don't re-ingest
-everything on the first run, and are pruned when their feed leaves config
+(`feed_status_bean()`, which starts every timestamp at 0). The one-time
+`migrate_feed_watermarks()` data migration copies a legacy
+`last_processed_date_<key>` option into a new bean's `last_success`; the
+create/skip decision reads `last_item_date`, not `last_success`. Beans are
+pruned when their feed leaves config
 (`prune_feed_status()`, at the start of the feed reader's `cron.fetch` step).
 `get_feed_statuses()` returns a zeroed row for never-crawled feeds so the Logs
 tab lists them too; the reader adds them to the settings page through the

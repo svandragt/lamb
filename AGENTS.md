@@ -630,7 +630,7 @@ on the symbol, where it is read at the point of change.
 A rationale that runs to a paragraph and explains a *subsystem* rather than a
 single function is documentation. Put it in the module's README
 (`src/<module>/README.md`) and leave a one-line pointer on the symbol
-(`// SSRF model: see network/README.md`), so a design essay lives in one place
+(`// SSRF model: see modules/network/README.md`), so a design essay lives in one place
 instead of being restated across every function it touches. The feed reader
 (now `src/modules/network/`) was the first to follow this; see its `README.md`
 and the `2026-08-21` decision log entry.
