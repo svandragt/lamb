@@ -119,6 +119,90 @@ function do_action(string $hook, mixed ...$args): void
 }
 
 /**
+ * Runs every callback on an action hook, logging and skipping any that throw
+ * (a broken module file included), so one module cannot stop the others or
+ * the caller.
+ *
+ * @param string $hook    The hook name.
+ * @param mixed  ...$args Passed to each callback.
+ * @return int The number of callbacks that threw.
+ */
+function do_action_safely(string $hook, mixed ...$args): int
+{
+    $failures = 0;
+    foreach (callbacks($hook) as $callback) {
+        try {
+            $callback(...$args);
+        } catch (\Throwable $e) {
+            $failures++;
+            log_failure($hook, $e);
+        }
+    }
+
+    return $failures;
+}
+
+/**
+ * Threads a value through every callback on a filter hook, skipping a callback
+ * that throws or returns a value $is_valid rejects. The value then passes on as
+ * that callback received it, so one broken module cannot undo the others.
+ *
+ * @param string   $hook     The hook name.
+ * @param mixed    $value    The value to filter.
+ * @param callable $is_valid fn(mixed $value): bool, true for an acceptable result.
+ * @param mixed    ...$args  Extra context passed to each callback.
+ * @return mixed The filtered value.
+ */
+function apply_filters_safely(string $hook, mixed $value, callable $is_valid, mixed ...$args): mixed
+{
+    foreach (callbacks($hook) as $callback) {
+        try {
+            $filtered = $callback($value, ...$args);
+        } catch (\Throwable $e) {
+            log_failure($hook, $e);
+            continue;
+        }
+        if (!$is_valid($filtered)) {
+            error_log(sprintf('%s callback returned an invalid %s; skipped.', $hook, get_debug_type($filtered)));
+            continue;
+        }
+        $value = $filtered;
+    }
+
+    return $value;
+}
+
+/**
+ * Whether a value is a list of strings, the shape list-valued filters return.
+ *
+ * @param mixed $value The value to check.
+ * @return bool True for a list of strings.
+ */
+function is_string_list(mixed $value): bool
+{
+    return is_array($value) && array_is_list($value) && array_filter($value, 'is_string') === $value;
+}
+
+/**
+ * Logs a hook callback that threw.
+ *
+ * @param string     $hook The hook name.
+ * @param \Throwable $e    What it threw.
+ * @return void
+ */
+function log_failure(string $hook, \Throwable $e): void
+{
+    error_log(sprintf(
+        '%s callback failed: %s: %s in %s:%d',
+        $hook,
+        $e::class,
+        $e->getMessage(),
+        $e->getFile(),
+        $e->getLine()
+    ));
+}
+
+/**
  * Threads a value through every callback on a filter hook.
  *
  * @param string $hook    The hook name.
