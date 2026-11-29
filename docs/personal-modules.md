@@ -25,6 +25,10 @@ A module registers callbacks on the hooks Lamb fires. The developer guide, `src/
 * `theme.after_home_post`: add something right after the home page post. A theme with its own `parts/home.php` has to fire this hook there itself, or the module's output does not appear.
 * `content.timestamp`: report when the module's own content last changed. Lamb answers anonymous repeat visitors with "not modified" until the newest post or the settings change, so without this hook they would not see the new content.
 
+## Tell us what's missing
+
+Personal modules are new, and so is this set of hooks. If your module needs a hook that Lamb doesn't fire yet, or something else a module can't do today, say so in the [feedback discussion](https://github.com/svandragt/lamb/discussions/1001). We'd like to hear what you want to build.
+
 ## Related
 
 * [Themes]({{ site.baseurl }}{% link themes.md %}): change how pages look; a theme can override a module's templates.
