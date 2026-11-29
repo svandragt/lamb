@@ -192,11 +192,8 @@ function parse_matter(string $body): array
  * These are the values normalize_matter_values() coerces to a string (or drops
  * as absent). Keys outside this list — `created`, `draft` — carry their own
  * type handling downstream and are left as YAML parsed them. `in-reply-to` is
- * also outside it: unlike every other text key it may legitimately be a list
- * (mf2 `u-in-reply-to` repeats, RFC 4685 allows several `thr:in-reply-to`
- * elements — #583), and coercing it here would collapse that list to its
- * first entry before \Lamb\normalize_in_reply_to() gets a chance to keep
- * every target via matter_url_list().
+ * also outside it: it may be a list, and coercing it here would drop every
+ * target but the first before \Lamb\normalize_in_reply_to() reads it.
  */
 const MATTER_TEXT_KEYS = ['title', 'slug', 'summary', 'description', 'syndicated-to'];
 
@@ -204,14 +201,9 @@ const MATTER_TEXT_KEYS = ['title', 'slug', 'summary', 'description', 'syndicated
  * Coerces a front-matter value to the string its readers assume, or null when
  * it has no faithful textual form.
  *
- * YAML is a typed format and the author picks the type by how they write the
- * line: `title: [a, b]` is a list, `title: 2024-01-02` is a date object (front
- * matter is parsed with PARSE_DATETIME), `title: yes` is a boolean. Everything
- * downstream — slugify(), the `(string)` casts in apply_frontmatter(), the
- * `?string` parameters in the Micropub adapter — expects a string, and PHP 8
- * turns that mismatch into a fatal rather than a warning, so one mistyped line
- * took down the whole save. Where it did not, an array cast to the literal
- * string "Array" and was stored as the post's title or slug.
+ * YAML is typed: `title: [a, b]` is a list, `title: 2024-01-02` a date (front
+ * matter is parsed with PARSE_DATETIME), `title: yes` a boolean. Everything
+ * downstream expects a string, and a non-string there is a TypeError.
  *
  * The coercion:
  *  - strings, integers and floats become their textual form;
@@ -250,18 +242,10 @@ function matter_string(mixed $value): ?string
  * Coerces a front-matter value to every one of its distinct textual entries,
  * the list-preserving counterpart to matter_string().
  *
- * Where matter_string() collapses a YAML list to its first entry, this keeps
- * them all: `in-reply-to: [a, b]` yields both targets instead of silently
- * dropping the second (#583 — mf2 `u-in-reply-to` may repeat, RFC 4685 allows
- * several `thr:in-reply-to` elements, and a Micropub client legitimately sends
- * an array of targets). A scalar value is treated as a one-element list,
- * matching matter_string()'s handling of that shape.
- *
- * Each list entry is coerced through matter_string()'s own scalar rules, so a
- * date entry is formatted the same way a scalar date would be; a nested list
- * or map entry has no single textual form and is skipped rather than aborting
- * the whole value. Duplicate entries (after trimming) are removed, and an
- * absent or entirely non-textual value returns [] rather than [''].
+ * `in-reply-to: [a, b]` yields both targets; a scalar is a one-element list.
+ * Each entry goes through matter_string()'s scalar rules; a nested list or map
+ * entry is skipped. Duplicates (after trimming) are removed, and a value with
+ * no textual entry returns [].
  *
  * @param mixed $value The raw front-matter value.
  * @return list<string> The value's distinct textual entries, in order.
@@ -351,23 +335,12 @@ function normalize_matter_values(array $matter): array
  * Reduces an explicit front-matter `slug:` value to the single URL path
  * segment a post is served under.
  *
- * An explicit slug (unlike a title-derived one, which goes through slugify())
- * is stored close to verbatim, and two things then read it as a path:
+ * - Leading `/` and `\` are stripped: redirect_edited() builds `'/' . $slug`,
+ *   and `//host` or `/\host` there is an open redirect off the site.
+ * - Inner separators become hyphens: the router matches only the first path
+ *   segment, so `archive/2024` would never route back to the post.
  *
- * - It feeds an automatic redirect's `to_url` on a subsequent slug change
- *   (`'/' . $slug`, in redirect_edited()). A slug beginning with `/` (or `\`,
- *   which some browsers normalise to `/` in a URL) would make that
- *   concatenation a protocol-relative `//host/...` (or `/\host/...`) URL — an
- *   open redirect off the site. Hence the leading separators go first.
- * - permalink() serves the post at `/<slug>`, and the router matches a post
- *   against the request's *first* path segment. A slug with a separator inside
- *   it (`archive/2024`) therefore names a URL that can never route back to the
- *   post: it saves, every link on the site points at it, and it 404s. The
- *   remaining separators become hyphens so the stored slug is the URL the post
- *   actually answers on.
- *
- * Sanitised rather than rejected outright so a post with a stray slash in its
- * slug still saves.
+ * Sanitised rather than rejected so a post with a stray slash still saves.
  *
  * @param string $slug
  * @return string
@@ -380,13 +353,10 @@ function sanitize_explicit_slug(string $slug): string
 /**
  * Normalises front-matter keys to a canonical form before they are matched.
  *
- * String keys are lower-cased and underscores are converted to dashes, so
- * `Title`, `TITLE`, `in_reply_to` and `In-Reply-To` all collapse onto the
- * canonical `title` / `in-reply-to` keys the rest of the codebase matches on.
- * This smooths over mobile keyboards that auto-capitalise the first letter of a
- * line and over the underscore/dash spelling ambiguity. Non-string keys (YAML
- * sequence indices) are left untouched. When two source keys normalise to the
- * same canonical key, the later one wins.
+ * String keys are lower-cased and underscores become dashes, so `Title` and
+ * `in_reply_to` match `title` and `in-reply-to` (mobile keyboards capitalise
+ * the first letter of a line). Non-string keys are left alone. When two keys
+ * normalise to the same one, the later wins.
  *
  * @param array<int|string, mixed> $matter The parsed front matter.
  * @return array<int|string, mixed> The front matter with canonicalised keys.
@@ -407,18 +377,9 @@ function normalize_matter_keys(array $matter): array
 /**
  * Consumes a leading ATX heading as the post title.
  *
- * When a body has no front-matter `title` but its content opens with an ATX
- * heading (the Markdown document-title convention), that line is removed from
- * the content and its text written into the body's front matter as `title:`
- * via inject_title_matter() (which creates a front-matter block when the body
- * has none, or inserts the title into an existing block). The derived slug then
- * flows through the normal parse_matter()/finalize_slug() path, so slug pinning
- * and collision handling need no special casing.
- *
- * Any leading heading level is recognised (`#` through `######`): the level the
- * author types for the title is immaterial, the first heading is the title. A
- * heading that is not the first content is left in place. Idempotent — once the
- * title is in front matter, a second call is a no-op.
+ * When a body has no front-matter `title` and its content opens with a heading
+ * of any level, the heading moves into front matter as `title:`, so the slug
+ * follows the normal parse_matter()/finalize_slug() path. Idempotent.
  *
  * @param string $body The raw post body.
  * @return string The body with a leading heading promoted to the title, or the
@@ -446,19 +407,10 @@ function consume_leading_heading(string $body): string
  * Writes a title into a body's YAML front matter, creating the front matter
  * block when the body has none.
  *
- * Used when upgrading legacy posts (e.g. old feed items) whose title lives
- * only on the title column: parse_bean() clears titles absent from front
- * matter, so the stored title is migrated into the body before re-parsing.
- * The result matches the format modern feed ingestion writes.
- *
- * An existing block is recognised by the same fence split_frontmatter() reads,
- * not by a literal `---\n`: a browser normalises a <textarea> to CRLF on
- * submit, so every body saved from the edit form arrives with `---\r\n`
- * fences. Matching only the LF spelling took those bodies down the
- * create-a-block branch and prepended a *second* front-matter block — the
- * author's real one (with its `draft:`, `slug:` and `created:` lines) became
- * body text, so parse_bean() saw no `draft` key and published the post.
- * The block's own line ending is reused for the inserted line.
+ * An existing block is found by the fence split_frontmatter() reads, not a
+ * literal `---\n`: edit-form bodies arrive with CRLF, and a missed block gets a
+ * second one prepended, turning the author's `draft:` into body text and
+ * publishing the post. The block's own line ending is reused.
  *
  * @param string $body The post body, with or without existing front matter.
  * @param string $title The title to write into the front matter.
@@ -467,8 +419,8 @@ function consume_leading_heading(string $body): string
 function inject_title_matter(string $body, string $title): string
 {
     $title_line = rtrim(Yaml::dump(['title' => $title]), "\n");
-    // has_frontmatter(), not a non-empty YAML block: `---\n---\n` is an empty
-    // block, and adding a second one above it is the bug this guards against.
+    // has_frontmatter(), not a non-empty YAML block: `---\n---\n` is still a
+    // block, and must not get a second one above it.
     if (has_frontmatter($body) && preg_match('/\A---[ \t]*(\R)/', $body, $m) === 1) {
         return $m[0] . $title_line . $m[1] . substr($body, strlen($m[0]));
     }
@@ -500,12 +452,10 @@ function slugify(string $text): string
  * Renders a body from a `key => value` front-matter map plus content.
  *
  * Each pair becomes a `key: value` line inside a leading `---` fence; an empty
- * map returns the content verbatim (no fence). Key order is preserved. This is
- * the single place that assembles a fresh front-matter block from scratch
- * (used by Micropub create/update).
+ * map returns the content verbatim (no fence). Key order is preserved.
  *
  * @param array<string, string|bool|list<string>> $matter Ordered front-matter key/value pairs.
- *        A list value (e.g. a multi-target `in-reply-to`, #583) dumps as a YAML list.
+ *        A list value dumps as a YAML list.
  * @param string $content The post content to place after the fence.
  * @return string The assembled body.
  */
@@ -515,12 +465,8 @@ function build_matter(array $matter, string $content): string
         return $content;
     }
 
-    // Yaml::dump() rather than "$key: $value": the values come from Micropub
-    // request properties, and an unescaped newline in one (a `name` of
-    // "Title\nid: 1") injected extra front-matter keys, which apply_frontmatter()
-    // then applied to the bean. It also fixes the mirror-image bug — a title
-    // containing a colon produced invalid YAML, so parse_matter() returned
-    // nothing and the title was silently dropped.
+    // Yaml::dump(), not "$key: $value": values come from Micropub requests, and
+    // a newline in one would inject front-matter keys.
     return "---\n" . Yaml::dump($matter) . "---\n$content";
 }
 
@@ -528,26 +474,12 @@ function build_matter(array $matter, string $content): string
  * Sets a single key in a body's leading YAML front-matter block, without
  * creating a block and without churning an unchanged save.
  *
- * A thin no-churn/no-create wrapper over set_frontmatter_key(), which is the one
- * engine that mutates a block (splitting and rebuilding through the YAML writer).
- * set_matter() adds two guarantees the every-save callers (persist_slug(),
- * persist_resolved_created()) rely on and that the engine deliberately does not
- * make:
+ * A wrapper over set_frontmatter_key() with two guarantees its every-save
+ * callers (persist_slug(), persist_resolved_created()) rely on:
  *
- * - A body with no leading front-matter block is returned unchanged, rather than
- *   gaining one. set_frontmatter_key() would add a block; a status update or a
- *   feed item without front matter must not sprout a `slug:`/`created:` fence.
- * - When the key's line already holds this value, the body is returned
- *   byte-for-byte — including its CRLF line endings. A browser submits a
- *   <textarea> with CRLF, so most bodies reaching here carry them; the `\r` must
- *   not make an unchanged value differ and re-store the post on every save.
- *
- * The value only reaches set_frontmatter_key() when it actually changes, so the
- * engine's rebuild (which quotes anything YAML needs, and cannot leave a stale
- * list behind under a scalar) happens once per real change, never as cosmetic
- * churn. finalize_slug() reaches this by pinning an id-suffixed slug that
- * collides or names a reserved route; apply_scheduling() by pinning a resolved
- * `created` date.
+ * - A body without a front-matter block is returned unchanged, not given one.
+ * - When the key already holds this value, the body is returned byte-for-byte
+ *   (CRLF included), so an unchanged save does not re-store the post.
  *
  * @param string $body The raw post body.
  * @param string $key The front-matter key to set.
@@ -564,11 +496,8 @@ function set_matter(string $body, string $key, string $value, bool $append = tru
         return $body;
     }
 
-    // Read-only probe for the key's column-zero line, in either spelling
-    // (parse_matter() folds hyphen/underscore together). This decides no-churn
-    // and, for $append === false, whether the key is present — matching the
-    // engine's own column-zero, quote-trimming view of the value so an unchanged
-    // save returns the body verbatim.
+    // The key's column-zero line, in either spelling (parse_matter() folds
+    // hyphen and underscore together).
     $pattern = '/^' . str_replace('\-', '[-_]', preg_quote($key, '/')) . '[ \t]*:[ \t]*(.*?)[ \t]*\r?$/mi';
     if (preg_match($pattern, $yaml, $m) === 1) {
         if (trim($m[1], " \t'\"") === $value) {
@@ -584,30 +513,16 @@ function set_matter(string $body, string $key, string $value, bool $append = tru
 /**
  * Sets (or clears) a single key in a body's leading YAML front-matter block.
  *
- * Surgical on purpose: every other front-matter key — including ones this
- * codebase does not recognise — is carried over verbatim, because the Micropub
- * update path that calls this must not silently drop a hand-written `slug:` or
- * `draft:` while changing one value. A body with no front matter gains a block;
- * a block left with nothing but this key loses its fence again.
+ * Every other key, recognised or not, is kept verbatim: Micropub updates must
+ * not drop a hand-written `slug:` or `draft:`. A body with no front matter
+ * gains a block; a block left empty loses its fence.
  *
- * Both the hyphen and underscore spellings of the key are removed before the
- * new value is appended (parse_matter() normalises them onto one key, so two
- * lines would race for it), and the value is dumped through the YAML writer
- * rather than interpolated, so a newline in it cannot inject further keys.
+ * Both spellings of the key are removed first (parse_matter() folds them onto
+ * one key), and the value goes through the YAML writer, so a newline in it
+ * cannot inject keys.
  *
- * Unlike set_matter(), which rewrites a value in place, this replaces the key
- * outright — so it can also remove one, and cannot leave a stale YAML list
- * behind under a key whose new value is a scalar.
- *
- * $value may be a list of strings as well as a single string, so a key that
- * legitimately repeats (`in-reply-to`, #583) can be written with several
- * targets. A list of zero or one entries is treated exactly like the scalar
- * case (removes the key, or writes a plain `key: value` line) so every
- * existing single-target caller is unaffected; two or more entries are
- * written as a YAML list, the same shape parse_matter() already accepts.
- *
- * A bool is dumped as a YAML bool (`draft: true`); as a string it would be quoted
- * (`draft: 'true'`).
+ * A list of two or more entries is written as a YAML list; zero or one entries
+ * behave like the scalar. A bool is written as a YAML bool (`draft: true`).
  *
  * @param string $body The raw post body.
  * @param string $key The front-matter key to set, in its hyphenated spelling.
@@ -623,17 +538,13 @@ function set_frontmatter_key(string $body, string $key, string|bool|array $value
             array_map('trim', $value),
             static fn(string $entry): bool => $entry !== ''
         )));
-        // A single entry (or none) is the scalar case: writing it as a
-        // one-element list would change the on-disk shape of every existing
-        // single-target caller for no behavioural difference.
         if (count($value) <= 1) {
             $value = $value[0] ?? '';
         }
     } elseif (is_string($value)) {
         $value = trim($value);
     }
-    // The array branch above always collapses to a string when 0 or 1 entries
-    // survive filtering, so $value here is a string, a bool or a non-empty list.
+    // $value is now a string, a bool or a list of two or more.
     $is_empty = $value === '';
     [$yaml, $content] = split_frontmatter($body);
 
@@ -830,43 +741,24 @@ function reset_subscribers(): void
 /**
  * The single funnel every post write goes through.
  *
- * Stores the bean and emits the lifecycle events that used to be a convention
- * spread across the write sites: `post.created` for a new row or `post.updated`
- * for an existing one, and `post.published` when the caller asks for
- * notification (the webmention module queues webmentions; the websub module
- * pings the hubs). Moving notification onto the
- * funnel's success path makes #685's "never notify a failed write" fix
- * structural rather than a per-site habit.
+ * Stores the bean, then emits `post.created` or `post.updated`, and
+ * `post.published` when `notify` is set. Events fire only after the commit, so
+ * a failed write never notifies anyone.
  *
- * The context flags carry the behaviours each site used to express by omitting a
- * call:
- *  - `finalize_slug` — reserve/suffix a colliding or reserved slug and pin it
- *    into the front matter (the step every create path runs after its first store).
- *  - `notify` — emit `post.published` after a successful store. The context is
- *    also passed to `post.saving`, where Webmention\mark_pending() writes, for a
- *    post that sends webmentions (\Lamb\is_notifiable()), a random token to
- *    the row's `webmentions_pending` column in the same transaction. The webmention
- *    subscriber clears it after queueing, only while the row still holds the
- *    token; a failed queueing leaves it set for /_cron to retry
- *    (Webmention\enqueue_pending_posts()).
- *  - `author_edit` — the author changed the post through the edit form. Core
- *    does nothing with it; `post.saving` sees it, where the feed reader marks a
- *    feed item author-owned (`feed_locked`) so later crawls leave it alone.
- *  - `redirect_on_slug_change` / `old_slug` — when the bean's slug ends up
- *    different from `old_slug`, record a 301 from `old_slug` to the new one
- *    (the edit form's store_slug_change_redirect() call). The funnel has no
- *    pre-edit slug of its own, so the caller passes it in.
- *  - `extra_writes` — a callable that receives the stored bean and makes writes
- *    that belong to the save (an importer's legacy-URL redirects), inside the
- *    same transaction.
+ * Context flags:
+ *  - `finalize_slug` — suffix a colliding or reserved slug and pin it into the
+ *    front matter.
+ *  - `notify` — emit `post.published`. `post.saving` also sees it, where
+ *    Webmention\mark_pending() sets the row's retry token.
+ *  - `author_edit` — the author saved through the edit form (the feed reader
+ *    locks the item against later crawls).
+ *  - `redirect_on_slug_change` / `old_slug` — record a 301 from `old_slug` when
+ *    the slug changed. The caller passes the pre-edit slug; save() has none.
+ *  - `extra_writes` — callable(OODBBean) for writes that belong to the save.
  *
- * The stores, the content mark, the slug-change redirect and the extra writes run in one
- * transaction, so a failed second store rolls the first back instead of leaving
- * a row behind for a resubmit to duplicate (#970). The rollback does not catch
- * the failure: each call site flashes its own message and decides what to do, so
- * the RedException\SQL propagates. The bean comes back with the properties it
- * had before the call (a new one without the id the failed save gave it), ready
- * to be saved again. The events run after the commit.
+ * Everything up to the events runs in one transaction. On failure the
+ * exception propagates (each caller reports it) and the bean is restored to
+ * its pre-call properties, so it can be saved again.
  *
  * @param OODBBean $bean A populated post bean.
  * @param array{finalize_slug?: bool, notify?: bool, author_edit?: bool, redirect_on_slug_change?: bool, old_slug?: string, extra_writes?: ?callable(OODBBean): void} $context
@@ -901,10 +793,10 @@ function save(OODBBean $bean, array $context = []): void
                 R::store($bean);
             }
 
-            // A saved post changes the content, so move the content mark (#669).
+            // A saved post changes the content, so move the content mark.
             \Lamb\Response\bump_content_timestamp();
 
-            // Inside the transaction (#685): a failed store must never leave a 301
+            // Inside the transaction: a failed store must never leave a 301
             // pointing at content that was never saved, nor a save without its 301.
             if ($context['redirect_on_slug_change'] && $context['old_slug'] !== '' && $context['old_slug'] !== $bean->slug) {
                 \Lamb\Response\store_slug_change_redirect((string) $context['old_slug'], (string) $bean->slug);
@@ -915,10 +807,8 @@ function save(OODBBean $bean, array $context = []): void
             }
         });
     } catch (\Throwable $e) {
-        // The rollback restored the row, not the bean: put back what save() changed
-        // (fields a post.saving callback set, the finalised slug and body, a new
-        // bean's minted id, which
-        // makes a retry insert instead of updating nothing).
+        // The rollback restored the row, not the bean. Restore the bean too,
+        // including dropping a new bean's minted id so a retry inserts.
         foreach (array_keys(array_diff_key($bean->export(), $before)) as $name) {
             unset($bean->$name);
         }
@@ -1000,19 +890,10 @@ function rendered_checkbox_states(string $body): array
 /**
  * Rewrites the source marker behind the Nth *rendered* checkbox.
  *
- * The toggle endpoint addresses a checkbox by its rendered position
- * (`data-checkbox-index`, numbered in document order by LambDown::text()), so
- * the marker to rewrite is the one whose flip moves that box and no other. That
- * is a property of the renderer, not of the source text: `    - [ ] x` on the
- * first line is a checkbox (render_body() trims the body, so the indent is
- * gone), the same line inside a list item is a code block, and a scanner that
- * guesses either way flips somebody else's box — or, when the requested state
- * already holds, silently rewrites a `[ ]` inside a code block.
- *
- * So the renderer decides. Each candidate marker is rewritten in turn and the
- * result re-rendered; the marker that produces exactly the requested change,
- * with every other box untouched, is the right one. At most one candidate can
- * satisfy that, because only the marker behind box $index can move it.
+ * The endpoint addresses a box by rendered position (`data-checkbox-index`),
+ * and whether a `[ ]` renders as a box depends on context (an indented one may
+ * be a code block). So the renderer decides: each candidate marker is flipped
+ * and re-rendered, and the one that changes exactly box $index wins.
  *
  * @param string $body    The raw post body (front matter included).
  * @param int    $index   Zero-based index of the rendered checkbox to toggle.
@@ -1075,13 +956,8 @@ function get_tag_search_conditions(string $tag): array
  * start of the string, whitespace, or `>`, and be followed by whitespace, the
  * end of the string, or one of the tag-terminating punctuation characters.
  *
- * The terminator set is Lamb\TAG_TERMINATORS, the same class TAG_PATTERN
- * excludes from a tag name, rather than a second copy of it. The copy had
- * drifted: it was missing `>`, `"`, `'`, a backtick, `=` and both slashes, so a
- * body reading `#php/8` rendered a link to /tag/php — TAG_PATTERN ends the tag
- * at the slash — while this said the post carried no such tag. post_ids_by_tag()
- * and Theme\get_posts_by_tags() both filter on it, so the tag page and the
- * related-posts list left out the very post whose link led there.
+ * Uses Lamb\TAG_TERMINATORS, the class TAG_PATTERN uses, so this agrees with
+ * the rendered tag links.
  *
  * @param string $tag  The tag to look for (without the leading `#`).
  * @param string $body The raw post body.
@@ -1105,18 +981,9 @@ const TAG_SCAN_PAGE = 500;
 /**
  * The ids of every publicly visible post that really carries $tag, newest first.
  *
- * The LIKE condition get_tag_search_conditions() builds is a superset of a real
- * tag match — `#photographylover` matches `%#photography%`, and body_has_tag()
- * is what decides — so the rows cannot be narrowed to the wanted ones in SQL.
- * They are read a page at a time and only the surviving ids are kept, so one
- * page of bodies is all that is in memory at once.
- *
- * Holding a full bean per match instead made both /tag/<tag> and
- * /tag/<tag>/feed die on a tag that covers a large archive: at 20,000 posts
- * under one tag, "Allowed memory size of 134217728 bytes exhausted" on each,
- * against the default 128M limit both images inherit. Neither endpoint needs
- * more than a page of posts to render — the tag page paginates and the feed
- * takes 20 — so nothing but the id list has to grow with the tag.
+ * The SQL LIKE is a superset (`#photographylover` matches `%#photography%`);
+ * body_has_tag() decides. Rows are read a page at a time and only ids kept, so
+ * memory stays flat on a tag that covers a large archive.
  *
  * @param string $tag            The tag to search for within post content.
  * @param bool   $by_updated     Order by `updated` rather than `created` (what
@@ -1139,8 +1006,6 @@ function post_ids_by_tag(string $tag, bool $by_updated = false, int $limit = 0):
         . 'ORDER BY ' . $order . ' DESC LIMIT ? OFFSET ?';
     $params = array_merge($conditions['params'], $public['params']);
 
-    // Past the early return $limit is never 0, so the loop no longer has to
-    // carry the "0 means everything" case: it stops on the count alone.
     $ids = [];
     $offset = 0;
     while (count($ids) < $limit) {
@@ -1170,23 +1035,10 @@ function post_ids_by_tag(string $tag, bool $by_updated = false, int $limit = 0):
  * The ids of *every* publicly visible post carrying $tag, ordered by $column
  * descending — the exhaustive half of post_ids_by_tag().
  *
- * Ordering the scan in SQL is what the limited scan above needs, because it
- * stops as soon as it has its ids and so wants the newest rows in its first
- * page. This scan has to look at every match whatever the order, and asking
- * SQL for one costs it dearly: nothing indexes `created`, so each `ORDER BY
- * created DESC LIMIT ? OFFSET ?` page re-scans and re-sorts the whole table.
- * A tag covering 4,000 of 30,000 posts took eight such pages — 57 ms to
- * produce an id list.
- *
- * So it pages on the rowid instead (`id > ?`, which SQLite seeks straight to)
- * and orders the survivors here. The table is walked once end to end, 57 ms
- * became 12 ms, and one page of bodies is still all that is held at a time.
- * The sort is on ids that survived, not on rows read, so it grows with the tag
- * rather than the archive.
- *
- * `arsort()` is stable (PHP 8), so posts sharing a timestamp come back in
- * ascending id order rather than in whatever order SQLite happened to emit
- * them — the page a reader sees no longer depends on that.
+ * Pages on the rowid (`id > ?`) and sorts the survivors in PHP: nothing
+ * indexes `created`, so an SQL `ORDER BY … OFFSET` would re-sort the whole
+ * table on every page. `arsort()` is stable, so equal timestamps keep
+ * ascending id order.
  *
  * @param string $tag    The tag to search for.
  * @param string $column The ordering column, chosen by the caller from a fixed
