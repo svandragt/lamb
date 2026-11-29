@@ -102,10 +102,13 @@ class SchemaHookTest extends TestCase
         \RedBeanPHP\R::addDatabase('schema-hook-test', 'sqlite::memory:');
         \RedBeanPHP\R::selectDatabase('schema-hook-test');
         try {
+            // A view named like a module table: CREATE TABLE IF NOT EXISTS skips it, and
+            // adding a column to a view fails, so the isolation path really runs.
+            \RedBeanPHP\R::exec('CREATE VIEW "badview" AS SELECT 1 AS a');
             \RedBeanPHP\R::exec('CREATE TABLE "taken" (id INTEGER PRIMARY KEY)');
             add_filter('db.post_indexes', fn(): array => ['taken' => 'slug']);
             $this->quietly(fn() => \Lamb\Bootstrap\ensure_tables(
-                ['good' => ['label' => 'TEXT'], 'post' => ['slug' => 'TEXT']],
+                ['badview' => ['label' => 'TEXT'], 'good' => ['label' => 'TEXT'], 'post' => ['slug' => 'TEXT']],
                 ['taken']
             ));
             $this->quietly(fn() => \Lamb\Bootstrap\ensure_post_indexes(['slug']));
@@ -115,9 +118,16 @@ class SchemaHookTest extends TestCase
             \RedBeanPHP\R::selectDatabase('default');
         }
 
-        $this->assertContains('good', $tables);
+        $this->assertContains('good', $tables, 'created despite the failing badview before it');
+        $this->assertContains('post', $tables);
         $this->assertNotContains('taken', $indexes, 'an index name already used by a table is skipped');
         $this->assertContains('idx_post_slug', $indexes);
+    }
+
+    public function testANameWithATrailingNewlineIsRejected(): void
+    {
+        $this->assertFalse(\Lamb\Bootstrap\is_module_identifier("feedstatus\n"));
+        $this->assertTrue(\Lamb\Bootstrap\is_module_identifier('feedstatus'));
     }
 
     public function testANewInstallGetsAModulesColumnOnACoreTable(): void

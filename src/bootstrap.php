@@ -461,7 +461,7 @@ function module_additions(string $hook): array
  */
 function is_module_identifier(mixed $name): bool
 {
-    return is_string($name) && preg_match('/^[a-z_][a-z0-9_]{0,62}$/', $name) === 1 && !str_starts_with($name, 'sqlite_');
+    return is_string($name) && preg_match('/^[a-z_][a-z0-9_]{0,62}$/D', $name) === 1 && !str_starts_with($name, 'sqlite_');
 }
 
 /**
