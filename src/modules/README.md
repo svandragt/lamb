@@ -120,3 +120,11 @@ if the module comes back.
 
 Validation beyond the shape checks above (say, that a value is a URL) is not
 supported yet: read the value defensively, as `Websub\hub_urls()` does.
+
+## Personal modules
+
+`.gitignore` ignores every module directory except the shipped ones, so an
+author keeps a personal module in their clone without it showing in
+`git status` (and its tests in `tests/Unit/Personal/`). A module Lamb ships
+needs a `!src/modules/<name>/` line there. `docs/personal-modules.md` is the
+user page.

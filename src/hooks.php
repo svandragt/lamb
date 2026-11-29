@@ -29,6 +29,12 @@
  *    do_action_safely(); echo extra tags (the micropub module's discovery link).
  *  - theme.after_content (action) — fired after the main content in each theme
  *    with render_safely(); echo what follows it (Webmention's received mentions).
+ *  - theme.after_home_post (action, OODBBean $home_post) — fired by the base
+ *    theme's home part right after the post slugged `home` (first page only)
+ *    with render_safely(); echo what follows it.
+ *  - content.timestamp (filter, int $timestamp) — the newest content change, for
+ *    the anonymous pages' ETag/Last-Modified; return a later one when a module's
+ *    own content changed. Fired safely; a lower value is ignored.
  *  - theme.part_dirs (filter, list<string> $dirs, called with []) — directories
  *    laid out like a theme (`<dir>/parts/<name>.php`) that Theme\part() searches
  *    after the active and base themes, so a module ships its own templates and

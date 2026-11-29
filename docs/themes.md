@@ -105,4 +105,5 @@ Neither part has styles of its own. They use plain elements and the classes `web
 * [Theme Functions]({{ site.baseurl }}{% link theme-functions.md %}): reference for the helper functions theme parts call.
 * [Webmentions]({{ site.baseurl }}{% link webmentions.md %}): the feature whose parts [Changing how mentions look](#changing-how-mentions-look) covers.
 * [Media]({{ site.baseurl }}{% link media.md %}): rendered images carry intrinsic dimensions a theme's CSS has to accommodate.
+* [Personal modules]({{ site.baseurl }}{% link personal-modules.md %}): add your own pages and home page sections without changing Lamb.
 * [Site Configuration]({{ site.baseurl }}{% link site-configuration.md %}): Pick a theme in the **Theme** dropdown of the **Site** group on the **Configuration** tab at `/settings` to activate it.

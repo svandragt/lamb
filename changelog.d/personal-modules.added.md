@@ -1,0 +1,1 @@
+- You can keep a personal module in `src/modules/` without it showing in `git status`, and it can add to the home page under your home post. See the new Personal modules page in the docs.

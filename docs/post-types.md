@@ -114,6 +114,7 @@ The following sections of the site are special:
 
 ## Related
 
+* [Personal modules]({{ site.baseurl }}{% link personal-modules.md %}): add your own section right after the home page post.
 * [Write your first post]({{ site.baseurl }}{% link first-post.md %}): A ten-minute walkthrough of publishing a status, tagging it, adding an image, and making a page.
 * [Media]({{ site.baseurl }}{% link media.md %}): Add images and video by drag-and-drop or paste; JPEG/PNG are converted to WebP, video is stored as-is.
 * [Drafts]({{ site.baseurl }}{% link drafts.md %}): Add `draft: true` to front-matter to save a post as a draft.
