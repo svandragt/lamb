@@ -522,7 +522,7 @@ After that, `git add` works normally for all files inside the theme.
 
 ### Personal modules
 
-`.gitignore` ignores every directory under `src/modules/` except the shipped modules, which it lists one by one, and `tests/Unit/Personal/` for their tests. A new shipped module needs its own `!src/modules/<name>/` line, or `git add` refuses its files; `PersonalModulesGitignoreGuardTest` fails when a tracked module lacks one. Core fires two hooks for them: `theme.after_home_post` (base `parts/home.php`, after the home post) and `content.timestamp` (folded into `latest_content_timestamp()`, never lowering it). `docs/personal-modules.md` is the user page.
+`.gitignore` ignores every directory under `src/modules/` except the shipped modules, which it lists one by one, and `tests/Unit/Personal/` for their tests. A new shipped module needs its own `!src/modules/<name>/` line, or `git add` refuses its files; `PersonalModulesGitignoreGuardTest` fails when a tracked module lacks one. Core fires two hooks for them: `theme.after_home_post` (base `parts/home.php`, after the home post; a theme that ships its own `parts/home.php` must fire it there) and `content.timestamp` (folded into `latest_content_timestamp()`, never lowering it). `docs/personal-modules.md` is the user page.
 
 ### Minimal new theme checklist
 

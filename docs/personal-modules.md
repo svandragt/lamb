@@ -22,8 +22,8 @@ A module registers callbacks on the hooks Lamb fires. The developer guide, `src/
 * `routes.register`: add a page, such as `/releases`.
 * `theme.part_dirs`: ship the page's templates in the module folder.
 * `theme.head`: add tags to the page's `<head>`, such as a feed link or a few style rules.
-* `theme.after_home_post`: add something right after the home page post.
-* `content.timestamp`: report when the module's own content last changed. Lamb answers repeat visitors with "not modified" until the newest post or the settings change, so without this hook they would not see the new content.
+* `theme.after_home_post`: add something right after the home page post. A theme with its own `parts/home.php` has to fire this hook there itself, or the module's output does not appear.
+* `content.timestamp`: report when the module's own content last changed. Lamb answers anonymous repeat visitors with "not modified" until the newest post or the settings change, so without this hook they would not see the new content.
 
 ## Related
 
