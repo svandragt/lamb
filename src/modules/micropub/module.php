@@ -30,6 +30,6 @@ return static function (): void {
         static fn(array $links): array => [...$links, '<' . ROOT_URL . '/micropub>; rel="micropub"']
     );
     Hooks\add_action('theme.head', static function (): void {
-        echo '<link rel="micropub" href="' . ROOT_URL . '/micropub">' . "\n";
+        echo '<link rel="micropub" href="' . \Lamb\Theme\escape(ROOT_URL . '/micropub') . '">' . "\n";
     });
 };

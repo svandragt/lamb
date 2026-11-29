@@ -38,7 +38,6 @@ global $template;
     <link rel="token_endpoint" href="<?= escape($config['token_endpoint']) ?>">
     <?php the_indieauth_metadata(); ?>
     <?php \Lamb\Hooks\do_action_safely('theme.head'); ?>
-    <link rel="webmention" href="<?= ROOT_URL ?>/webmention">
     <?php if (!empty($data['feed_url']) && $data['feed_url'] !== ROOT_URL . '/feed') : ?>
     <link rel="alternate" type="application/atom+xml" href="<?= escape($data['feed_url']) ?>"
           title="<?= escape($data['title'] ?? $config['site_title']) ?>">
@@ -87,7 +86,7 @@ global $template;
 
         part("_related");
 
-        part("_webmentions");
+        \Lamb\Hooks\render_safely('theme.after_content');
         ?>
     </main>
 </div>

@@ -707,7 +707,6 @@ function admin_toolbar_html(): string
     $drafts    = \Lamb\Response\count_drafts();
     $scheduled = \Lamb\Response\count_scheduled();
     $trash     = \Lamb\Response\count_trash();
-    $mentions  = \Lamb\Response\count_webmentions();
 
     $draftsLabel    = 'Drafts'    . ($drafts > 0 ? " ($drafts)" : '');
     $scheduledLabel = 'Scheduled' . ($scheduled > 0 ? " ($scheduled)" : '');
@@ -717,14 +716,13 @@ function admin_toolbar_html(): string
         ? '<a href="/scheduled">' . escape($scheduledLabel) . '</a>'
         : '';
 
-    $mentionsLink = $mentions > 0
-        ? '<a href="/mentions">' . escape("Mentions ($mentions)") . '</a>'
-        : '';
+    // Modules add their own links (Webmention's "Mentions (N)"), as HTML they escape.
+    $moduleLinks = implode('', \Lamb\Hooks\apply_filters_safely('admin.toolbar_links', [], \Lamb\Hooks\is_string_list(...)));
 
     return '<div id="admin-toolbar">'
         . '<a href="/drafts">'   . escape($draftsLabel) . '</a>'
         . $scheduledLink
-        . $mentionsLink
+        . $moduleLinks
         . '<a href="/trash">'    . escape($trashLabel)  . '</a>'
         . '<a href="/settings">Settings</a>'
         . '<a href="' . escape(FEEDBACK_DISCUSSION_URL) . '" target="_blank">Feedback</a>'

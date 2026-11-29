@@ -5,6 +5,7 @@
 namespace Lamb\Webmention;
 
 use JetBrains\PhpStorm\NoReturn;
+use Lamb\Hooks;
 use RedBeanPHP\OODBBean;
 use RedBeanPHP\R;
 use RedBeanPHP\RedException\SQL;
@@ -1083,4 +1084,68 @@ function send_webmention(string $endpoint, string $source, string $target): int
     ]));
 
     return $result === null ? 0 : $result['status'];
+}
+
+/**
+ * Registers Webmention's discovery links and UI. Called once per request from
+ * index.php and bin/lamb until Webmention becomes a module. Calling it again adds
+ * nothing. Its /webmention and /mentions routes stay in core's route table until
+ * then, where they keep core-route protection.
+ *
+ * @return void
+ */
+function register_hooks(): void
+{
+    Hooks\add_unique('http.link_headers', __NAMESPACE__ . '\\add_link_header');
+    Hooks\add_unique('theme.head', __NAMESPACE__ . '\\print_head_link');
+    Hooks\add_unique('theme.after_content', __NAMESPACE__ . '\\print_received_mentions');
+    Hooks\add_unique('admin.toolbar_links', __NAMESPACE__ . '\\add_toolbar_link');
+}
+
+/**
+ * The `http.link_headers` callback.
+ *
+ * @param list<string> $links The Link header values so far.
+ * @return list<string>
+ */
+function add_link_header(array $links): array
+{
+    return [...$links, '<' . ROOT_URL . '/webmention>; rel="webmention"'];
+}
+
+/**
+ * The `theme.head` callback.
+ *
+ * @return void
+ */
+function print_head_link(): void
+{
+    echo '<link rel="webmention" href="' . \Lamb\Theme\escape(ROOT_URL . '/webmention') . '">' . "\n";
+}
+
+/**
+ * The `theme.after_content` callback: the received-mentions part, which renders
+ * only for the logged-in author on a single post.
+ *
+ * @return void
+ */
+function print_received_mentions(): void
+{
+    \Lamb\Theme\part('_webmentions');
+}
+
+/**
+ * The `admin.toolbar_links` callback: "Mentions (N)" when there are any.
+ *
+ * @param list<string> $links The toolbar links so far.
+ * @return list<string>
+ */
+function add_toolbar_link(array $links): array
+{
+    $count = \Lamb\Response\count_webmentions();
+    if ($count === 0) {
+        return $links;
+    }
+
+    return [...$links, '<a href="/mentions">' . \Lamb\Theme\escape("Mentions ($count)") . '</a>'];
 }
