@@ -1,0 +1,1 @@
+- A new Writing a module page in the docs lists every hook Lamb fires and walks through a small example module, covering settings, database tables, templates, scheduled work and tests. Until 1.0 a hook can change in any release without a deprecation period first; the release notes mark each such change as breaking for modules and say what to change.

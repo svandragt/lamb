@@ -272,7 +272,7 @@ Each file declares a namespace; functions are called with the namespace prefix:
 RedBeanPHP on SQLite. Production freezes the schema at the end of `bootstrap_db()` (`R::freeze(true)`), so a write naming a column that `Bootstrap\schema()` does not list throws instead of adding the column. `schema()` is core's `SCHEMA` (in `src/bootstrap.php`) plus what modules add through the `db.schema` filter (table => column => `TEXT`/`INTEGER`/`REAL`; core's columns win, unsafe names are skipped), and post indexes come from `POST_INDEXES` plus `db.post_indexes`. `index.php` and `bin/lamb` load modules before `bootstrap_db()`, so a module must not touch the database when it loads. Unit tests run fluid unless a test freezes the schema. Beans are dispensed/loaded with `R::dispense`, `R::load`, `R::findOne`, `R::find`, `R::findAll`.
 
 **Tables used:**
-- `post` — blog posts; columns include `body`, `slug`, `title`, `description`, `transformed`, `created`, `updated`, `version`, `import_uuid`, `source_url`, `in_reply_to`, `syndicated_to` (core keeps it from the `syndicated-to` front matter, though the micropub module renders it from `theme.after_entry_content`, which each theme's post list fires after a post's `e-content`), plus module columns: `feed_name` and `feeditem_uuid` from the feed reader (`modules/network/`, through `db.schema`) and `webmentions_pending` from the webmention module. Without a module a new database lacks its columns and an existing one keeps them and their data, so code outside the module names one only when `Bootstrap\post_columns()` lists it or, for a bean write, `Bootstrap\schema()` declares it. What a feed item means outside the feed reader (its "Via" line, no notifications, the edit lock) goes through the `post.attribution`, `post.notifiable`/`post.notifiable_sql` and `post.saving` hooks (`src/modules/network/README.md`), so core's only mention of `feed_name` is `Lamb\THIRD_PARTY_MARKER_COLUMNS`, which keeps a removed feed reader's items out of Webmention and WebSub. The Lamb export and restore carry them through the `export.post_fields` filter and the `restore.post` action, which the feed reader answers, so without it an export has no `feed_name`/`feeditem_uuid` keys and a restore leaves those columns alone. `feed_locked` is core's and core exports and restores it.
+- `post` — blog posts; columns include `body`, `slug`, `title`, `description`, `transformed`, `created`, `updated`, `version`, `import_uuid`, `source_url`, `in_reply_to`, `syndicated_to` (core keeps it from the `syndicated-to` front matter, though the micropub module renders it from `theme.after_entry_content`, which each theme's post list fires after a post's `e-content`), plus module columns: `feed_name` and `feeditem_uuid` from the feed reader (`modules/network/`, through `db.schema`, with an index on `feeditem_uuid` through `db.post_indexes`) and `webmentions_pending` from the webmention module. Without a module a new database lacks its columns and an existing one keeps them and their data, so code outside the module names one only when `Bootstrap\post_columns()` lists it or, for a bean write, `Bootstrap\schema()` declares it. What a feed item means outside the feed reader (its "Via" line, no notifications, the edit lock) goes through the `post.attribution`, `post.notifiable`/`post.notifiable_sql` and `post.saving` hooks (`src/modules/network/README.md`), so core's only mention of `feed_name` is `Lamb\THIRD_PARTY_MARKER_COLUMNS`, which keeps a removed feed reader's items out of Webmention and WebSub. The Lamb export and restore carry them through the `export.post_fields` filter and the `restore.post` action, which the feed reader answers, so without it an export has no `feed_name`/`feeditem_uuid` keys and a restore leaves those columns alone. `feed_locked` is core's and core exports and restores it.
 - `option` — key/value store (e.g. `site_config_ini`, `last_processed_date`, `login_fail_*` throttle counters, `welcome_draft_pending`)
 - `redirect` — automatic 301 redirects created when a post slug changes; columns: `from_slug`, `to_url`
 - `webmention` — received (inbound) webmentions, added by the webmention module (`modules/webmention/`, through `db.schema`, with `webmentionoutbox` and the `post.webmentions_pending` column); columns: `source`, `target`, `post_id`, `type`, `author`, `content`, `status`, `created`, `verified_at`
@@ -522,7 +522,7 @@ After that, `git add` works normally for all files inside the theme.
 
 ### Personal modules
 
-`.gitignore` ignores every directory under `src/modules/` except the shipped modules, which it lists one by one, and `tests/Unit/Personal/` for their tests. A new shipped module needs its own `!src/modules/<name>/` line, or `git add` refuses its files; `PersonalModulesGitignoreGuardTest` fails when a tracked module lacks one. Core fires two hooks for them: `theme.after_home_post` (base `parts/home.php`, after the home post; a theme that ships its own `parts/home.php` must fire it there) and `content.timestamp` (folded into `latest_content_timestamp()`, never lowering it). `docs/personal-modules.md` is the user page.
+`.gitignore` ignores every directory under `src/modules/` except the shipped modules, which it lists one by one, and `tests/Unit/Personal/` for their tests. A new shipped module needs its own `!src/modules/<name>/` line, or `git add` refuses its files; `PersonalModulesGitignoreGuardTest` fails when a tracked module lacks one. Core fires two hooks for them: `theme.after_home_post` (base `parts/home.php`, after the home post; a theme that ships its own `parts/home.php` must fire it there) and `content.timestamp` (folded into `latest_content_timestamp()`, never lowering it). `docs/personal-modules.md` is the user page, and its child `docs/writing-modules.md` the guide to writing a module. That guide's hook table lists the hooks of the `src/hooks.php` docblock, and `DocsHookListGuardTest` fails when the two name different hooks or kinds, or the docblock names a hook no core file mentions, so a new hook needs a docblock entry and a table row of the same kind.
 
 ### Minimal new theme checklist
 
@@ -663,7 +663,9 @@ the build when a test that seeds is not in the group.
 
 The `without-module` CI job deletes one module directory at a time (one matrix
 entry per `src/modules/*/`) and runs the Unit and Acceptance suites with
-`--skip-group module-<name>`. A test of a module's own feature, Unit or
+`--skip-group module-<name>`, and one more entry, `all`, deletes every module
+at once and skips all their groups, so core must pass with no module. A test
+of a module's own feature, Unit or
 Acceptance, carries `@group module-<name>` on the method (on the class only when
 every test needs the module); core assertions stay untagged, so split a test
 that checks both. If that job fails, either tag the test (it tests the
@@ -792,6 +794,15 @@ Before 1.0, theme-facing APIs — theme helper functions, parts, and the hooks
 themes fire — may change without a deprecation cycle. Such a change is still
 breaking: note it in a `changelog.d/` fragment that tells custom-theme authors
 what to change.
+
+The hook API follows the same rule before 1.0: a hook core fires may be
+renamed, removed, fired at a different point or given different arguments,
+and the registration functions in `src/hooks.php` may change, without a
+deprecation cycle. Each such change gets its own `changelog.d/` fragment that
+opens with "Breaking for modules:" and tells module authors what to change,
+and updates the `src/hooks.php` docblock and the hook table in
+`docs/writing-modules.md` together (`DocsHookListGuardTest`). Adding a hook is
+not breaking. `DECISIONS.md` (2026-11-29) has the reasons.
 
 When adding a deprecation:
 

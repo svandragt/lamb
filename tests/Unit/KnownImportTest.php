@@ -716,6 +716,9 @@ XML;
         $this->assertCount(0, R::findAll('post'));
     }
 
+    /**
+     * @group module-known
+     */
     public function testAuthenticLocalExportDryRunsWhenPresent(): void
     {
         if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {

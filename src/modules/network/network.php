@@ -140,6 +140,7 @@ function register_hooks(): void
     $add('data.migrate', __NAMESPACE__ . '\\add_data_migration_lines');
     $add('settings.data', __NAMESPACE__ . '\\add_settings_data');
     $add('db.schema', __NAMESPACE__ . '\\add_schema');
+    $add('db.post_indexes', __NAMESPACE__ . '\\add_post_indexes');
     $add('settings.fields', __NAMESPACE__ . '\\add_settings_fields');
     $add('post.attribution', __NAMESPACE__ . '\\attribution');
     $add('post.notifiable', __NAMESPACE__ . '\\notifiable');
@@ -350,14 +351,7 @@ function data_migration_lines(bool $dry_run): array
 /**
  * The `db.schema` callback: the per-feed `feedstatus` health table, and the
  * post columns that mark a post as a feed item (`feed_name`) and dedupe it
- * (`feeditem_uuid`, see README.md).
- *
- * `feed_name` gets no post index (`db.post_indexes`). Feed items are a small
- * share of the posts, so `feed_name IS NULL OR feed_name = ''`, the predicate
- * that keeps them out of WebSub and Webmention, matches almost every row, and
- * with an index SQLite picked a multi-index OR plan that measured about 2x
- * slower than the table scan (3.517 ms against 1.775 ms on 20,000 rows).
- * `feeditem_uuid` has never had one.
+ * (`feeditem_uuid`, see README.md). add_post_indexes() indexes the second.
  *
  * @param array<string, array<string, string>> $schema Unused: each callback returns only its own additions.
  * @return array<string, array<string, string>>
@@ -381,4 +375,23 @@ function add_schema(array $schema): array
             'error_message' => 'TEXT',
         ],
     ];
+}
+
+/**
+ * The `db.post_indexes` callback: the crawl looks every item up by its
+ * `feeditem_uuid` (ingest_item(), update_item()), a full scan of `post`
+ * without the index.
+ *
+ * `feed_name` gets none. Feed items are a small share of the posts, so
+ * `feed_name IS NULL OR feed_name = ''`, the predicate that keeps them out of
+ * WebSub and Webmention, matches almost every row, and with an index SQLite
+ * picked a multi-index OR plan that measured about 2x slower than the table
+ * scan (3.517 ms against 1.775 ms on 20,000 rows).
+ *
+ * @param array<string, string> $indexes Unused: return only your own additions.
+ * @return array<string, string>
+ */
+function add_post_indexes(array $indexes): array
+{
+    return ['idx_post_feeditem_uuid' => 'feeditem_uuid'];
 }

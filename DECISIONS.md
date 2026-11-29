@@ -17,6 +17,17 @@ Entries marked **[deduced]** were reconstructed from code and history rather tha
 
 ---
 
+## 2026-11-29 — Hooks may change before 1.0, with a breaking changelog entry
+
+**Status:** Accepted
+**Context:** Personal modules (#1057) made the hooks core fires a public API: an author's module, outside the repository, registers callbacks on them, and a renamed hook or a changed argument silently stops it or makes it throw. AGENTS.md already let theme-facing APIs change before 1.0 without a deprecation cycle, provided the change is noted as breaking. The hook API had no rule. Holding hooks to the one-version deprecation cycle was considered: every rename would need the old hook fired alongside the new one for a release, with a runtime notice, while the set of hooks is still being shaped by the first personal modules and their feedback (#1001). The hook list was also only in the `src/hooks.php` docblock, which module authors outside the code do not read, and a copy in the docs would drift.
+
+**Decision:** Before 1.0 the hook API follows the theme-API rule. A hook may be renamed, removed, moved or given different arguments, and the registration functions may change, without a deprecation cycle; each change gets a `changelog.d/` fragment opening with "Breaking for modules:" that says what a module has to change. Adding a hook is not breaking. `docs/writing-modules.md` is the user guide and lists every hook with its kind; the `src/hooks.php` docblock stays the reference for arguments and rules. `DocsHookListGuardTest` fails when the two lists name different hooks or kinds, or when the docblock names a hook no core file mentions. `src/modules/README.md` stays the contributor guide and links the user page.
+
+**Consequences:** The hooks can still be reshaped cheaply before 1.0, and authors learn of each change from the release notes rather than from a broken site. A personal module can break on any `0.y` upgrade, which the guide says. Adding or renaming a hook means editing the docblock and the docs table in the same change. The guard checks names and kinds, not the descriptions, so a changed argument still relies on review to reach the docs. At 1.0 the hook API comes under the normal deprecation rule.
+
+---
+
 ## 2026-11-29 — CI deletes each module and runs the suites without it
 
 **Status:** Accepted
@@ -24,7 +35,7 @@ Entries marked **[deduced]** were reconstructed from code and history rather tha
 
 **Decision:** A `without-module` job in `ci.yml` lists `src/modules/*/` and, per module, deletes the directory and runs Unit and Acceptance with `--skip-group module-<name>`. A test of the module's feature carries `@group module-<name>` (Codeception reads the docblock for Cests and PHPUnit test cases), on the class or the methods. The Unit bootstrap and core tests that set a module up register its callbacks only when its directory exists (`module_present()`), so a present module with a renamed callback still fails. A test that checks core and a module at once is split, so its core half keeps running without the module. The job joins the `ci` gate. One PHP version (8.5), no coverage.
 
-**Consequences:** A new module gets its own job without a workflow change. A new module test without the tag fails that module's job, which names the test, so a missing tag is loud rather than silent; a wrong tag only drops a test from one job, and the main `test` job still runs it. A core coupling to a module shows up as a failing untagged test in that module's job. The job does not cover the Functional suite, `bin/lamb` paths without tests, or removing two modules at once.
+**Consequences:** A new module gets its own job without a workflow change. A new module test without the tag fails that module's job, which names the test, so a missing tag is loud rather than silent; a wrong tag only drops a test from one job, and the main `test` job still runs it. A core coupling to a module shows up as a failing untagged test in that module's job. The job does not cover the Functional suite or `bin/lamb` paths without tests. An `all` entry, added later the same day, deletes every module at once and skips every module group, so core is also checked with no module at all; it covers removing several modules at once only in that extreme, not every combination.
 
 ---
 

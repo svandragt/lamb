@@ -6,8 +6,8 @@ returns, invariants) and point here for the design. For the project-wide
 architecture see [AGENTS.md](../../../AGENTS.md); for the end-user cron setup see
 [docs/cron-scheduled-tasks.md](../../../docs/cron-scheduled-tasks.md). The feed reader
 is a module: `module.php` registers its hooks (`cron.fetch`, `data.migrate`,
-`settings.data`, `settings.fields`, `db.schema` and the post hooks below). Its `db.schema` declares the `feedstatus` table
-and the post columns `feed_name` and `feeditem_uuid`. The `/_cron` run that drives it is core, documented in
+`settings.data`, `settings.fields`, `db.schema`, `db.post_indexes` and the post hooks below). Its `db.schema` declares the `feedstatus` table
+and the post columns `feed_name` and `feeditem_uuid`, and `db.post_indexes` indexes `feeditem_uuid`, the dedup key every crawled item is looked up by. The `/_cron` run that drives it is core, documented in
 [`../../cron/README.md`](../../cron/README.md).
 
 ## What a feed item means to the rest of Lamb

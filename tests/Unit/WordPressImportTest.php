@@ -766,6 +766,9 @@ XML;
         $this->assertSame('rss', $rss->getName());
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testAuthenticLocalExportDryRunsWhenPresent(): void
     {
         if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {
