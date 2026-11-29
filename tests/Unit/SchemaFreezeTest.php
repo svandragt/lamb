@@ -205,13 +205,12 @@ class SchemaFreezeTest extends TestCase
                 echo json_encode([
                     in_array('feed_name', $columns, true) || in_array('feeditem_uuid', $columns, true),
                     $post['module_fields'],
-                    \Lamb\Bootstrap\backfill_imported_post_identity($columns),
                 ]);
                 PHP);
         } finally {
             $this->removeDataDir($dir);
         }
 
-        $this->assertSame('[false,[],0]', $boot->getOutput(), $boot->getErrorOutput());
+        $this->assertSame('[false,[]]', $boot->getOutput(), $boot->getErrorOutput());
     }
 }

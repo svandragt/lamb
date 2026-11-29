@@ -662,11 +662,10 @@ function withdraw_welcome_draft(): void
  * Indexes the post table.
  *
  * Must be called after ensure_schema(), which is what guarantees the table and
- * every SCHEMA column exist. The post table's one-time row migrations
- * (backfill_post_version(), backfill_imported_post_identity()) used to also
- * run from here, on every boot; they now run only from `bin/lamb migrate`,
- * so restoring an old `lamb.db` backup needs that command run once — see
- * docs/upgrading.md (#811).
+ * every SCHEMA column exist. The post table's one-time row migration
+ * (backfill_post_version()) used to also run from here, on every boot; it now
+ * runs only from `bin/lamb migrate`, so restoring an old `lamb.db` backup needs
+ * that command run once — see docs/upgrading.md (#811).
  *
  * @return void
  */
@@ -836,62 +835,6 @@ function backfill_post_version(array $columns, bool $dry_run = false): int
 }
 
 /**
- * One-time migration: the WordPress and Known importers used to stamp migrated
- * posts as feed items, which made every one of them render "Via wordpress" and
- * barred them from webmentions and WebSub forever. Move them onto import_uuid.
- *
- * The `source_url IS NULL` guard is what keeps a genuinely subscribed feed
- * literally named `wordpress` or `known` out of the migration: feed ingestion
- * records the item permalink in source_url (src/post.php), the importers never
- * did. bootstrap_db() runs before Config\load(), so the configured feed names
- * are not available here — the guard is the only discriminator there is.
- *
- * Rows whose uuid is already claimed by another post's import_uuid are left
- * alone rather than duplicated. Idempotent, so running it more than once is
- * correct. Now runs only from `bin/lamb migrate` (#811), same as
- * backfill_post_version() — see that function's docblock for why the count
- * is still probed before writing, and what the completion marker buys once
- * this has nothing left to migrate.
- *
- * It stays in core, not in the feed reader's `data.migrate`: it moves rows onto
- * core's `import_uuid`, and a site that removed the feed reader keeps the
- * columns and the misattributed rows. It reads the columns only when the table
- * has them, and writes them in raw SQL, which the frozen schema does not check.
- *
- * @param list<string> $columns Column names of the post table.
- * @param bool $dry_run When true, report the row count but write nothing.
- * @return int Number of rows moved onto import_uuid (or that dry-run would move).
- */
-function backfill_imported_post_identity(array $columns, bool $dry_run = false): int
-{
-    if (!in_array('feed_name', $columns, true) || !in_array('feeditem_uuid', $columns, true)) {
-        return 0;
-    }
-    if (backfill_marker_done('backfill_imported_post_identity')) {
-        return 0;
-    }
-    $source_url = in_array('source_url', $columns, true) ? ' AND source_url IS NULL' : '';
-    // One predicate, used by the count and the update, so the two cannot
-    // disagree about which rows this migration is for.
-    $where = "feed_name IN ('wordpress', 'known') AND feeditem_uuid IS NOT NULL" . $source_url
-        . ' AND NOT EXISTS (SELECT 1 FROM post other WHERE other.import_uuid = post.feeditem_uuid)';
-
-    $count = (int) R::getCell('SELECT COUNT(*) FROM post WHERE ' . $where);
-    if ($count === 0) {
-        if (!$dry_run) {
-            mark_backfill_done('backfill_imported_post_identity');
-        }
-        return 0;
-    }
-    if ($dry_run) {
-        return $count;
-    }
-
-    R::exec('UPDATE post SET import_uuid = feeditem_uuid, feeditem_uuid = NULL, feed_name = NULL WHERE ' . $where);
-    return $count;
-}
-
-/**
  * One-time migration: deletes the `experimental_gate_version` option row.
  *
  * The removed `experimental_features` gate stamped it on every config read, so
@@ -941,9 +884,6 @@ function migrate_data(bool $dry_run = false): array
 
     $count = backfill_post_version($columns, $dry_run);
     $lines[] = "{$prefix}backfill_post_version: " . ($dry_run ? 'would stamp' : 'stamped') . " version=1 on $count post(s)";
-
-    $count = backfill_imported_post_identity($columns, $dry_run);
-    $lines[] = "{$prefix}backfill_imported_post_identity: " . ($dry_run ? 'would move' : 'moved') . " $count post(s) onto import_uuid";
 
     // Modules' own migrations (the feed reader's). Not fired safely on purpose: a
     // migration that throws must fail the run, as a core step does.
