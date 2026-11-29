@@ -21,6 +21,8 @@ use function Lamb\Network\record_feed_crawl;
  * feed, a feed that publishes with a lag) still stamped `last_success = now`,
  * and the item's own publication date was by then older than that stamp, so it
  * was never created and never would be.
+ *
+ * @group module-network
  */
 class FeedWatermarkTest extends TestCase
 {

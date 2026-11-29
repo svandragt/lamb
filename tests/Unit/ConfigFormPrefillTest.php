@@ -58,6 +58,7 @@ class ConfigFormPrefillTest extends TestCase
     /**
      * @dataProvider feedsDraftProvider
      * @param array<string, string> $posted
+     * @group module-network
      */
     public function testPrefillReadsTheFeedsDraftCheckbox(string $ini, array $posted, bool $expected): void
     {
@@ -85,7 +86,14 @@ class ConfigFormPrefillTest extends TestCase
         $this->assertSame("Home = /\nAbout = about", $form['fields']['menu_items']);
         $this->assertSame('', $form['fields']['footer_items']);
         $this->assertSame('Github = https://github.com/ada', $form['fields']['me']);
-        $this->assertSame('', $form['fields']['feeds']);
+    }
+
+    /**
+     * @group module-network
+     */
+    public function testPrefillOffersTheFeedReadersSectionEmptyWhenUnset(): void
+    {
+        $this->assertSame('', settings_form_prefill("[menu_items]\nHome = /\n")['fields']['feeds']);
     }
 
     public function testPrefillSkipsARepeatedLabelThatReadersIgnore(): void
@@ -110,7 +118,14 @@ class ConfigFormPrefillTest extends TestCase
 
         $this->assertSame('', $form['fields']['site_title']);
         $this->assertSame('UTC', $form['fields']['timezone']);
-        $this->assertTrue($form['checks']['feeds_draft']);
+    }
+
+    /**
+     * @group module-network
+     */
+    public function testPrefillOfUnreadableIniKeepsTheFeedDraftsDefault(): void
+    {
+        $this->assertTrue(settings_form_prefill("[unclosed\n=== not ini ===\n")['checks']['feeds_draft']);
     }
 
     public function testPostedFieldsWinOverStoredOnesEvenWhenTheyAreEmpty(): void

@@ -148,6 +148,10 @@ class ConfigTest extends TestCase
         $this->assertSame('/feed', $parsed['menu_items']['Feed'] ?? null);
     }
 
+    /**
+     * @group module-network
+     * @group module-micropub
+     */
     public function testDefaultIniExposesRealDefaultsAtTopLevel(): void
     {
         $parsed = parse_ini_string(get_default_ini_text(), true, INI_SCANNER_RAW);
@@ -167,6 +171,9 @@ class ConfigTest extends TestCase
         $this->assertArrayNotHasKey('feeds_draft', $parsed['feeds'] ?? []);
     }
 
+    /**
+     * @group module-micropub
+     */
     public function testComposeConfigFillsRealDefaultsForMissingKeys(): void
     {
         $config = compose_config("site_title = Mine\n", get_default_ini_text());

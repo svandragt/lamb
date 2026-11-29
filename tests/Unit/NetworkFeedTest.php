@@ -14,6 +14,9 @@ use function Lamb\Network\prepare_item;
 use function Lamb\Network\update_item;
 use function Lamb\Post\parse_matter;
 
+/**
+ * @group module-network
+ */
 class NetworkFeedTest extends TestCase
 {
     protected function setUp(): void

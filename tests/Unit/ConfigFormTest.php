@@ -71,10 +71,6 @@ class ConfigFormTest extends TestCase
             'theme' => 'base',
             'author_email' => 'ada@example.com',
             'following_url' => 'https://reader.example/following.opml',
-            'authorization_endpoint' => 'https://auth.example/auth',
-            'token_endpoint' => 'https://auth.example/token',
-            'indieauth_metadata' => 'https://auth.example/metadata',
-            'websub_hubs' => 'https://hub.example/, https://hub2.example/',
         ]), '');
 
         $parsed = parse_ini_safe($ini);
@@ -86,9 +82,33 @@ class ConfigFormTest extends TestCase
         $this->assertSame('base', $parsed['theme']);
         $this->assertSame('ada@example.com', $parsed['author_email']);
         $this->assertSame('https://reader.example/following.opml', $parsed['following_url']);
+    }
+
+    /**
+     * @group module-micropub
+     */
+    public function testFormToIniWritesMicropubsPostedSingleValues(): void
+    {
+        $parsed = parse_ini_safe(form_to_ini($this->post([
+            'authorization_endpoint' => 'https://auth.example/auth',
+            'token_endpoint' => 'https://auth.example/token',
+            'indieauth_metadata' => 'https://auth.example/metadata',
+        ]), ''));
+
         $this->assertSame('https://auth.example/auth', $parsed['authorization_endpoint']);
         $this->assertSame('https://auth.example/token', $parsed['token_endpoint']);
         $this->assertSame('https://auth.example/metadata', $parsed['indieauth_metadata']);
+    }
+
+    /**
+     * @group module-websub
+     */
+    public function testFormToIniWritesWebsubsPostedHubs(): void
+    {
+        $parsed = parse_ini_safe(form_to_ini($this->post([
+            'websub_hubs' => 'https://hub.example/, https://hub2.example/',
+        ]), ''));
+
         $this->assertSame('https://hub.example/, https://hub2.example/', $parsed['websub_hubs']);
     }
 
@@ -113,6 +133,7 @@ class ConfigFormTest extends TestCase
 
     /**
      * @dataProvider feedsDraftProvider
+     * @group module-network
      */
     public function testFormToIniTreatsFeedsDraftAsACheckbox(array $overrides, string $expected): void
     {
@@ -138,7 +159,6 @@ class ConfigFormTest extends TestCase
     {
         $ini = form_to_ini($this->post([
             'menu_items' => "Home = /\r\n; a comment\r\n\r\nAbout Me=about\r\nSearch = /search?q=a&r=b\r\n",
-            'syndicate_to' => 'https://bsky.app/profile/ada = Bluesky',
         ]), '');
 
         $parsed = parse_ini_safe($ini);
@@ -147,6 +167,17 @@ class ConfigFormTest extends TestCase
             $parsed['menu_items']
         );
         $this->assertSame(['Home', 'About Me', 'Search'], array_keys($parsed['menu_items']));
+    }
+
+    /**
+     * @group module-micropub
+     */
+    public function testFormToIniParsesMicropubsSectionTextarea(): void
+    {
+        $parsed = parse_ini_safe(form_to_ini($this->post([
+            'syndicate_to' => 'https://bsky.app/profile/ada = Bluesky',
+        ]), ''));
+
         $this->assertSame(['https://bsky.app/profile/ada' => 'Bluesky'], $parsed['syndicate_to']);
     }
 

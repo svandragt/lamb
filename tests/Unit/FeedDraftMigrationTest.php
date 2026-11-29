@@ -12,6 +12,8 @@ use function Lamb\Post\parse_matter;
  * Covers the one-time migration behind `bin/lamb migrate` that adds `draft: true`
  * to the front matter of feed drafts stored before ingestion wrote it (#924).
  * tests/Unit/BinLambTest.php covers the command wiring.
+ *
+ * @group module-network
  */
 class FeedDraftMigrationTest extends TestCase
 {

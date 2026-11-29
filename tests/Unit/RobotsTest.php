@@ -24,9 +24,11 @@ class RobotsTest extends TestCase
         // the application's route table exactly as index.php does first.
         $GLOBALS['routes'] = [];
         $GLOBALS['private_routes'] = [];
-        // As index.php does: the webmention module registers the private /mentions.
+        // As index.php does: the webmention module, when present, registers the private /mentions.
         $this->hooks = \hooks_snapshot();
-        \Lamb\Webmention\register_hooks();
+        if (\module_present('webmention')) {
+            \Lamb\Webmention\register_hooks();
+        }
         register_app_routes('home', null, null);
     }
 
@@ -52,11 +54,19 @@ class RobotsTest extends TestCase
         $body = robots_txt_body();
         $expected = [
             '/_cron', '/checkbox', '/delete', '/drafts', '/edit', '/login',
-            '/logout', '/mentions', '/restore', '/scheduled', '/settings', '/trash', '/upload',
+            '/logout', '/restore', '/scheduled', '/settings', '/trash', '/upload',
         ];
         foreach ($expected as $path) {
             $this->assertStringContainsString('Disallow: ' . $path, $body);
         }
+    }
+
+    /**
+     * @group module-webmention
+     */
+    public function testDisallowsTheWebmentionModulesMentionsRoute(): void
+    {
+        $this->assertStringContainsString('Disallow: /mentions', robots_txt_body());
     }
 
     public function testDisallowsPreviewLinks(): void

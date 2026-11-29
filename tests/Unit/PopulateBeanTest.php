@@ -104,6 +104,9 @@ class PopulateBeanTest extends TestCase
         $this->assertSame(1, $bean->draft);
     }
 
+    /**
+     * @group module-network
+     */
     public function testFeedItemIsDraftByDefaultWhenNoConfigSet(): void
     {
         global $config;
@@ -121,6 +124,9 @@ class PopulateBeanTest extends TestCase
         $this->assertSame(1, $bean->draft);
     }
 
+    /**
+     * @group module-network
+     */
     public function testFeedItemIsPublishedWhenFeedsDraftIsFalse(): void
     {
         global $config;
@@ -147,6 +153,9 @@ class PopulateBeanTest extends TestCase
         return $bean;
     }
 
+    /**
+     * @group module-network
+     */
     public function testExistingPublishedFeedItemStaysPublishedOnCronUpdate(): void
     {
         global $config;
@@ -166,6 +175,9 @@ class PopulateBeanTest extends TestCase
         $this->assertNotSame(1, $bean->draft);
     }
 
+    /**
+     * @group module-network
+     */
     public function testExistingPublishedFeedItemStaysPublishedWhenFeedsDraftTrue(): void
     {
         global $config;
@@ -210,6 +222,7 @@ class PopulateBeanTest extends TestCase
 
     /**
      * @dataProvider feedBodies
+     * @group module-network
      */
     public function testNewFeedDraftCarriesDraftTrueInItsFrontMatter(string $text): void
     {
@@ -224,6 +237,9 @@ class PopulateBeanTest extends TestCase
         $this->assertTrue(parse_matter($bean->body)['draft'] ?? null);
     }
 
+    /**
+     * @group module-network
+     */
     public function testNewFeedDraftKeepsItsTitleInFrontMatter(): void
     {
         global $config;
@@ -239,6 +255,7 @@ class PopulateBeanTest extends TestCase
 
     /**
      * @dataProvider feedBodies
+     * @group module-network
      */
     public function testResyncedFeedDraftKeepsDraftTrueInItsFrontMatter(string $text): void
     {
@@ -255,6 +272,7 @@ class PopulateBeanTest extends TestCase
 
     /**
      * @dataProvider feedBodies
+     * @group module-network
      */
     public function testPublishedFeedPostHasNoDraftLineInItsFrontMatter(string $text): void
     {
@@ -271,6 +289,7 @@ class PopulateBeanTest extends TestCase
 
     /**
      * @dataProvider feedBodies
+     * @group module-network
      */
     public function testFeedPostIngestedAsPublishedHasNoDraftLineInItsFrontMatter(string $text): void
     {
@@ -321,6 +340,9 @@ class PopulateBeanTest extends TestCase
         $this->assertSame('', $bean->slug);
     }
 
+    /**
+     * @group module-network
+     */
     public function testPopulateBeanSetsSourceUrlFromFeedItem(): void
     {
         $item = $this->createMock(SimplePieItem::class);
@@ -334,6 +356,9 @@ class PopulateBeanTest extends TestCase
         $this->assertSame('https://example.com/article', $bean->source_url);
     }
 
+    /**
+     * @group module-network
+     */
     public function testPopulateBeanRejectsNonHttpPermalinkScheme(): void
     {
         // A malicious/compromised feed's permalink is rendered into an <a
@@ -359,6 +384,9 @@ class PopulateBeanTest extends TestCase
         return $item;
     }
 
+    /**
+     * @group module-network
+     */
     public function testFeedItemSlugIsPrefixedWithFeedName(): void
     {
         $text = "---\ntitle: Hello World\n---\nContent.";
@@ -367,6 +395,9 @@ class PopulateBeanTest extends TestCase
         $this->assertSame('myfeed-hello-world', $bean->slug);
     }
 
+    /**
+     * @group module-network
+     */
     public function testSameTitleFromTwoFeedsYieldsDistinctSlugs(): void
     {
         $text = "---\ntitle: Hello World\n---\nContent.";
@@ -378,6 +409,9 @@ class PopulateBeanTest extends TestCase
         $this->assertNotSame($a->slug, $b->slug);
     }
 
+    /**
+     * @group module-network
+     */
     public function testCronUpdateDoesNotDoublePrefixSlug(): void
     {
         $text = "---\ntitle: Hello World\n---\nContent.";
@@ -391,6 +425,9 @@ class PopulateBeanTest extends TestCase
         $this->assertSame('myfeed-hello-world', $bean->slug);
     }
 
+    /**
+     * @group module-network
+     */
     public function testCronUpdatePreservesOriginalCreatedDate(): void
     {
         // Renaming an upstream entry bumps its feed date, which trips update_item().

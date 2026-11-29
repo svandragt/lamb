@@ -145,6 +145,9 @@ XML;
         return extract_items(parse_rss_string(self::SAMPLE_RSS));
     }
 
+    /**
+     * @group module-known
+     */
     public function testKnownUuidIsStableForSameGuid(): void
     {
         $guid = 'https://known.example/view/aaaa1111';
@@ -158,6 +161,9 @@ XML;
         $this->assertSame('rss', $rss->getName());
     }
 
+    /**
+     * @group module-known
+     */
     public function testExtractItemsReturnsAllChannelItems(): void
     {
         $items = $this->sampleItems();
@@ -167,6 +173,9 @@ XML;
         $this->assertSame('publish', $items[0]['status']);
     }
 
+    /**
+     * @group module-known
+     */
     public function testExtractItemsSetsCreatedEqualToUpdatedFromPubDate(): void
     {
         $items = $this->sampleItems();
@@ -174,6 +183,9 @@ XML;
         $this->assertSame($items[0]['created'], $items[0]['updated']);
     }
 
+    /**
+     * @group module-known
+     */
     public function testExtractItemsStripsHashLowercasesAndDedupesTags(): void
     {
         $items = $this->sampleItems();
@@ -182,6 +194,9 @@ XML;
         $this->assertSame(['cuttlefish'], $items[3]['tags']);
     }
 
+    /**
+     * @group module-known
+     */
     public function testExtractItemsDropsStructuralTags(): void
     {
         // 'status' marks a titleless status update (Lamb models that as a
@@ -191,6 +206,9 @@ XML;
         $this->assertSame([], $items[2]['tags']);
     }
 
+    /**
+     * @group module-known
+     */
     public function testExtractItemsReadsSlugFromOnHostLinkLeaf(): void
     {
         $items = $this->sampleItems();
@@ -198,6 +216,9 @@ XML;
         $this->assertSame('cuttlefish-are-amazing', $items[3]['slug']);
     }
 
+    /**
+     * @group module-known
+     */
     public function testExtractItemsLeavesSlugEmptyAndSetsBookmarkUrlForOffsiteLink(): void
     {
         $items = $this->sampleItems();
@@ -205,6 +226,9 @@ XML;
         $this->assertSame('http://external.example/archives/fancy-zoom-calls', $items[1]['bookmark_url']);
     }
 
+    /**
+     * @group module-known
+     */
     public function testExtractItemsLeavesBookmarkUrlEmptyForOnHostLinks(): void
     {
         $items = $this->sampleItems();
@@ -212,12 +236,18 @@ XML;
         $this->assertSame('', $items[3]['bookmark_url']);
     }
 
+    /**
+     * @group module-known
+     */
     public function testExtractItemsDetectsSyntheticTitleFromEllipsisAndPName(): void
     {
         $items = $this->sampleItems();
         $this->assertTrue($items[2]['title_is_synthetic']);
     }
 
+    /**
+     * @group module-known
+     */
     public function testExtractItemsDoesNotFlagRealTitlesAsSynthetic(): void
     {
         $items = $this->sampleItems();
@@ -225,6 +255,9 @@ XML;
         $this->assertFalse($items[3]['title_is_synthetic']);
     }
 
+    /**
+     * @group module-known
+     */
     public function testExtractItemsDetectsSyntheticTitleFromEllipsisOnly(): void
     {
         $xml = <<<'XML'
@@ -248,6 +281,9 @@ XML;
         $this->assertTrue($items[0]['title_is_synthetic']);
     }
 
+    /**
+     * @group module-known
+     */
     public function testExtractItemsDetectsSyntheticTitleFromPNameOnly(): void
     {
         $xml = <<<'XML'
@@ -271,6 +307,9 @@ XML;
         $this->assertTrue($items[0]['title_is_synthetic']);
     }
 
+    /**
+     * @group module-known
+     */
     public function testShouldImportRejectsNonPublishedStatus(): void
     {
         $items = $this->sampleItems();
@@ -289,6 +328,9 @@ XML;
         $this->assertStringContainsString('https://vandragt.com', $markdown);
     }
 
+    /**
+     * @group module-known
+     */
     public function testNormalizeKnownHtmlRemovesUnfurlBlockEntirely(): void
     {
         $items = $this->sampleItems();
@@ -306,6 +348,9 @@ XML;
         $this->assertStringNotContainsString('<div', $markdown);
     }
 
+    /**
+     * @group module-known
+     */
     public function testNormalizeKnownHtmlReplacesCategoryAnchorWithPlainTagText(): void
     {
         $items = $this->sampleItems();
@@ -323,6 +368,9 @@ XML;
         $this->assertStringNotContainsString('[#remoteworking]', $markdown);
     }
 
+    /**
+     * @group module-known
+     */
     public function testNormalizeKnownHtmlUnwrapsGalleryAnchorAndImageIsDownloaded(): void
     {
         $items = $this->sampleItems();
@@ -346,6 +394,9 @@ XML;
         $this->assertStringNotContainsString('<div', $markdown);
     }
 
+    /**
+     * @group module-known
+     */
     public function testNormalizeKnownHtmlRemovesStructuralTagAnchorsAndText(): void
     {
         // The fixture mirrors Known's malformed trailing tag line: an escaped
@@ -369,6 +420,9 @@ XML;
         $this->assertStringContainsString('human contact', $markdown);
     }
 
+    /**
+     * @group module-known
+     */
     public function testImportItemBodyCarriesNoStructuralTags(): void
     {
         $items = $this->sampleItems();
@@ -382,6 +436,9 @@ XML;
         $this->assertStringNotContainsString('#uncategorized', $body);
     }
 
+    /**
+     * @group module-known
+     */
     public function testNormalizeKnownHtmlUnwrapsLegacyAuthoredDivs(): void
     {
         // Posts migrated into Known from earlier platforms carry authored
@@ -407,6 +464,9 @@ XML;
         $this->assertStringNotContainsString('wlWriterSmartContent', $markdown);
     }
 
+    /**
+     * @group module-known
+     */
     public function testImportItemDedupesExtractedTagAgainstInlineHashtagCaseInsensitively(): void
     {
         $items = $this->sampleItems();
@@ -420,6 +480,9 @@ XML;
         $this->assertSame(1, substr_count(strtolower((string) $bean->body), '#cuttlefish'));
     }
 
+    /**
+     * @group module-known
+     */
     public function testImportItemCreatesPostWithKnownUuidAndDatesButNoFeedIdentity(): void
     {
         $items = $this->sampleItems();
@@ -439,6 +502,9 @@ XML;
         $this->assertSame('2020-05-26 12:48:16', $bean->created);
     }
 
+    /**
+     * @group module-known
+     */
     public function testImportItemPinsTitleAndSlugForTitledPost(): void
     {
         $items = $this->sampleItems();
@@ -451,6 +517,9 @@ XML;
         $this->assertStringContainsString("title: 'Turn that frown upside down'", (string) $bean->body);
     }
 
+    /**
+     * @group module-known
+     */
     public function testImportItemKeepsSlugButDropsTitleForSyntheticStatusPost(): void
     {
         $items = $this->sampleItems();
@@ -471,6 +540,9 @@ XML;
         $this->assertStringEndsWith('#web', $markdown);
     }
 
+    /**
+     * @group module-known
+     */
     public function testImportItemDoesNotAppendATagAlreadyEndingTheBody(): void
     {
         $item = [
@@ -495,6 +567,9 @@ XML;
         $this->assertSame(1, substr_count((string) $bean->body, '#web'));
     }
 
+    /**
+     * @group module-known
+     */
     public function testImportItemPrependsBookmarkLinkLineToBody(): void
     {
         $items = $this->sampleItems();
@@ -512,6 +587,9 @@ XML;
         );
     }
 
+    /**
+     * @group module-known
+     */
     public function testImportItemStoresRedirectsForBothLinkPathAndGuidPath(): void
     {
         $items = $this->sampleItems();
@@ -535,6 +613,8 @@ XML;
      * left a row pointing the post's URL at itself. index.php prefers the post
      * while it is live, so the row was invisible until the post was trashed —
      * at which point the permalink 301ed to itself.
+     *
+     * @group module-known
      */
     public function testImportItemStoresNoRedirectWhenTheSourcePathIsTheNewPermalink(): void
     {
@@ -559,6 +639,9 @@ XML;
         );
     }
 
+    /**
+     * @group module-known
+     */
     public function testImportItemIsIdempotentByUuid(): void
     {
         $items = $this->sampleItems();
@@ -573,6 +656,9 @@ XML;
         $this->assertCount(1, R::findAll('post'));
     }
 
+    /**
+     * @group module-known
+     */
     public function testImportItemReplacesAnEditedPostInPlace(): void
     {
         $items = $this->sampleItems();
@@ -600,6 +686,9 @@ XML;
         $this->assertCount(1, R::findAll('post'));
     }
 
+    /**
+     * @group module-known
+     */
     public function testImportItemDryRunStoresNothing(): void
     {
         $items = $this->sampleItems();
@@ -613,6 +702,9 @@ XML;
         $this->assertCount(0, R::findAll('redirect'));
     }
 
+    /**
+     * @group module-known
+     */
     public function testImportItemSkipsNonPublishedItems(): void
     {
         $items = $this->sampleItems();

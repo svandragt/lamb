@@ -841,6 +841,9 @@ class ResponsePostsTest extends TestCase
         $this->assertSame("- [x] parent\n\n      - [ ] nested\n", R::load('post', $post->id)->body);
     }
 
+    /**
+     * @group module-webmention
+     */
     public function testApplyCheckboxToggleDoesNotNotifySubscribers(): void
     {
         // Routed through Post\save() with an empty context: ticking a box is a

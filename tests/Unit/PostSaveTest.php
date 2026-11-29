@@ -390,6 +390,9 @@ class PostSaveTest extends TestCase
         $this->assertCount(0, R::findAll('redirect'));
     }
 
+    /**
+     * @group module-webmention
+     */
     public function testDefaultSubscribersQueueAWebmentionOnPublish(): void
     {
         // Proves the real wiring, not just the spy: Webmention\register_hooks()
@@ -405,6 +408,9 @@ class PostSaveTest extends TestCase
         $this->assertCount(1, R::findAll('webmentionoutbox'));
     }
 
+    /**
+     * @group module-webmention
+     */
     public function testAnEmptyContextDoesNotQueueAWebmention(): void
     {
         reset_subscribers();
@@ -423,6 +429,9 @@ class PostSaveTest extends TestCase
     // websub module subscribes itself (WebsubTest). The webmention half is
     // exercised end-to-end above (testDefaultSubscribersQueueAWebmentionOnPublish),
     // so this only has to prove it is on the post.published registry.
+    /**
+     * @group module-webmention
+     */
     public function testRegisterDefaultSubscribersWiresWebmentionToPublish(): void
     {
         reset_subscribers();
@@ -434,6 +443,9 @@ class PostSaveTest extends TestCase
         );
     }
 
+    /**
+     * @group module-webmention
+     */
     public function testANotifySaveMarksWebmentionsPendingWithoutQueueingAnything(): void
     {
         // Only the in-transaction write hooks are registered (setUp), not the post.published
@@ -445,6 +457,9 @@ class PostSaveTest extends TestCase
         $this->assertGreaterThan(0, (int) R::load('post', $bean->id)->webmentions_pending);
     }
 
+    /**
+     * @group module-webmention
+     */
     public function testEachNotifySaveMarksThePostWithItsOwnToken(): void
     {
         // The subscriber clears the mark only if it still holds the token its own save wrote,
@@ -462,6 +477,9 @@ class PostSaveTest extends TestCase
         $this->assertSame($second, (int) R::load('post', $bean->id)->webmentions_pending);
     }
 
+    /**
+     * @group module-webmention
+     */
     public function testASaveWithoutNotifyDoesNotMarkWebmentionsPending(): void
     {
         $bean = populate_bean('A status.');
@@ -471,6 +489,9 @@ class PostSaveTest extends TestCase
         $this->assertSame(0, (int) R::load('post', $bean->id)->webmentions_pending);
     }
 
+    /**
+     * @group module-webmention
+     */
     public function testAFailedNotifySaveLeavesTheMarkAsItWas(): void
     {
         // Store the column first: fluid mode would otherwise add it inside the save's
@@ -509,6 +530,7 @@ class PostSaveTest extends TestCase
     /**
      * @param array<string, mixed> $fields
      * @dataProvider postsThatSendNoWebmentions
+     * @group module-webmention
      */
     public function testANotifySaveOfAPostThatSendsNoWebmentionsIsNotMarked(array $fields): void
     {

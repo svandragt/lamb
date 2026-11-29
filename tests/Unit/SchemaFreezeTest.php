@@ -17,30 +17,28 @@ use Symfony\Component\Process\Process;
  */
 class SchemaFreezeTest extends TestCase
 {
-    public function testFrozenSchemaAcceptsEveryDeclaredColumnAndRejectsAnUndeclaredOne(): void
+    public function testFrozenSchemaAcceptsEveryCoreColumnAndRejectsAnUndeclaredOne(): void
     {
-        $dir = sys_get_temp_dir() . '/lamb_schema_freeze_test_' . uniqid();
-
-        $script = <<<'PHP'
-        use RedBeanPHP\R;
-
-        require "vendor/autoload.php";
-        // As index.php does: modules first, so their tables (feedstatus) exist.
-        \Lamb\Hooks\load_modules("src/modules");
-        \Lamb\Bootstrap\bootstrap_db($argv[1]);
-
-        $beans = [
+        $this->assertFrozenSchemaAccepts([
             'post' => [
                 'body' => 'b', 'slug' => 's', 'title' => 't', 'description' => 'd',
                 'transformed' => 'x', 'created' => '2024-01-01', 'updated' => '2024-01-01',
-                'version' => 1, 'feed_name' => 'f', 'feeditem_uuid' => 'u',
-                'import_uuid' => 'i', 'source_url' => 'url', 'in_reply_to' => 'r',
+                'version' => 1, 'import_uuid' => 'i', 'source_url' => 'url', 'in_reply_to' => 'r',
                 'syndicated_to' => 'y', 'draft' => 0, 'deleted' => 0,
                 'deleted_at' => '2024-01-01', 'feed_locked' => 0,
                 'preview_token' => 'tok', 'preview_token_expires' => '2024-01-01',
             ],
             'option' => ['name' => 'n', 'value' => 'v', 'updated' => '2024-01-01 00:00:00'],
             'redirect' => ['from_slug' => 'a', 'to_url' => 'b'],
+        ]);
+    }
+
+    /**
+     * @group module-webmention
+     */
+    public function testFrozenSchemaAcceptsTheWebmentionTables(): void
+    {
+        $this->assertFrozenSchemaAccepts([
             'webmention' => [
                 'source' => 's', 'target' => 't', 'post_id' => 1, 'type' => 'like',
                 'author' => 'a', 'content' => 'c', 'status' => 'verified',
@@ -51,12 +49,43 @@ class SchemaFreezeTest extends TestCase
                 'status' => 'pending', 'attempts' => 0, 'created' => '2024-01-01',
                 'processed_at' => '2024-01-01', 'resend' => 0,
             ],
+        ]);
+    }
+
+    /**
+     * @group module-network
+     */
+    public function testFrozenSchemaAcceptsTheFeedReadersColumnsAndTable(): void
+    {
+        $this->assertFrozenSchemaAccepts([
+            'post' => ['slug' => 'f', 'feed_name' => 'f', 'feeditem_uuid' => 'u'],
             'feedstatus' => [
                 'feedkey' => 'k', 'name' => 'n', 'url' => 'u', 'last_success' => 1,
                 'last_item_date' => 1, 'last_attempt' => 1, 'last_error' => 0,
                 'item_count' => 0, 'error_message' => 'e',
             ],
-        ];
+        ]);
+    }
+
+    /**
+     * Boots a new data directory as index.php does (modules first, so their tables
+     * exist), stores and reloads each bean, then checks that the frozen schema
+     * refuses an undeclared column.
+     *
+     * @param array<string, array<string, scalar>> $beans Table => column => value.
+     */
+    private function assertFrozenSchemaAccepts(array $beans): void
+    {
+        $dir = sys_get_temp_dir() . '/lamb_schema_freeze_test_' . uniqid();
+
+        $script = <<<'PHP'
+        use RedBeanPHP\R;
+
+        require "vendor/autoload.php";
+        \Lamb\Hooks\load_modules("src/modules");
+        \Lamb\Bootstrap\bootstrap_db($argv[1]);
+
+        $beans = json_decode($argv[2], true);
 
         foreach ($beans as $type => $columns) {
             $bean = R::dispense($type);
@@ -87,16 +116,9 @@ class SchemaFreezeTest extends TestCase
         echo "OK\n";
         PHP;
 
-        $boot = new Process(['php', '-r', $script, $dir]);
+        $boot = new Process(['php', '-r', $script, $dir, json_encode($beans, JSON_THROW_ON_ERROR)]);
         $boot->run();
-
-        @unlink($dir . '/lamb.db');
-        @unlink($dir . '/lamb.db-wal');
-        @unlink($dir . '/lamb.db-shm');
-        if (is_dir($dir . '/sessions')) {
-            @rmdir($dir . '/sessions');
-        }
-        @rmdir($dir);
+        $this->removeDataDir($dir);
 
         $this->assertSame(
             "OK\n",
@@ -136,6 +158,9 @@ class SchemaFreezeTest extends TestCase
         @rmdir($dir);
     }
 
+    /**
+     * @group module-network
+     */
     public function testRemovingTheFeedReaderKeepsAnExistingSitesFeedPosts(): void
     {
         $dir = sys_get_temp_dir() . '/lamb_schema_freeze_test_' . uniqid();

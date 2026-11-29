@@ -13,6 +13,8 @@ use Tests\Support\EndpointProbe;
  * process and reports what it sent. The probe's token endpoint answers the
  * handler's introspection request, so every test goes through the same token
  * check a real client does.
+ *
+ * @group module-micropub
  */
 class MicropubMediaEndpointTest extends TestCase
 {

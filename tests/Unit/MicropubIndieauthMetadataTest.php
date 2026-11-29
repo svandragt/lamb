@@ -9,6 +9,8 @@ use function Lamb\Micropub\indieauth_metadata_link;
 /**
  * The micropub module's <link rel="indieauth-metadata"> tag, which it prints
  * from `theme.head` (see MicropubModuleTest).
+ *
+ * @group module-micropub
  */
 class MicropubIndieauthMetadataTest extends TestCase
 {

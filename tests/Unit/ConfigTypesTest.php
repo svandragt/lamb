@@ -115,8 +115,17 @@ class ConfigTypesTest extends TestCase
             'author_email'     => ['author_email'],
             'site_description' => ['site_description'],
             'site_url'         => ['site_url'],
-            'websub_hubs'      => ['websub_hubs'],
         ];
+    }
+
+    /**
+     * WebSub's hub list is commented out in its default INI too.
+     *
+     * @group module-websub
+     */
+    public function testWebsubHubsCommentedOutInTheDefaultsIsStillNormalised(): void
+    {
+        $this->testScalarSettingCommentedOutInTheDefaultsIsStillNormalised('websub_hubs');
     }
 
     // normalize_config() — sections
@@ -174,6 +183,9 @@ class ConfigTypesTest extends TestCase
         $config = $original;
     }
 
+    /**
+     * @group module-network
+     */
     public function testFeedsDraftFailsClosedWhenWronglyShaped(): void
     {
         // filter_var(array, FILTER_VALIDATE_BOOLEAN) is false, which silently
@@ -237,6 +249,9 @@ class ConfigTypesTest extends TestCase
         $this->assertSame([], shape_warnings("site_url =\n"));
     }
 
+    /**
+     * @group module-network
+     */
     public function testShapeWarningsNamesASectionWrittenAsAScalar(): void
     {
         $warnings = shape_warnings("feeds = https://example.com/rss\n");
@@ -263,14 +278,27 @@ class ConfigTypesTest extends TestCase
 
     public function testEveryDefaultSectionStaysAnArray(): void
     {
-        $config = $this->withConfig(
-            "menu_items = x\nfooter_items = x\nfeeds = x\nme = x\n"
-            . "redirections = x\nsyndicate_to = x\n"
-        );
+        $config = $this->withConfig("menu_items = x\nfooter_items = x\nme = x\nredirections = x\n");
 
-        foreach (['menu_items', 'footer_items', 'feeds', 'me', 'redirections', 'syndicate_to'] as $key) {
+        foreach (['menu_items', 'footer_items', 'me', 'redirections'] as $key) {
             $this->assertIsArray($config[$key], "$key must stay an array");
         }
+    }
+
+    /**
+     * @group module-network
+     */
+    public function testTheFeedReadersSectionStaysAnArray(): void
+    {
+        $this->assertIsArray($this->withConfig("feeds = x\n")['feeds']);
+    }
+
+    /**
+     * @group module-micropub
+     */
+    public function testMicropubsSectionStaysAnArray(): void
+    {
+        $this->assertIsArray($this->withConfig("syndicate_to = x\n")['syndicate_to']);
     }
 
     public function testSeededDefaultsHoldAnArrayForEveryFormSection(): void

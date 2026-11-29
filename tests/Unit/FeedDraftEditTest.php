@@ -14,6 +14,8 @@ use function Lamb\Network\populate_feed_bean;
  * Editing a feed draft on /edit must not publish it (#924). The edit form posts
  * the stored body back, so the draft survives only when the body's front matter
  * carries `draft: true`.
+ *
+ * @group module-network
  */
 class FeedDraftEditTest extends TestCase
 {

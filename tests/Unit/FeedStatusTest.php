@@ -17,6 +17,9 @@ use function Lamb\Network\record_crawl_failure;
 use function Lamb\Network\record_crawl_success;
 use function Lamb\Network\record_feed_crawl;
 
+/**
+ * @group module-network
+ */
 class FeedStatusTest extends TestCase
 {
     protected function setUp(): void

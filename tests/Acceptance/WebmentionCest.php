@@ -4,6 +4,9 @@ namespace Tests\Acceptance;
 
 use Tests\Support\AcceptanceTester;
 
+/**
+ * @group module-webmention
+ */
 class WebmentionCest
 {
     public function homepageHtmlContainsWebmentionLink(AcceptanceTester $I)

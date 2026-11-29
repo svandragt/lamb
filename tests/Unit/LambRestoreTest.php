@@ -41,9 +41,12 @@ class LambRestoreTest extends TestCase
     protected function setUp(): void
     {
         // As in production with the feed reader: its module declares feed_name and
-        // feeditem_uuid, which a restore writes only when they are declared.
+        // feeditem_uuid, which a restore writes only when they are declared. Without
+        // the module (the without-module CI job) the restore must work without them.
         $this->hooks = \hooks_snapshot();
-        \Lamb\Hooks\add_unique('db.schema', '\Lamb\Network\add_schema');
+        if (\module_present('network')) {
+            \Lamb\Hooks\add_unique('db.schema', '\Lamb\Network\add_schema');
+        }
 
         $this->tmp_dir = sys_get_temp_dir() . '/lamb_restore_test_' . bin2hex(random_bytes(6));
         mkdir($this->tmp_dir, 0777, true);
@@ -739,6 +742,16 @@ class LambRestoreTest extends TestCase
 
         $photo = R::findOne('post', ' slug = ? ', ['with-a-photo']);
         $this->assertStringContainsString('/assets/2026/07/photo.png', (string) $photo->body);
+        $this->assertNotNull(R::findOne('post', ' slug = ? ', ['taken-over']));
+        $this->assertEmpty($hello->feed_locked);
+    }
+
+    /**
+     * @group module-network
+     */
+    public function testRoundTripKeepsAFeedPostsProvenance(): void
+    {
+        $this->importArchive($this->buildArchive());
 
         // feed_locked has to travel with feeditem_uuid: the uuid is what the
         // next crawl matches the post on, and feed_locked is the only thing
@@ -747,7 +760,6 @@ class LambRestoreTest extends TestCase
         $this->assertNotNull($taken_over);
         $this->assertSame('abc123', (string) $taken_over->feeditem_uuid);
         $this->assertSame(1, (int) $taken_over->feed_locked);
-        $this->assertEmpty($hello->feed_locked);
     }
 
     public function testWithoutTheNetworkModuleARestoreDropsTheFeedProvenance(): void

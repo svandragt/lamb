@@ -143,6 +143,44 @@ if the module comes back.
 Validation beyond the shape checks above (say, that a value is a URL) is not
 supported yet: read the value defensively, as `Websub\hub_urls()` does.
 
+## Tests
+
+The `without-module` CI job (`.github/workflows/ci.yml`) checks the promise
+above: for each directory under `src/modules/` it deletes that one module and
+runs the Unit and Acceptance suites. A test of the module's own feature cannot
+pass without it, so it carries `@group module-<name>` and the job runs with
+`--skip-group module-<name>`:
+
+```php
+/**
+ * @group module-example
+ */
+class ExampleTest extends TestCase
+```
+
+Tag the class only when every test in it needs the module, and otherwise the
+methods that do. A test that checks core and the module at once is two tests:
+split it so the core half stays untagged and runs in the module's job. A test
+that needs two modules carries both groups. A data-provider row cannot be
+tagged: move it to its own tagged method. A test that wires a module in
+`setUp()` or a shared helper does so only when the module's directory exists
+(`\module_present('example')` from `tests/Unit/_bootstrap.php`), not when its
+function exists, so a renamed callback still fails while the module is there.
+
+When the job fails for one module, decide which side the failing test is on.
+It tests the module's feature: add the group. It tests core and fails, warns
+or fatals because the module is gone: that is a coupling in core to fix, not a
+test to tag. Reproduce one entry locally, here for the WebSub module:
+
+```bash
+mv src/modules/websub /tmp/
+vendor/bin/codecept run Unit --skip-group module-websub
+vendor/bin/codecept run Acceptance --skip-group module-websub
+mv /tmp/websub src/modules/
+```
+
+A new module needs no workflow change: the job lists the directories itself.
+
 ## Personal modules
 
 `.gitignore` ignores every module directory except the shipped ones, so an

@@ -18,6 +18,8 @@ use Tests\Support\EndpointProbe;
  * by the createCallback() and updateCallback() tests in MicropubAdapterTest;
  * the tests here add what only the route handler does: building the request
  * from PHP's globals, the cache and challenge headers, and the 201 JSON body.
+ *
+ * @group module-micropub
  */
 class MicropubEndpointTest extends TestCase
 {

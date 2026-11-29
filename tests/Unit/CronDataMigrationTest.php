@@ -197,6 +197,20 @@ class CronDataMigrationTest extends TestCase
         $response = CronProbe::run($this->dataDir, fastcgi: true);
 
         $this->assertStringContainsString("Data migrations: migrated\n", $response['output']);
+        $this->assertStringNotContainsString('Done', $response['output'], 'the client must not wait for the rest of the run');
+        $this->assertStringContainsString('Done', $response['unsent'], 'the rest of the run still happens');
+    }
+
+    /**
+     * @group module-network
+     */
+    public function testTheFeedCycleRunsAfterTheResponseEnded(): void
+    {
+        $this->seedStalePost();
+        $this->storeOption(self::MARKER_OPTION, self::OLD_MARKER);
+
+        $response = CronProbe::run($this->dataDir, fastcgi: true);
+
         $this->assertStringNotContainsString('Updating feeds', $response['output'], 'the client must not wait for the feed cycle');
         $this->assertStringContainsString('Updating feeds', $response['unsent'], 'the feed cycle still runs');
     }
@@ -224,9 +238,20 @@ class CronDataMigrationTest extends TestCase
         $response = CronProbe::run($this->dataDir, fastcgi: true);
 
         $this->assertStringContainsString("Data migrations: already current\n", $response['output']);
-        $this->assertStringContainsString('Updating feeds', $response['output'], 'the feed output still reaches the caller');
         $this->assertStringContainsString('Done', $response['output']);
         $this->assertSame('', $response['unsent'], 'the response was not ended early');
+    }
+
+    /**
+     * @group module-network
+     */
+    public function testARequestThatMigratedNothingKeepsTheFeedReadersLines(): void
+    {
+        $this->storeOption(self::MARKER_OPTION, code_marker());
+
+        $response = CronProbe::run($this->dataDir, fastcgi: true);
+
+        $this->assertStringContainsString('Updating feeds', $response['output'], 'the feed output still reaches the caller');
     }
 
     /**

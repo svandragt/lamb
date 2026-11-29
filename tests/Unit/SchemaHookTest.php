@@ -53,6 +53,9 @@ class SchemaHookTest extends TestCase
         $this->assertSame(POST_INDEXES, post_indexes());
     }
 
+    /**
+     * @group module-network
+     */
     public function testTheFeedColumnsComeWithTheNetworkModule(): void
     {
         $this->assertArrayNotHasKey('feed_name', SCHEMA['post']);
