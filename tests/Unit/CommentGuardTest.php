@@ -14,7 +14,8 @@ use PHPUnit\Framework\TestCase;
  *    that long explains a subsystem and belongs in its README.
  *
  * A baseline entry must match the file exactly, so trimming a file means lowering
- * (or deleting) its entry, and a file not listed must have none.
+ * (or deleting) its entry, and a file not listed must have none. Entries for
+ * files that are absent (CI's without-module jobs delete modules) are skipped.
  */
 class CommentGuardTest extends TestCase
 {
@@ -53,7 +54,7 @@ class CommentGuardTest extends TestCase
     public function testNoNewIssueReferencesInComments(): void
     {
         $this->assertSame(
-            self::ISSUE_REF_BASELINE,
+            $this->present(self::ISSUE_REF_BASELINE),
             $this->countPerFile(fn(array $token): int => $this->issueRefs($token[1])),
             'A comment cites an issue number. Move the history to the commit message; '
             . 'if you removed some, lower the file\'s ISSUE_REF_BASELINE entry.'
@@ -63,7 +64,7 @@ class CommentGuardTest extends TestCase
     public function testNoNewLongDocblocks(): void
     {
         $this->assertSame(
-            self::LONG_DOCBLOCK_BASELINE,
+            $this->present(self::LONG_DOCBLOCK_BASELINE),
             $this->countPerFile(fn(array $token): int => (int) (
                 $token[0] === T_DOC_COMMENT && $this->proseLines($token[1]) > self::MAX_PROSE_LINES
             )),
@@ -87,6 +88,19 @@ class CommentGuardTest extends TestCase
     {
         $doc = "/**\n * One.\n *\n * Two.\n * @param int \$a\n *        more\n * @return void\n */";
         $this->assertSame(2, $this->proseLines($doc));
+    }
+
+    /**
+     * The baseline entries whose file exists.
+     *
+     * @param array<string, int> $baseline
+     * @return array<string, int>
+     */
+    private function present(array $baseline): array
+    {
+        $root = dirname(__DIR__, 2);
+
+        return array_filter($baseline, static fn(string $file): bool => is_file("$root/$file"), ARRAY_FILTER_USE_KEY);
     }
 
     /**
