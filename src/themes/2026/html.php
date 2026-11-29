@@ -90,7 +90,7 @@ global $template;
         // shown only to the logged-in author (a private notification, per
         // docs/webmentions.md). A theme that omits the call hides them from the
         // author entirely — this one did, and it is the default theme.
-        \Lamb\Hooks\do_action_safely('theme.after_content');
+        \Lamb\Hooks\render_safely('theme.after_content');
         ?>
     </main>
 </div>

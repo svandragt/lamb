@@ -86,7 +86,7 @@ global $template;
 
         part("_related");
 
-        \Lamb\Hooks\do_action_safely('theme.after_content');
+        \Lamb\Hooks\render_safely('theme.after_content');
         ?>
     </main>
 </div>

@@ -92,6 +92,7 @@ function register_app_routes(
     register_private_route('delete', 'Lamb\\Response\\redirect_deleted', $lookup);
     register_private_route('restore', 'Lamb\\Response\\redirect_restored', $lookup);
     register_private_route('drafts', 'Lamb\\Response\\respond_drafts');
+    register_private_route('mentions', 'Lamb\\Response\\respond_mentions');
     register_private_route('scheduled', 'Lamb\\Response\\respond_scheduled');
     register_private_route('trash', 'Lamb\\Response\\respond_trash');
     register_private_route('edit', 'Lamb\\Response\\respond_edit', $lookup);
@@ -120,6 +121,7 @@ function register_app_routes(
     } else {
         register_route('tag', 'Lamb\\Response\\respond_tag', $lookup);
     }
+    register_route('webmention', 'Lamb\\Webmention\\respond_webmention');
     register_private_route('upload', 'Lamb\\Response\\respond_upload', $lookup);
     register_private_route('checkbox', 'Lamb\\Response\\respond_checkbox', $lookup);
     register_private_route('_cron', 'Lamb\\Cron\\process_feeds');

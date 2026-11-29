@@ -130,6 +130,30 @@ class HooksTest extends TestCase
         $this->assertSame('Lamb\\Response\\redirect_login', $routes['login'][0]);
     }
 
+    public function testRenderSafelyDiscardsTheOutputOfACallbackThatThrows(): void
+    {
+        add_action('r', function (): void {
+            echo '<article><ul><li>half';
+            throw new \RuntimeException('broken');
+        });
+        add_action('r', function (): void {
+            echo '<p>whole</p>';
+        });
+
+        $log = ini_set('error_log', '/dev/null');
+        ob_start();
+        try {
+            \Lamb\Hooks\render_safely('r');
+        } finally {
+            $html = (string) ob_get_clean();
+            if ($log !== false) {
+                ini_set('error_log', $log);
+            }
+        }
+
+        $this->assertSame('<p>whole</p>', $html);
+    }
+
     public function testResetClearsOneHookOrAll(): void
     {
         add_action('a', fn() => null);

@@ -35,19 +35,19 @@ class ThemeWebmentionsPartTest extends TestCase
         $layout = file_get_contents(dirname(__DIR__, 2) . "/src/themes/$theme/html.php");
 
         $this->assertIsString($layout);
-        $this->assertMatchesRegularExpression('/do_action_safely\(\s*[\'"]theme\.after_content[\'"]\s*\)/', $layout);
+        $this->assertMatchesRegularExpression('/render_safely\(\s*[\'"]theme\.after_content[\'"]\s*\)/', $layout);
     }
 
     public function testWebmentionRendersThePartFromTheHook(): void
     {
-        \Lamb\Hooks\reset('theme.after_content');
-        \Lamb\Webmention\register_hooks();
+        $saved = \Lamb\Hooks\registry();
         try {
+            \Lamb\Hooks\reset('theme.after_content');
+            \Lamb\Webmention\register_hooks();
             $callbacks = \Lamb\Hooks\callbacks('theme.after_content');
         } finally {
-            foreach (['routes.register', 'http.link_headers', 'theme.head', 'theme.after_content', 'admin.toolbar_links'] as $hook) {
-                \Lamb\Hooks\reset($hook);
-            }
+            $registry = &\Lamb\Hooks\registry();
+            $registry = $saved;
         }
 
         $this->assertSame(['Lamb\\Webmention\\print_received_mentions'], $callbacks);
