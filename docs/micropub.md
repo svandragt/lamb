@@ -117,7 +117,7 @@ When your Micropub client sends `mp-syndicate-to` on create, Lamb records the se
 
 The status page then shows "Also on: …" links (with `u-syndication` microformat class) for any recorded targets. A target listed under **Syndication targets** shows its name, and any other target shows its host name. Micropub prints them from a hook that each theme's post list fires; a custom theme fires it as described in [Themes]({{ site.baseurl }}{% link themes.md %}#theme-documentation).
 
-The links come from the micropub module that ships with Lamb (`src/modules/micropub/`). Without it, posts keep their `syndicated-to` front matter but show no "Also on: …" links, and they show them again when you add the module back.
+The links come from the micropub module that ships with Lamb (`src/modules/micropub/`), as do the IndieAuth discovery links, including the [`indieauth-metadata` tag](#moving-to-indiekey) that IndieKey reads to verify your domain. Without the module, posts keep their `syndicated-to` front matter but show no "Also on: …" links, and pages carry none of those `<link>` tags. Both come back when you add the module back.
 
 Actual delivery to silos is handled by [Bridgy](https://brid.gy/) via outbound webmentions — Lamb only configures, records, and surfaces the targets.
 
