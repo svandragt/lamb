@@ -9,6 +9,7 @@ use SimplePie\Item as SimplePieItem;
 use function Lamb\Post\finalize_slug;
 use function Lamb\Post\persist_slug;
 use function Lamb\Network\feed_fields;
+use function Lamb\Network\populate_feed_bean;
 use function Lamb\Post\populate_bean;
 
 class SlugFinalizeTest extends TestCase
@@ -162,12 +163,12 @@ class SlugFinalizeTest extends TestCase
     {
         $text = "---\ntitle: Hello World\n---\nContent.";
 
-        $first = populate_bean($text, feed_fields($this->makeFeedItem('item-1')), 'myfeed');
+        $first = populate_feed_bean($text, feed_fields($this->makeFeedItem('item-1')), 'myfeed');
         R::store($first);
         finalize_slug($first);
         R::store($first);
 
-        $second = populate_bean($text, feed_fields($this->makeFeedItem('item-2')), 'myfeed');
+        $second = populate_feed_bean($text, feed_fields($this->makeFeedItem('item-2')), 'myfeed');
         R::store($second);
         finalize_slug($second);
         R::store($second);
@@ -182,14 +183,14 @@ class SlugFinalizeTest extends TestCase
         // populate_bean (cron update) must not prefix it again.
         $text = "---\ntitle: Hello World\n---\nContent.";
         $item = $this->makeFeedItem('item-reparse');
-        $bean = populate_bean($text, feed_fields($item), 'myfeed');
+        $bean = populate_feed_bean($text, feed_fields($item), 'myfeed');
         R::store($bean);
         finalize_slug($bean);
         R::store($bean);
 
         $this->assertStringContainsString('slug: myfeed-hello-world', $bean->body);
 
-        $bean = populate_bean($bean->body, feed_fields($item), 'myfeed', $bean);
+        $bean = populate_feed_bean($bean->body, feed_fields($item), 'myfeed', $bean);
 
         $this->assertSame('myfeed-hello-world', $bean->slug);
     }

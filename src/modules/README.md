@@ -36,6 +36,21 @@ return static function (): void {
 
 The hooks core fires are listed in the `src/hooks.php` docblock.
 
+## Posts from elsewhere
+
+A module that brings in someone else's content keeps what that means in the
+module, so core names none of its columns. The feed reader is the example
+(`network/README.md`):
+
+- build the bean with `Post\populate_bean()`, then set your own columns
+  (declared through `db.schema`);
+- credit the source through `post.attribution`, which `Theme\attribution()`
+  prints in every theme;
+- keep the post out of Webmention and WebSub through `post.notifiable` and its
+  SQL twin `post.notifiable_sql`;
+- react to the author's edit through `post.saving` and the `author_edit`
+  context flag.
+
 ## Templates
 
 A module that renders HTML keeps its templates in its own directory, laid out

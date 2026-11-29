@@ -5,7 +5,7 @@ namespace Tests\Unit;
 use PHPUnit\Framework\TestCase;
 
 use function Lamb\Config\compose_config;
-use function Lamb\Config\feed_urls;
+use function Lamb\Network\feed_urls;
 use function Lamb\Config\form_to_ini;
 use function Lamb\Config\get_default_ini_text;
 use function Lamb\Config\module_settings;

@@ -7,7 +7,7 @@ use RedBeanPHP\R;
 
 use function Lamb\Theme\asset_loader;
 use function Lamb\Theme\get_posts_by_tags;
-use function Lamb\Theme\link_source;
+use function Lamb\Theme\attribution;
 use function Lamb\Theme\related_posts;
 
 class ThemeExtendedTest extends TestCase
@@ -43,57 +43,15 @@ class ThemeExtendedTest extends TestCase
         $_SESSION = [];
     }
 
-    // link_source
+    // attribution
 
-    public function testLinkSourceReturnsEmptyWhenNoFeedName(): void
+    public function testAttributionReturnsEmptyWhenNoFeedName(): void
     {
         $bean = R::dispense('post');
         R::store($bean);
 
-        $result = link_source($bean);
+        $result = attribution($bean);
         $this->assertSame('', $result);
-    }
-
-    public function testLinkSourceReturnsViaLinkWhenFeedNameSet(): void
-    {
-        $bean = R::dispense('post');
-        $bean->feed_name = 'ExampleBlog';
-        R::store($bean);
-
-        $result = link_source($bean);
-        $this->assertStringContainsString('Via', $result);
-        $this->assertStringContainsString('<a href=', $result);
-    }
-
-    public function testLinkSourceIncludesFeedUrl(): void
-    {
-        $bean = R::dispense('post');
-        $bean->feed_name = 'ExampleBlog';
-        R::store($bean);
-
-        $result = link_source($bean);
-        $this->assertStringContainsString('https://example.com/feed', $result);
-    }
-
-    public function testLinkSourceIncludesFeedName(): void
-    {
-        $bean = R::dispense('post');
-        $bean->feed_name = 'ExampleBlog';
-        R::store($bean);
-
-        $result = link_source($bean);
-        $this->assertStringContainsString('ExampleBlog', $result);
-    }
-
-    public function testLinkSourceWorksForDifferentFeeds(): void
-    {
-        $bean = R::dispense('post');
-        $bean->feed_name = 'AnotherFeed';
-        R::store($bean);
-
-        $result = link_source($bean);
-        $this->assertStringContainsString('https://another.com/rss', $result);
-        $this->assertStringContainsString('AnotherFeed', $result);
     }
 
     // asset_loader

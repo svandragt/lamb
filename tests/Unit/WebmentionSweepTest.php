@@ -50,6 +50,9 @@ class WebmentionSweepTest extends TestCase
         // what a failed queueing leaves behind. A test that wants the queueing registers them.
         reset_subscribers();
         \register_webmention_write_hooks();
+        // The feed reader's schema is declared above, so it is loaded: its rules
+        // keep feed items out, not core's guard for a removed module.
+        \register_network_post_hooks();
     }
 
     protected function tearDown(): void

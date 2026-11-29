@@ -15,13 +15,28 @@
  * Hooks fired by core:
  *  - post.saving (action, OODBBean $bean, array $context) — inside the save's
  *    transaction, before the first store; set fields written with the row.
- *    finalize_slug() may still change the slug and body after it.
+ *    finalize_slug() may still change the slug and body after it. $context is
+ *    Post\save()'s: `notify` for a save that announces the post, `author_edit`
+ *    for one the author made through the edit form.
  *  - post.trashing, post.restoring (action, int $post_id) — inside the trash
  *    or restore transaction, after the row is stored.
  *    These three are NOT fired safely: a callback that throws rolls the write
  *    back, and the caller sees a failed write (RedException\SQL). They run
  *    while the database write lock is held: keep them short, no network I/O.
  *  - post.created, post.updated, post.published (action, OODBBean $bean)
+ *  - post.notifiable (filter, bool $notifiable, OODBBean $post) — whether a
+ *    post that is not a draft may notify others (Webmention, WebSub); return
+ *    false for someone else's content (the feed reader's feed items). Read by
+ *    Lamb\is_notifiable(). The bean may carry only some columns, so add the
+ *    same rule to post.notifiable_sql.
+ *  - post.notifiable_sql (filter, list<string> $conditions, called with []) —
+ *    post.notifiable as SQL conditions without bound parameters, ANDed by
+ *    Lamb\notifiable_clause(). Name a column only while the table has it.
+ *    Neither notifiable hook is fired safely: a callback that throws stops the
+ *    notification rather than sending one.
+ *  - post.attribution (filter, string $html, OODBBean $bean, called with '') —
+ *    escaped HTML crediting the post's source, which Theme\attribution() prints
+ *    (the feed reader's "Via <feed>"). Fired safely.
  *  - routes.register (action, $action, $lookup, $sublookup) — call
  *    Route\register_route() here to add routes.
  *  - http.link_headers (filter, list<string> $links) — `Link:` header values.

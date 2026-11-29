@@ -57,7 +57,7 @@ re-render `body`), `$bean->description`, `$bean->created`, `$bean->updated`,
 | `date_created($bean)` | `string` | An `<a class="u-url">` wrapping a `<time class="dt-published">` element, linking to the post permalink with a human-readable timestamp. `''` when the bean has no created date. |
 | `title_link($bean)` | `string` | An `<a class="p-name title-link">` linking the post title to its permalink, or `''` when the post has no title. |
 | `author_card()` | `string` | A representative author `<a class="p-author h-card">` (name from `$config['author_name']`, linked to the site root), or `''` when no author name is set. Emit it inside each post's `h-entry`. |
-| `link_source($bean)` | `string` | A "Via …" attribution link for feed-ingested posts (uses `source_url`, falling back to the configured feed URL), or `''` for ordinary posts. |
+| `attribution($bean)` | `string` | The post's source attribution, or `''` for ordinary posts. The feed reader makes it a "Via …" link for a feed-ingested post (to the original item, falling back to the configured feed URL). Without the feed reader it is always `''`. |
 | `the_reply_context($bean)` | `string` | A "In reply to …" line with the `u-in-reply-to` microformats class when the post replies to another URL, or `''`. |
 | `anchor_headings($html, $top)` | `string` | Shifts the heading levels in a rendered body so its highest heading sits at level `$top`, keeping the rest relative (clamped at `<h6>`). The built-in themes title posts at `<h2>` and pass `$top = 3`. |
 | `related_posts($body, $exclude_id = 0)` | `array` | `['posts' => OODBBean[]]` — posts that share a hashtag with `$body`, excluding `$exclude_id`. |

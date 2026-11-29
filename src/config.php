@@ -162,31 +162,6 @@ function compose_config(string $stored_ini, string $default_ini): array
 }
 
 /**
- * The followed feeds from the `[feeds]` section, name => URL, keeping only
- * http(s) URLs: a setting placed under [feeds] by mistake (`feeds_draft =
- * false`) must not be fetched or linked as a feed. Shared by the feed reader
- * and the "Via" attribution, so both agree on each feed's URL.
- *
- * `[feeds]` is the feed reader's setting, so without that module a stored
- * `feeds = <url>` line is not coerced to a section and is ignored here.
- *
- * @param array<string, mixed> $config The effective configuration.
- * @return array<string, string> Feed name => URL.
- */
-function feed_urls(array $config): array
-{
-    $feeds = [];
-    $section = $config['feeds'] ?? [];
-    foreach (is_array($section) ? $section : [] as $name => $url) {
-        if (is_string($url) && \Lamb\Http\is_valid_http_url($url)) {
-            $feeds[(string) $name] = $url;
-        }
-    }
-
-    return $feeds;
-}
-
-/**
  * Returns the configured author name, trimmed, or '' when there is none.
  *
  * A whitespace-only name counts as unset, so every reader (feeds, page

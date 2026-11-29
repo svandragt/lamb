@@ -13,7 +13,7 @@ use function Lamb\Theme\anchor_headings;
 use function Lamb\Theme\author_card;
 use function Lamb\Theme\escape;
 use function Lamb\Theme\is_hidden_menu_item;
-use function Lamb\Theme\link_source;
+use function Lamb\Theme\attribution;
 use function Lamb\Theme\syndication_links;
 use function Lamb\Theme\the_reply_context;
 use function Lamb\Theme\title_link;
@@ -39,7 +39,7 @@ else :
                 <?php if (!empty($bean->title)) : ?>
                 <h2><?= $template !== 'status' ? title_link($bean) : '<span class="p-name">' . escape($bean->title) . '</span>' ?></h2>
                 <?php endif; ?>
-                <small><span class="screen-reader-text"><?= author_card() ?></span><?= date_created($bean) ?><?= link_source($bean) ?></small>
+                <small><span class="screen-reader-text"><?= author_card() ?></span><?= date_created($bean) ?><?= attribution($bean) ?></small>
             </header>
             <?= the_reply_context($bean) ?>
             <?php // Post title renders at h2, so the body's top heading sits at h3 (h2 under the site h1 when untitled). ?>

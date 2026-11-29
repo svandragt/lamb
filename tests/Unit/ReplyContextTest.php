@@ -121,7 +121,7 @@ class ReplyContextTest extends TestCase
     public function testReplyContextRefusesToLinkANonHttpScheme(): void
     {
         // escape() encodes HTML metacharacters, not URL schemes — the same gap
-        // link_source() and syndication_links() already guard. in_reply_to is
+        // attribution() and syndication_links() already guard. in_reply_to is
         // not author-only: a Micropub client holding just `create` scope sets
         // it, and replyTargetUrl() only unwraps the value, it does not validate
         // it. This markup is served on every page listing the post and inside

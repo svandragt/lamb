@@ -21,6 +21,8 @@ parameters:
         # assemble the clause from constant SQL fragments (SQL_PUBLISHED, the
         # visibility/pagination helpers) with every value bound as a parameter,
         # so they are safe but not a single literal — accept the non-literal SQL.
+        # WebSub's scheduled-post query adds Lamb\notifiable_clause(), whose
+        # conditions come from module code through the post.notifiable_sql filter.
         -
             message: '#expects literal-string\|null, non-falsy-string given#'
             identifier: argument.type
@@ -28,6 +30,7 @@ parameters:
                 - src/response.php
                 - src/response/feeds.php
                 - src/theme.php
+                - src/modules/websub/websub.php
     bootstrapFiles:
         - vendor/autoload.php
         - phpstan-bootstrap.php

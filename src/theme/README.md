@@ -31,7 +31,8 @@ here:
   that may already carry entities from an earlier render pass; encoding
   without decoding first double-escapes them (`&amp;amp;`).
 - The URL-scheme gap: `escape()` (and `og_escape()`) only encode HTML
-  metacharacters — neither touches a URL's *scheme*. `link_source()`,
+  metacharacters — neither touches a URL's *scheme*. The feed reader's
+  `post.attribution` callback behind `Theme\attribution()` (`Network\attribution()`),
   `syndication_links()`, and `the_reply_context()` (`theme.php`,
   `formatting.php`) each link a value that is not author-only —
   `source_url` comes from a subscribed feed, `syndicated_to` and

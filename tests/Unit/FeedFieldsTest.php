@@ -6,7 +6,7 @@ use Lamb\Network\JsonFeedItem;
 use PHPUnit\Framework\TestCase;
 use SimplePie\Item as SimplePieItem;
 
-use function Lamb\Config\feed_urls;
+use function Lamb\Network\feed_urls;
 use function Lamb\Network\feed_fields;
 
 /**

@@ -1,0 +1,1 @@
+- BREAKING for custom themes: the `link_source()` theme function is now `attribution()`. Replace `use function Lamb\Theme\link_source;` and each `link_source($bean)` call with `attribution`. It prints the same "Via …" line under a feed post, and nothing when the feed reader is removed.

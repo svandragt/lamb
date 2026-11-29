@@ -268,18 +268,19 @@ class PostSaveTest extends TestCase
     {
         $this->seedTakenSlug();
         R::exec("CREATE TRIGGER post_block_insert BEFORE INSERT ON post BEGIN SELECT RAISE(ABORT, 'boom'); END");
+        \register_network_post_hooks();
         $bean = populate_bean('Fresh.');
         $bean->feeditem_uuid = 'uuid-1';
         $before = $bean->export();
 
         try {
-            save($bean, ['lock_if_feed_sourced' => true]);
+            save($bean, ['author_edit' => true]);
             $this->fail('The store should have thrown.');
         } catch (SQL) {
             R::exec('DROP TRIGGER post_block_insert');
         }
 
-        // feed_locked is set before the store; it must not outlive the failed save.
+        // A post.saving callback set feed_locked; it must not outlive the failed save.
         $this->assertSame($before, $bean->export());
     }
 
@@ -319,22 +320,25 @@ class PostSaveTest extends TestCase
         $this->assertSame('shared', $second->slug);
     }
 
-    public function testLockIfFeedSourcedMarksAFeedPostAuthorOwned(): void
+    public function testAuthorEditReachesPostSaving(): void
     {
-        $bean = populate_bean('A status.');
-        $bean->feeditem_uuid = md5('feed-item');
+        $seen = [];
+        \Lamb\Hooks\add_action('post.saving', static function ($bean, array $context) use (&$seen): void {
+            $seen[] = $context['author_edit'];
+        });
 
-        save($bean, ['lock_if_feed_sourced' => true]);
+        save(populate_bean('A status.'), ['author_edit' => true]);
+        save(populate_bean('Another.'));
 
-        $this->assertSame(1, (int) $bean->feed_locked);
+        $this->assertSame([true, false], $seen);
     }
 
-    public function testLockIfFeedSourcedLeavesANonFeedPostUntouched(): void
+    public function testAuthorEditOfAFeedPostWithoutTheFeedReaderLocksNothing(): void
     {
         $bean = populate_bean('A status.');
         $bean->feeditem_uuid = md5('feed-item');
 
-        save($bean);
+        save($bean, ['author_edit' => true]);
 
         $this->assertEmpty($bean->feed_locked);
     }
