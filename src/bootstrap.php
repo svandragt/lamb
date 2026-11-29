@@ -75,10 +75,7 @@ function db_owned_by_another_user(string $db_path, ?int $current_uid): bool
  *
  * `LAMB_DATA_DIR` moves all of it (the release-verify workflow and the
  * acceptance suite both do), so anything writing under `data/` has to ask here
- * rather than hardcode the default. A hardcoded `../data` was how the /_cron
- * lock ended up in a directory that, on an install with LAMB_DATA_DIR set, does
- * not exist at all — the lock could never be opened, and every run reported
- * "Already running" forever.
+ * rather than hardcode the default.
  *
  * The default is relative to the web root, which is the working directory of a
  * request (php-fpm and `php -S -t src` both chdir there). CLI entry points pass
@@ -117,18 +114,12 @@ function login_password(): string
 /**
  * Initializes the database by configuring the SQLite connection and setting up the writer cache.
  *
- * Also applies the DNS resolver timeout (see Http\apply_dns_resolve_timeout()) as
- * the first thing any entry point does: glibc's resolver only honours a RES_OPTIONS
- * change made *before* the process's first hostname lookup, and this runs before
- * index.php/bin/lamb do anything else network-shaped, so it wins that race no
- * matter which code ends up resolving a host first later in the process's life.
+ * Also applies the DNS resolver timeout first: glibc only honours a RES_OPTIONS
+ * change made before the process's first hostname lookup.
  *
- * The first query is where an install with unwritable WAL sidecars or data
- * directory fails (SQLite error 8, "attempt to write a readonly database", even
- * for reads: readers map -shm read-write too), so that call alone is wrapped to
- * turn the bare stack trace into recovery steps (see readonly_database_message()).
- * It stays fatal: a degraded read-only mode is not possible, and schema
- * problems are meant to be loud (#796).
+ * The first query is where unwritable WAL sidecars or data directory fail
+ * (SQLite error 8, even for reads), so it alone is wrapped to turn the stack
+ * trace into recovery steps. It stays fatal: there is no read-only mode.
  *
  * Building a new database also records that its welcome draft is pending. This
  * function saves no post: src/index.php saves the draft once a request has booted
@@ -164,12 +155,8 @@ function bootstrap_db(string $data_dir): void
     ensure_schema();
     migrate_post_table();
 
-    // Frozen mode rejects a write to any column not declared in schema() instead
-    // of silently adding it (RedBeanPHP's default fluid behaviour) — a typo'd
-    // or forgotten column becomes a thrown exception at write time rather than
-    // a schema drift nobody notices. Must come after ensure_schema() and
-    // migrate_post_table(), which are themselves schema changes and would be
-    // refused too.
+    // Frozen: a write to an undeclared column throws instead of adding it. After
+    // ensure_schema() and migrate_post_table(), which a frozen connection refuses.
     R::freeze(true);
 }
 
@@ -193,11 +180,9 @@ function is_readonly_database_error(SQL $e): bool
  * database" on a data directory.
  *
  * Two causes raise that error and need different fixes, so the message follows
- * the cause: an existing WAL sidecar this process can't write (left by a
- * wrong-user run, #831) needs its owner changed, while an unwritable directory
- * or lamb.db has no sidecars to fix and needs its permissions corrected. The
- * sidecars are never to be deleted: a WAL a wrong-user run left can hold
- * committed writes (a whole import, say) that lamb.db does not have yet.
+ * the cause: a WAL sidecar this process can't write needs its owner (or
+ * permissions) corrected; an unwritable directory or lamb.db needs its permissions corrected. Never
+ * suggest deleting the sidecars: a WAL can hold committed writes lamb.db lacks.
  *
  * @param string $data_dir The directory holding lamb.db.
  * @return string The message, naming the files or the directory to act on.
@@ -230,26 +215,16 @@ const WAL_SWITCH_RETRY_MICROSECONDS = 50000;
 /**
  * Switches the connection to WAL journal mode, unless it is already there.
  *
- * WAL lets a writer commit without waiting for concurrent readers. Without
- * it, the login throttle's reserve_login_attempt() COMMIT takes an EXCLUSIVE
- * lock that any page-render read holds off, so an ordinary concurrent visitor
- * could make a correct-password login stall or fail. Under WAL that
- * reservation only ever contends with another writer, keeping its lock hold
- * to the microseconds of a counter update.
+ * WAL lets a writer commit without waiting for readers; without it, a page
+ * render could stall the login throttle's reserve_login_attempt() COMMIT.
  * ponytail: WAL needs a local filesystem; self-hosted installs on NFS would
  * fall back to the slower rollback journal and lose this guarantee.
  *
- * Gated on a read first, same reasoning as ensure_post_indexes(): setting the
- * journal mode is a write even when it changes nothing, and this runs on
- * every boot, so an unconditional PRAGMA journal_mode=WAL made every
- * anonymous page view a writer forever after the first boot (issue #831).
- * WAL is a persisted property of the file, so once the first boot sets it,
- * every later boot sees "wal" on this read and skips the write.
+ * Gated on a read: setting the mode is a write even when it changes nothing,
+ * and this runs on every boot. WAL persists in the file, so later boots skip it.
  *
- * Two requests booting the same new data directory at once can collide here:
- * the one that loses gets SQLITE_BUSY. It re-reads the mode, which is now WAL
- * if the other request won, and otherwise retries for about a second before
- * throwing the error from the last attempt.
+ * Two requests booting a new data directory can collide here; the loser gets
+ * SQLITE_BUSY, re-reads the mode and retries for about a second.
  *
  * @return void
  * @throws SQL When the switch still fails after the retries, or fails for any reason but a lock.
@@ -447,21 +422,12 @@ function is_module_identifier(mixed $name): bool
  * Creates every table in SCHEMA that does not exist yet, and ALTER-adds any
  * declared column an existing table is missing.
  *
- * The ALTER-add is what lets an installation that has been running in fluid
- * mode upgrade to a frozen one: CREATE TABLE IF NOT EXISTS only helps a
- * brand-new database. An existing lamb.db already has these tables, built one
- * column at a time by fluid mode, and may be missing a column a later Lamb
- * release added that no bean on this install has written yet. Skipping the
- * ALTER and freezing anyway would turn that column's next write into a thrown
- * exception where fluid mode would have quietly added it.
+ * The ALTER-add upgrades an older database to the current SCHEMA; without it,
+ * the frozen connection would throw on the first write to a new column.
  *
- * The CREATE is gated on a read of sqlite_master first, same reasoning as
- * ensure_post_indexes(): DDL takes a write lock even when IF NOT EXISTS makes
- * it a no-op, and this runs on every boot, so an unconditional CREATE made
- * every anonymous page view a writer forever after the schema was already
- * current (issue #831). The read still leaves IF NOT EXISTS on the CREATE so
- * two requests racing a fresh install both succeed. PRAGMA table_info is
- * already a read, so the per-table ALTER path needs no equivalent change.
+ * The CREATE is gated on a read of sqlite_master: DDL takes a write lock even
+ * as a no-op, and this runs on every boot. IF NOT EXISTS stays so two requests
+ * racing a fresh install both succeed.
  *
  * A database with none of the SCHEMA tables is a new install. create_new_database()
  * builds all of it, so nothing else runs for it. An upgrade never takes that path.
@@ -661,10 +627,8 @@ function withdraw_welcome_draft(): void
  * Indexes the post table.
  *
  * Must be called after ensure_schema(), which is what guarantees the table and
- * every SCHEMA column exist. The post table's one-time row migration
- * (backfill_post_version()) used to also run from here, on every boot; it now
- * runs only from `bin/lamb migrate`, so restoring an old `lamb.db` backup needs
- * that command run once — see docs/upgrading.md (#811).
+ * every SCHEMA column exist. Row migrations run from migrate_data() (`bin/lamb
+ * migrate`, or /_cron after a code change), not here; see docs/upgrading.md.
  *
  * @return void
  */
@@ -691,33 +655,16 @@ function post_columns(): array
  * The single-column indexes the post table is queried through, and the column
  * each one covers.
  *
- * RedBeanPHP's fluid mode creates columns but never indexes, so every one of
- * these lookups was a full table scan of `post` on every request that ran it:
- *
- * - `slug`      — index.php resolves the request path against it before any
- *                 route runs, and Micropub/Webmention map a URL back to a post
- *                 the same way. finalize_slug() also probes it once per save.
- * - `updated`   — latest_content_timestamp() takes the newest row by it for the
- *                 conditional-GET validator, on every anonymous page view, and
- *                 the feeds order by it.
+ * - `slug`      — every request resolves its path against it.
+ * - `updated`   — the conditional-GET validator on every page view, and feeds.
  * - `draft`,
- *   `deleted`   — the admin toolbar's drafts/trash counts, on every logged-in
- *                 page render.
+ *   `deleted`   — the admin toolbar's counts on every logged-in render.
  *
  * Modules index their own columns through `db.post_indexes` (post_indexes()).
  *
- * `version` is deliberately absent, removed alongside its backfill moving to
- * `bin/lamb migrate` (#811). It existed only to make backfill_post_version()'s
- * probe cheap. One other SQL predicate names it — upgrade_all_posts()
- * (response.php) pages through `WHERE version < ?` — but that runs from
- * `bin/lamb migrate` and `bin/lamb upgrade-posts`, never from a render (#814),
- * so a one-shot scan there does not justify an index every write has to maintain.
- *
- * `created` is deliberately absent too: it would serve the listings' `ORDER BY
- * created DESC`, but SQLite then also picks it for the search page's `body
- * LIKE` queries, where an index scan plus a row lookup per row is slower than
- * the table scan it replaces. Measured on 30,000 posts, that trade cost the
- * search page about as much as it saved the home page.
+ * Deliberately absent: `version` (no render query filters or orders by it), and
+ * `created` (SQLite would also pick it for the search page's `body LIKE`,
+ * which is slower than a table scan, costing search what it saves the home page).
  */
 const POST_INDEXES = [
     'idx_post_slug'      => 'slug',
@@ -751,10 +698,8 @@ function post_indexes(): array
  *
  * Gated on a read of sqlite_master rather than issuing `CREATE INDEX IF NOT
  * EXISTS` unconditionally: DDL takes a write lock even when it changes nothing,
- * and writers serialise, so the unconditional form would make every request —
- * an anonymous page view included — queue behind whatever else holds the lock
- * (the same reasoning as backfill_post_version()'s probe). The statement still
- * carries IF NOT EXISTS so two requests racing on a fresh upgrade both succeed.
+ * and this runs on every request. IF NOT EXISTS stays so two racing requests
+ * both succeed.
  *
  * A column the install does not have yet is skipped; fluid mode adds it on the
  * first write that needs it, and the next boot indexes it.
@@ -787,24 +732,13 @@ function ensure_post_indexes(array $columns): void
  * creation/edit time); only the version column needs stamping so
  * upgrade_posts() never writes them again.
  *
- * Used to run on every boot, probing with a SELECT before writing because
- * SQLite takes a write lock for an UPDATE even when no row matches it — an
- * unconditional UPDATE would have made every anonymous page view a writer.
- * It now runs only from `bin/lamb migrate` (#811), which pays that COUNT
- * either way to report how many rows it touched (or would, under
- * `--dry-run`), so the cheap-probe shape is no longer load-bearing — kept
- * anyway because backfill_marker_done()/mark_backfill_done() make a repeat
- * run (e.g. from `bin/upgrade`'s nightly cron) skip the scan once nothing is
- * left to find. The marker latches: once set, this function returns before
- * both the count AND the UPDATE, so a database that somehow gains `version
- * IS NULL` rows afterwards — a restored old backup, a direct write — will
- * not be migrated. Delete the marker row from `option` to arm it again.
+ * Runs from migrate_data() (`bin/lamb migrate`, or /_cron after a code change).
+ * Once nothing is left, a marker makes repeat runs skip the scan. The marker
+ * latches: rows that gain `version IS NULL` later (a restored old backup) are
+ * not migrated until the marker row is deleted from `option`.
  *
- * Skipped when the column is absent, so the function is safe to call against a
- * `post` table predating it: naming a missing column in an UPDATE is an error
- * rather than a no-op. ensure_schema() declares `version`, so the guard never
- * fires when called from `bin/lamb migrate` — it is what keeps this callable
- * in isolation (see the tests).
+ * Skipped when the `version` column is absent (an UPDATE naming it would fail),
+ * which keeps this callable on its own in tests.
  *
  * @param list<string> $columns Column names of the post table.
  * @param bool $dry_run When true, report the row count but write nothing.
@@ -1210,7 +1144,7 @@ function valid_login_marker(string $value, string $secret): bool
  * starting a session on unvalidated input lets an attacker flood the server with
  * junk cookies and force a new session file per request (resource-exhaustion DoS).
  * Anonymous visitors get no session — and therefore no Set-Cookie and no no-cache
- * headers — so their pages remain cacheable (issue #116).
+ * headers — so their pages remain cacheable.
  *
  * @param array<string, mixed> $cookies Typically $_COOKIE.
  * @return bool
@@ -1249,9 +1183,8 @@ function start_session(): void
  * gc_maxlifetime, Lamb's week-long lifetime would otherwise spare other apps'
  * short-lived sessions (they linger), and their shorter GC would reap Lamb's
  * week-long sessions early. A dedicated directory isolates Lamb's GC to its own
- * files in both directions, and putting it under the persistent data dir means
- * a deploy or container restart that wipes ephemeral storage no longer logs the
- * author out before the marker cookie expires.
+ * files in both directions, and under the persistent data dir a deploy that
+ * wipes ephemeral storage does not log the author out.
  *
  * @param string $data_dir The app data directory (same one that holds lamb.db).
  * @return void
@@ -1357,7 +1290,7 @@ function http_date(int $ts): string
  * settings edit and a post update can land in the same whole second, and a
  * single-timestamp ETag would not change in that case, so the edit would not
  * invalidate cached pages. Folding both in means either source moving (even
- * within the same second) yields a different ETag (issue #279).
+ * within the same second) yields a different ETag.
  *
  * The code stamp is a third component: an upgrade that changes templates,
  * scripts or rendering code moves neither timestamp, so without it browsers and
@@ -1494,14 +1427,8 @@ function code_marker(?string $root = null): string
  * §13.1.3: "A recipient MUST ignore If-Modified-Since if the request contains
  * an If-None-Match header field."
  *
- * That precedence is load-bearing here, not pedantry. A browser revalidating
- * sends both, and latest_content_timestamp() is not actually monotonic: it is
- * the newest `updated` among published posts, so trashing the newest post moves
- * it *backwards*. Checking the date after a non-matching ETag therefore answered
- * 304 to a client holding the pre-deletion page — the deleted post stayed in
- * its cache until the timestamp climbed back past where it had been. The ETag
- * had already noticed (it is what #279 added for same-second changes); it just
- * wasn't allowed to decide.
+ * The precedence is load-bearing: latest_content_timestamp() can move
+ * backwards (trashing the newest post), so only the ETag notices that change.
  *
  * @param array<string, mixed> $server          Typically $_SERVER.
  * @param string $etag            The current response ETag.

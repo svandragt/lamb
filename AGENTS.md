@@ -642,6 +642,10 @@ and the `2026-08-21` decision log entry.
 
 Inline `//` rationale stays scarce — around **8% of non-docblock lines**.
 
+`CommentGuardTest` fails when a PHP comment in `src/` cites an issue number (`#123`)
+or a docblock runs past 20 prose lines. Files not yet trimmed are in its
+baselines; when you trim one, lower its entry.
+
 ## Testing
 
 Tests use **Codeception 5** with PHPUnit underneath.
