@@ -330,8 +330,8 @@ function primary_sqlite_result_code(SQL $e): int
  *
  * Modules declare their own columns, also on `post` (the feed reader's
  * `feed_name` and `feeditem_uuid`). Without the module a new database lacks
- * them and an existing one keeps them, so SQL outside the module names them only
- * when post_columns() lists them, and a bean write only when schema() does.
+ * them and an existing one keeps them, so code outside the module names them
+ * only when post_columns() lists them (or, for a bean write, schema() does).
  */
 const SCHEMA = [
     'post' => [

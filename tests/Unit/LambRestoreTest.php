@@ -770,6 +770,30 @@ class LambRestoreTest extends TestCase
         $this->assertNotContains('feeditem_uuid', array_column(R::getAll('PRAGMA table_info(post)'), 'name'));
     }
 
+    public function testAReplaceWithoutTheNetworkModuleStillOverwritesTheFeedColumnsTheTableHas(): void
+    {
+        // A site that ran the feed reader and then removed it keeps the columns.
+        ensure_schema();
+        $this->importArchive($this->buildArchive());
+        $posts = $this->samplePosts();
+        $posts[5]['feed_name'] = null;
+        $posts[5]['feeditem_uuid'] = null;
+        $archive = $this->buildArchive($posts, name: 'cleared.zip');
+
+        \Lamb\Hooks\reset('db.schema');
+        R::freeze(true);
+        try {
+            $this->importArchive($archive, true);
+        } finally {
+            R::freeze(false);
+        }
+
+        $taken_over = R::findOne('post', ' slug = ? ', ['taken-over']);
+        $this->assertNotNull($taken_over);
+        $this->assertNull($taken_over->feed_name);
+        $this->assertNull($taken_over->feeditem_uuid);
+    }
+
     public function testReimportingTheSameArchiveChangesNothing(): void
     {
         $archive = $this->buildArchive();
