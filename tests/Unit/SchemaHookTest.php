@@ -21,6 +21,10 @@ class SchemaHookTest extends TestCase
 {
     protected function setUp(): void
     {
+        // The tests that switch databases switch back to the default one.
+        if (!\RedBeanPHP\R::testConnection()) {
+            \RedBeanPHP\R::setup('sqlite::memory:');
+        }
         reset('db.schema');
         reset('db.post_indexes');
     }
@@ -114,5 +118,22 @@ class SchemaHookTest extends TestCase
         $this->assertContains('good', $tables);
         $this->assertNotContains('taken', $indexes, 'an index name already used by a table is skipped');
         $this->assertContains('idx_post_slug', $indexes);
+    }
+
+    public function testANewInstallGetsAModulesColumnOnACoreTable(): void
+    {
+        \RedBeanPHP\R::addDatabase('schema-hook-new', 'sqlite::memory:');
+        \RedBeanPHP\R::selectDatabase('schema-hook-new');
+        try {
+            add_filter('db.schema', fn(): array => ['post' => ['module_flag' => 'INTEGER'], 'moduletable' => ['label' => 'TEXT']]);
+            \Lamb\Bootstrap\ensure_schema();
+            $columns = array_column(\RedBeanPHP\R::getAll('PRAGMA table_info(post)'), 'name');
+            $tables = \RedBeanPHP\R::getCol("SELECT name FROM sqlite_master WHERE type='table'");
+        } finally {
+            \RedBeanPHP\R::selectDatabase('default');
+        }
+
+        $this->assertContains('module_flag', $columns);
+        $this->assertContains('moduletable', $tables);
     }
 }

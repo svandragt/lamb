@@ -583,8 +583,10 @@ function create_new_database(): void
         }
         set_option(get_option(WELCOME_DRAFT_PENDING, ''), '1');
     });
-    // Module tables after, isolated, so a bad one cannot undo the new install.
-    ensure_tables(array_diff_key(schema(), SCHEMA), array_keys(SCHEMA));
+    // Modules' tables and columns after, isolated, so a bad one cannot undo the
+    // new install. All of schema(), not only new tables: a module may add a
+    // column to a core table (a no-op ALTER check for core's own columns).
+    ensure_tables(schema(), array_keys(SCHEMA));
 }
 
 /**
