@@ -15,6 +15,9 @@ use function Lamb\Network\feed_fields;
  */
 class FeedFieldsTest extends TestCase
 {
+    /**
+     * @group module-network
+     */
     public function testAJsonFeedItemWithEveryField(): void
     {
         $fields = feed_fields(new JsonFeedItem([
@@ -30,6 +33,9 @@ class FeedFieldsTest extends TestCase
         $this->assertNotNull($fields['updated']);
     }
 
+    /**
+     * @group module-network
+     */
     public function testAJsonFeedItemWithNoIdUrlOrDates(): void
     {
         $this->assertSame(
@@ -38,6 +44,9 @@ class FeedFieldsTest extends TestCase
         );
     }
 
+    /**
+     * @group module-network
+     */
     public function testASimplePieItemWithNoIdOrPermalink(): void
     {
         $item = $this->createMock(SimplePieItem::class);
@@ -52,6 +61,9 @@ class FeedFieldsTest extends TestCase
         );
     }
 
+    /**
+     * @group module-network
+     */
     public function testFeedUrlsKeepsOnlyHttpUrls(): void
     {
         $this->assertSame(

@@ -12,6 +12,9 @@ use function Lamb\Micropub\has_micropub_scope;
 use function Lamb\Post\on;
 use function Lamb\Post\reset_subscribers;
 
+/**
+ * @group module-micropub
+ */
 class MicropubAdapterTest extends TestCase
 {
     private string|false $previous_debug_env = false;
@@ -1566,6 +1569,9 @@ class MicropubAdapterTest extends TestCase
         $this->assertSame(1, (int) $updated->deleted);
     }
 
+    /**
+     * @group module-webmention
+     */
     public function testDeleteCallbackEnqueuesWebmentionResend(): void
     {
         \register_webmention_write_hooks();

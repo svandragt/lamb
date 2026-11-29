@@ -104,6 +104,9 @@ XML;
         $setup->mustRun();
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testUnknownSourceExitsNonZeroListingTheValidSources(): void
     {
         $process = new Process(
@@ -119,6 +122,9 @@ XML;
         $this->assertStringContainsString('lamb', $process->getErrorOutput());
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testTheExperimentalFlagEnablesTheImporter(): void
     {
         $wxr = "$this->tmp_dir/export.xml";
@@ -135,6 +141,9 @@ XML;
         $this->assertStringContainsString('[dry-run] Done. created=1', $process->getOutput());
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testTheDriverRefusesWithoutTheExperimentalFlag(): void
     {
         $wxr = "$this->tmp_dir/export.xml";
@@ -151,6 +160,9 @@ XML;
         $this->assertStringContainsString('experimental', $process->getErrorOutput());
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testARefusedImportDoesNotTouchTheDataDirectory(): void
     {
         $wxr = "$this->tmp_dir/export.xml";
@@ -169,6 +181,9 @@ XML;
         $this->assertDirectoryDoesNotExist($data_dir);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testTheMissingPathUsageLineMentionsTheExperimentalFlag(): void
     {
         $process = new Process(
@@ -182,6 +197,9 @@ XML;
         $this->assertStringContainsString('bin/lamb import wordpress <path> [--dry-run] [--replace] [--experimental]', $process->getErrorOutput());
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testTheRemovedExperimentalFeaturesSettingNoLongerEnablesTheImporter(): void
     {
         $wxr = "$this->tmp_dir/export.xml";
@@ -476,6 +494,8 @@ XML;
     /**
      * #924: a feed draft stored before ingestion wrote `draft: true` into its
      * front matter is published by the next edit, so migrate adds the line.
+     *
+     * @group module-network
      */
     public function testMigrateCommandAddsDraftTrueToAFeedDraft(): void
     {
@@ -494,6 +514,9 @@ XML;
         $this->assertStringContainsString("draft: true\n", $this->storedPostBody($data_dir, $id));
     }
 
+    /**
+     * @group module-network
+     */
     public function testMigrateDryRunDoesNotChangeAFeedDraft(): void
     {
         $data_dir = "$this->tmp_dir/data";

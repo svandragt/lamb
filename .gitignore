@@ -20,6 +20,18 @@
 src/themes/*/
 !src/themes/base/
 !src/themes/2026/
+
+# Ignore personal modules (and their tests); the repo ships the ones listed.
+# Add a line here when shipping a new module (PersonalModulesGitignoreGuardTest).
+src/modules/*/
+!src/modules/highlight/
+!src/modules/known/
+!src/modules/micropub/
+!src/modules/network/
+!src/modules/webmention/
+!src/modules/websub/
+!src/modules/wordpress/
+/tests/Unit/Personal/
 .env
 /.ddev/.env.web
 

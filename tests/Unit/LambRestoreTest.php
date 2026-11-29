@@ -41,9 +41,13 @@ class LambRestoreTest extends TestCase
     protected function setUp(): void
     {
         // As in production with the feed reader: its module declares feed_name and
-        // feeditem_uuid, which a restore writes only when they are declared.
+        // feeditem_uuid and restores them through restore.post. Without the module
+        // (the without-module CI job) the restore must work without them.
         $this->hooks = \hooks_snapshot();
-        \Lamb\Hooks\add_unique('db.schema', '\Lamb\Network\add_schema');
+        if (\module_present('network')) {
+            \Lamb\Hooks\add_unique('db.schema', '\Lamb\Network\add_schema');
+            \Lamb\Hooks\add_unique('restore.post', '\Lamb\Network\restore_fields');
+        }
 
         $this->tmp_dir = sys_get_temp_dir() . '/lamb_restore_test_' . bin2hex(random_bytes(6));
         mkdir($this->tmp_dir, 0777, true);
@@ -603,9 +607,8 @@ class LambRestoreTest extends TestCase
             'deleted_at'    => null,
             'feed_locked'   => false,
             'version'       => 3,
-            'feed_name'     => null,
-            'feeditem_uuid' => null,
             'source_url'    => null,
+            'module_fields' => ['feed_name' => null, 'feeditem_uuid' => null],
         ];
     }
 
@@ -645,8 +648,7 @@ class LambRestoreTest extends TestCase
                 'id'            => 6,
                 'slug'          => 'taken-over',
                 'body'          => "---\ntitle: Taken over\nslug: taken-over\n---\n\nMy words now.\n",
-                'feed_name'     => 'example',
-                'feeditem_uuid' => 'abc123',
+                'module_fields' => ['feed_name' => 'example', 'feeditem_uuid' => 'abc123'],
                 'source_url'    => 'https://example.test/post',
                 'feed_locked'   => true,
             ]),
@@ -739,6 +741,16 @@ class LambRestoreTest extends TestCase
 
         $photo = R::findOne('post', ' slug = ? ', ['with-a-photo']);
         $this->assertStringContainsString('/assets/2026/07/photo.png', (string) $photo->body);
+        $this->assertNotNull(R::findOne('post', ' slug = ? ', ['taken-over']));
+        $this->assertEmpty($hello->feed_locked);
+    }
+
+    /**
+     * @group module-network
+     */
+    public function testRoundTripKeepsAFeedPostsProvenance(): void
+    {
+        $this->importArchive($this->buildArchive());
 
         // feed_locked has to travel with feeditem_uuid: the uuid is what the
         // next crawl matches the post on, and feed_locked is the only thing
@@ -747,12 +759,12 @@ class LambRestoreTest extends TestCase
         $this->assertNotNull($taken_over);
         $this->assertSame('abc123', (string) $taken_over->feeditem_uuid);
         $this->assertSame(1, (int) $taken_over->feed_locked);
-        $this->assertEmpty($hello->feed_locked);
     }
 
     public function testWithoutTheNetworkModuleARestoreDropsTheFeedProvenance(): void
     {
         \Lamb\Hooks\reset('db.schema');
+        \Lamb\Hooks\reset('restore.post');
         ensure_schema();
         $archive = $this->buildArchive();
         // Frozen, as in production: a write naming an undeclared column throws.
@@ -770,17 +782,22 @@ class LambRestoreTest extends TestCase
         $this->assertNotContains('feeditem_uuid', array_column(R::getAll('PRAGMA table_info(post)'), 'name'));
     }
 
-    public function testAReplaceWithoutTheNetworkModuleStillOverwritesTheFeedColumnsTheTableHas(): void
+    /**
+     * @group module-network
+     */
+    public function testAReplaceWithoutTheNetworkModuleLeavesTheFeedColumnsTheTableHas(): void
     {
-        // A site that ran the feed reader and then removed it keeps the columns.
+        // A site that ran the feed reader and then removed it keeps the columns,
+        // but only the module restores them (DECISIONS.md, 2026-11-29), so a
+        // replace leaves what the row held.
         ensure_schema();
         $this->importArchive($this->buildArchive());
         $posts = $this->samplePosts();
-        $posts[5]['feed_name'] = null;
-        $posts[5]['feeditem_uuid'] = null;
+        $posts[5]['module_fields'] = ['feed_name' => null, 'feeditem_uuid' => null];
         $archive = $this->buildArchive($posts, name: 'cleared.zip');
 
         \Lamb\Hooks\reset('db.schema');
+        \Lamb\Hooks\reset('restore.post');
         R::freeze(true);
         try {
             $this->importArchive($archive, true);
@@ -790,8 +807,9 @@ class LambRestoreTest extends TestCase
 
         $taken_over = R::findOne('post', ' slug = ? ', ['taken-over']);
         $this->assertNotNull($taken_over);
-        $this->assertNull($taken_over->feed_name);
-        $this->assertNull($taken_over->feeditem_uuid);
+        $this->assertSame('example', $taken_over->feed_name);
+        $this->assertSame('abc123', $taken_over->feeditem_uuid);
+        $this->assertSame(1, (int) $taken_over->feed_locked);
     }
 
     public function testReimportingTheSameArchiveChangesNothing(): void

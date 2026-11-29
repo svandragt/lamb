@@ -14,6 +14,8 @@ use function Lamb\Theme\admin_toolbar_html;
 /**
  * Webmention's discovery links and toolbar link, as Webmention\register_hooks()
  * wires them.
+ *
+ * @group module-webmention
  */
 class WebmentionHooksTest extends TestCase
 {

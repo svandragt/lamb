@@ -45,6 +45,10 @@ class ModuleSettingsTest extends TestCase
     /**
      * The shipped modules' settings, read back from the default INI they seed, are the
      * settings Lamb seeded before they moved out of core.
+     *
+     * @group module-network
+     * @group module-micropub
+     * @group module-websub
      */
     public function testTheShippedModulesSeedTheSameDefaultsAsBefore(): void
     {
@@ -69,6 +73,11 @@ class ModuleSettingsTest extends TestCase
         $this->assertStringContainsString(';indieauth_metadata = ', get_default_ini_text());
     }
 
+    /**
+     * @group module-network
+     * @group module-micropub
+     * @group module-websub
+     */
     public function testEachSettingMovedWithItsModule(): void
     {
         $owners = [];
@@ -224,6 +233,9 @@ class ModuleSettingsTest extends TestCase
         ];
     }
 
+    /**
+     * @group module-websub
+     */
     public function testAThrowingCallbackLeavesTheOthersSettings(): void
     {
         $this->declare(['example' => []]);
@@ -250,10 +262,23 @@ class ModuleSettingsTest extends TestCase
         $this->assertSame('false', $saved['feeds_draft']);
         $this->assertSame(['releases' => 'https://example.com/releases.atom'], $saved['feeds']);
         $this->assertSame(['https://bsky.app/profile/ada' => 'Bluesky'], $saved['syndicate_to']);
-        $config = compose_config($stored, get_default_ini_text());
+    }
+
+    /**
+     * @group module-network
+     */
+    public function testAStoredFeedsSectionReadsBackWithoutTheSettingsDeclared(): void
+    {
+        reset('settings.fields');
+
+        $config = compose_config("[feeds]\nreleases = https://example.com/releases.atom\n", get_default_ini_text());
+
         $this->assertSame(['releases' => 'https://example.com/releases.atom'], feed_urls($config));
     }
 
+    /**
+     * @group module-network
+     */
     public function testFeedUrlsIgnoresASingleValueWithoutTheFeedReader(): void
     {
         reset('settings.fields');

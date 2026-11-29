@@ -4,6 +4,9 @@ namespace Tests\Acceptance;
 
 use Tests\Support\AcceptanceTester;
 
+/**
+ * @group module-micropub
+ */
 class MicropubDiscoveryCest
 {
     public function homepageHtmlContainsMicropubLink(AcceptanceTester $I)

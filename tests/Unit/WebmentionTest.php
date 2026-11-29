@@ -19,6 +19,9 @@ use const Lamb\Webmention\WEBMENTION_DISPLAY_LIMIT;
 use const Lamb\Webmention\WEBMENTION_CONTENT_MAX;
 use const Lamb\Webmention\WEBMENTION_AUTHOR_MAX;
 
+/**
+ * @group module-webmention
+ */
 class WebmentionTest extends TestCase
 {
     protected function setUp(): void

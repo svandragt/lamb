@@ -194,6 +194,9 @@ class ConfigLoadTest extends TestCase
         $this->assertSame('', $config['author_email']);
     }
 
+    /**
+     * @group module-micropub
+     */
     public function testLoadIncludesAuthorizationEndpointDefault(): void
     {
         $config = load();
@@ -201,6 +204,9 @@ class ConfigLoadTest extends TestCase
         $this->assertSame('https://indieauth.com/auth', $config['authorization_endpoint']);
     }
 
+    /**
+     * @group module-micropub
+     */
     public function testLoadIncludesTokenEndpointDefault(): void
     {
         $config = load();

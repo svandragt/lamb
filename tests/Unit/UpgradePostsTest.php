@@ -20,6 +20,9 @@ class UpgradePostsTest extends TestCase
         $config = $config ?? [];
     }
 
+    /**
+     * @group module-highlight
+     */
     public function testVersion1PostWithCodeIsRehighlightedOnUpgrade(): void
     {
         $bean = R::dispense('post');

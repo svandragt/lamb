@@ -13,6 +13,9 @@ use function Lamb\Webmention\enqueue_outbound;
 use function Lamb\Webmention\extract_outbound_links;
 use function Lamb\Webmention\process_outbound;
 
+/**
+ * @group module-webmention
+ */
 class WebmentionSendTest extends TestCase
 {
     /** @var array<string, array<int, list<callable>>> */

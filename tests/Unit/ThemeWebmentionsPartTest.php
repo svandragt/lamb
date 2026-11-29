@@ -68,6 +68,9 @@ class ThemeWebmentionsPartTest extends TestCase
         $this->assertMatchesRegularExpression('/render_safely\(\s*[\'"]theme\.after_content[\'"]\s*\)/', $layout);
     }
 
+    /**
+     * @group module-webmention
+     */
     public function testWebmentionRendersThePartFromTheHook(): void
     {
         \Lamb\Webmention\register_hooks();
@@ -110,6 +113,7 @@ class ThemeWebmentionsPartTest extends TestCase
 
     /**
      * @dataProvider modulePartProvider
+     * @group module-webmention
      */
     public function testTheModuleProvidesItsParts(string $part): void
     {
@@ -133,6 +137,9 @@ class ThemeWebmentionsPartTest extends TestCase
         $this->assertSame('', ob_get_clean());
     }
 
+    /**
+     * @group module-webmention
+     */
     public function testRendersTheReceivedMentionsForTheAuthor(): void
     {
         \Lamb\Webmention\register_hooks();
@@ -150,6 +157,9 @@ class ThemeWebmentionsPartTest extends TestCase
         $this->assertStringEndsWith("</ul>\n</article>\n", $html);
     }
 
+    /**
+     * @group module-webmention
+     */
     public function testRendersNothingForAVisitor(): void
     {
         \Lamb\Webmention\register_hooks();
@@ -162,6 +172,9 @@ class ThemeWebmentionsPartTest extends TestCase
         $this->assertSame('', ob_get_clean());
     }
 
+    /**
+     * @group module-webmention
+     */
     public function testRendersTheMentionsPage(): void
     {
         global $config, $data;

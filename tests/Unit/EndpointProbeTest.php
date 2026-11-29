@@ -8,6 +8,8 @@ use Tests\Support\EndpointProbe;
 /**
  * EndpointProbe must hand back a child's output as soon as the child is done,
  * whatever the child does with its pipes and with the fake token endpoint.
+ *
+ * @group module-micropub
  */
 class EndpointProbeTest extends TestCase
 {

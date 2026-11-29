@@ -6,6 +6,50 @@ Entries marked **[deduced]** were reconstructed from code and history rather tha
 
 ---
 
+## 2026-11-29 — The feed reader carries its columns through export and restore
+
+**Status:** Accepted
+**Context:** After #1053 and #1056, the Lamb export and restore were the last core code that named `feed_name` and `feeditem_uuid`, apart from the notification fallback. The feed-columns entry below kept them there on purpose. That way a site that removed the feed reader would still export the values its table kept, and a restore with `--replace` would still overwrite them. Core can only keep doing that by naming the columns, or by a fallback like `THIRD_PARTY_MARKER_COLUMNS`, which brings back the coupling.
+
+**Decision:** Core fires an `export.post_fields` filter for each post's manifest entry and a `restore.post` action when it applies an entry, before the save. The feed reader answers both. Core places module fields between `post_version` and `source_url`, where the feed fields always sat, so with the feed reader loaded an export is byte for byte what it was. Core skips a field that would replace a core key or a key the restore sets on the entry (`damaged`), has an unsafe name or holds a non-scalar, INF or NAN value. Neither hook is fired safely, so a throwing callback fails the export, or stops the restore run at that post as a failed save does, instead of silently dropping the module's state. `feed_locked` stays in core's export and restore: it is core's column, the author's takeover record.
+
+**Consequences:** This reverses the feed-columns entry's choice for export and restore. A site without the feed reader exports no `feed_name`/`feeditem_uuid` keys, even when its table still holds values, and a restore there leaves those columns as they are rather than clearing stale values. Core's one remaining mention of a feed column is `THIRD_PARTY_MARKER_COLUMNS`.
+
+---
+
+## 2026-11-29 — The WordPress/Known identity migration is removed
+
+**Status:** Accepted
+**Context:** `backfill_imported_post_identity()` moved posts that the WordPress and Known importers stamped with `feed_name`/`feeditem_uuid` before 0.13.0 onto `import_uuid`. The feed-columns entry below kept it in core so it would still run on a site that removed the feed reader. It was the last core code that wrote the feed columns outside export and restore. It shipped in 0.13.0 and 0.14.0, which ran it on every boot, and in 0.15.0 and 0.16.0 behind `bin/lamb migrate`. The upgrade floor is 0.14.0 (`docs/upgrading.md`): a database older than that must stop there first. The importers have written `import_uuid` since 0.13.0, and the export shipped in 0.13.0, so an archive exported from a database that passed the 0.14.0 floor carries no unmigrated row. An archive from a database that skipped the floor can, since export and restore carry `feed_name`/`feeditem_uuid` as they are.
+
+**Decision:** Remove the migration and its `bin/lamb migrate` line. Every database at or past the upgrade floor has already run it, so it has nothing left to do. The deprecation policy assumes users are on the latest release, so it needs no grace period. Leave its `option` marker row alone, because nothing reads it.
+
+**Consequences:** This reverses the feed-columns entry's reason for keeping the migration in core. Core's remaining feed-column code is the export and restore fields and `THIRD_PARTY_MARKER_COLUMNS`. A database that skipped the 0.14.0 floor, or a restore from its archive, keeps such rows as feed items. Running 0.16.0's `bin/lamb migrate` once fixes them.
+
+---
+
+## 2026-11-29 — Hooks may change before 1.0, with a breaking changelog entry
+
+**Status:** Accepted
+**Context:** Personal modules (#1057) made the hooks core fires a public API: an author's module, outside the repository, registers callbacks on them, and a renamed hook or a changed argument silently stops it or makes it throw. AGENTS.md already let theme-facing APIs change before 1.0 without a deprecation cycle, provided the change is noted as breaking. The hook API had no rule. Holding hooks to the one-version deprecation cycle was considered: every rename would need the old hook fired alongside the new one for a release, with a runtime notice, while the set of hooks is still being shaped by the first personal modules and their feedback (#1001). The hook list was also only in the `src/hooks.php` docblock, which module authors outside the code do not read, and a copy in the docs would drift.
+
+**Decision:** Before 1.0 the hook API follows the theme-API rule. A hook may be renamed, removed, moved or given different arguments, and the registration functions may change, without a deprecation cycle; each change gets a `changelog.d/` fragment opening with "Breaking for modules:" that says what a module has to change. Adding a hook is not breaking. `docs/writing-modules.md` is the user guide and lists every hook with its kind; the `src/hooks.php` docblock stays the reference for arguments and rules. `DocsHookListGuardTest` fails when the two lists name different hooks or kinds, or when the docblock names a hook no core file mentions. `src/modules/README.md` stays the contributor guide and links the user page.
+
+**Consequences:** The hooks can still be reshaped cheaply before 1.0, and authors learn of each change from the release notes rather than from a broken site. A personal module can break on any `0.y` upgrade, which the guide says. Adding or renaming a hook means editing the docblock and the docs table in the same change. The guard checks names and kinds, not the descriptions, so a changed argument still relies on review to reach the docs. At 1.0 the hook API comes under the normal deprecation rule.
+
+---
+
+## 2026-11-29 — CI deletes each module and runs the suites without it
+
+**Status:** Accepted
+**Context:** `src/modules/README.md` promises that deleting a module's directory removes the feature without touching core, but nothing checked it: a core file could call a module function or a core test could depend on one, and only a hand run would notice. Tests of a module's own feature fail without the module, so they need excluding. Two ways were considered. A test that skips itself when the module directory is absent needs the same check in every such test, and a missing check still runs and fails, while a check on the wrong test silently hides a core failure in every job. A list of test files per module kept in the workflow would go stale as tests move.
+
+**Decision:** A `without-module` job in `ci.yml` lists `src/modules/*/` and, per module, deletes the directory and runs Unit and Acceptance with `--skip-group module-<name>`. A test of the module's feature carries `@group module-<name>` (Codeception reads the docblock for Cests and PHPUnit test cases), on the class or the methods. The Unit bootstrap and core tests that set a module up register its callbacks only when its directory exists (`module_present()`), so a present module with a renamed callback still fails. A test that checks core and a module at once is split, so its core half keeps running without the module. The job joins the `ci` gate. One PHP version (8.5), no coverage.
+
+**Consequences:** A new module gets its own job without a workflow change. A new module test without the tag fails that module's job, which names the test, so a missing tag is loud rather than silent; a wrong tag only drops a test from one job, and the main `test` job still runs it. A core coupling to a module shows up as a failing untagged test in that module's job. The job does not cover the Functional suite or `bin/lamb` paths without tests. An `all` entry, added later the same day, deletes every module at once and skips every module group, so core is also checked with no module at all; it covers removing several modules at once only in that extreme, not every combination.
+
+---
+
 ## 2026-11-29 — What a feed item means lives in the feed reader
 
 **Status:** Accepted

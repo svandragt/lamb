@@ -10,6 +10,9 @@ use function Lamb\Webmention\enqueue_deletion_resends;
 use function Lamb\Webmention\process_outbound;
 use function Lamb\Webmention\reconcile_resends_on_restore;
 
+/**
+ * @group module-webmention
+ */
 class WebmentionResendTest extends TestCase
 {
     private int $postId;

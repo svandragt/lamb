@@ -177,6 +177,9 @@ class ResponseExtendedTest extends TestCase
         $this->assertSame('<pre><code class="language-php">echo 1;</code></pre>', $stored['transformed']);
     }
 
+    /**
+     * @group module-highlight
+     */
     public function testGetResultsStillRendersUpToDateHtmlForAStalePost(): void
     {
         $bean = R::dispense('post');

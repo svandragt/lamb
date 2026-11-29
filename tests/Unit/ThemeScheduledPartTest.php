@@ -51,7 +51,16 @@ class ThemeScheduledPartTest extends TestCase
             'drafts'    => ['themes/base/parts/drafts.php'],
             'trash'     => ['themes/base/parts/trash.php'],
             'scheduled' => ['themes/base/parts/scheduled.php'],
-            'mentions'  => ['modules/webmention/theme/parts/mentions.php'],
         ];
+    }
+
+    /**
+     * The webmention module's /mentions list renders through html.php too.
+     *
+     * @group module-webmention
+     */
+    public function testTheMentionsPartDoesNotDoublePaginate(): void
+    {
+        $this->testAdminListPartDoesNotDoublePaginate('modules/webmention/theme/parts/mentions.php');
     }
 }

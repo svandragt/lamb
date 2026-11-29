@@ -285,6 +285,9 @@ class WelcomeDraftTest extends TestCase
         $this->assertSame(0, $boot['pending']);
     }
 
+    /**
+     * @group module-network
+     */
     public function testAFeedItemThatArrivedFirstCancelsTheDraft(): void
     {
         // A feed item shows on the home page or the drafts page like any post, so the site is not empty.
@@ -344,6 +347,9 @@ class WelcomeDraftTest extends TestCase
         $this->assertCount(0, $this->request($dir));
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testImportingIntoANewDataDirectoryLeavesNoDraft(): void
     {
         $dir = $this->dataDir();

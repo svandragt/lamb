@@ -198,6 +198,9 @@ class PreviewTokenTest extends TestCase
 
     // ---- Micropub createCallback Location URL --------------------------------
 
+    /**
+     * @group module-micropub
+     */
     public function testCreateCallbackAppendsPreviewTokenForDraft(): void
     {
         $adapter = new LambMicropubAdapter();
@@ -221,6 +224,9 @@ class PreviewTokenTest extends TestCase
         $this->assertLessThanOrEqual(time() + 86400, $expires, 'Preview token expires within 24 hours');
     }
 
+    /**
+     * @group module-micropub
+     */
     public function testCreateCallbackAppendsPreviewTokenForScheduledPost(): void
     {
         $adapter = new LambMicropubAdapter();
@@ -240,6 +246,9 @@ class PreviewTokenTest extends TestCase
         $this->assertStringContainsString('?preview=' . $post->preview_token, $location);
     }
 
+    /**
+     * @group module-micropub
+     */
     public function testCreateCallbackReturnsPlainPermalinkForPublishedPost(): void
     {
         $adapter = new LambMicropubAdapter();

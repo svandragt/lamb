@@ -35,6 +35,12 @@ return static function (): void {
 ```
 
 The hooks core fires are listed under [Hooks fired by core](#hooks-fired-by-core).
+The user guide, `docs/writing-modules.md`, lists them again for module authors:
+`DocsHookListGuardTest` fails when its table and that list name different
+hooks or give one a different kind, so a new hook needs both an entry in the
+list and a row in that table, with the same kind (action or filter). Before 1.0 a hook may change
+without a deprecation cycle, but each change gets a breaking changelog
+fragment (AGENTS.md, Deprecations).
 
 ## Posts from elsewhere
 
@@ -51,7 +57,9 @@ notifications by their `feed_name`. The feed reader is the example
 - keep the post out of Webmention and WebSub through `post.notifiable` and its
   SQL twin `post.notifiable_sql`;
 - react to the author's edit through `post.saving` and the `author_edit`
-  context flag.
+  context flag;
+- carry your columns through a Lamb export with `export.post_fields`, and
+  write them back on a restore with `restore.post`.
 
 ## Templates
 
@@ -143,6 +151,75 @@ if the module comes back.
 Validation beyond the shape checks above (say, that a value is a URL) is not
 supported yet: read the value defensively, as `Websub\hub_urls()` does.
 
+## Tests
+
+The `without-module` CI job (`.github/workflows/ci.yml`) checks the promise
+above: for each directory under `src/modules/` it deletes that one module and
+runs the Unit and Acceptance suites. A test of the module's own feature cannot
+pass without it, so it carries `@group module-<name>` and the job runs with
+`--skip-group module-<name>`:
+
+```php
+/**
+ * @group module-example
+ */
+class ExampleTest extends TestCase
+```
+
+Tag the class only when every test in it needs the module, and otherwise the
+methods that do. A test that checks core and the module at once is two tests:
+split it so the core half stays untagged and runs in the module's job. A test
+that needs two modules carries both groups. A data-provider row cannot be
+tagged: move it to its own tagged method. A test that wires a module in
+`setUp()` or a shared helper does so only when the module's directory exists
+(`\module_present('example')` from `tests/Unit/_bootstrap.php`), not when its
+function exists, so a renamed callback still fails while the module is there.
+
+When the job fails for one module, decide which side the failing test is on.
+It tests the module's feature: add the group. It tests core and fails, warns
+or fatals because the module is gone: that is a coupling in core to fix, not a
+test to tag. Reproduce one entry locally, here for the WebSub module:
+
+```bash
+mv src/modules/websub /tmp/
+vendor/bin/codecept run Unit --skip-group module-websub
+vendor/bin/codecept run Acceptance --skip-group module-websub
+mv /tmp/websub src/modules/
+```
+
+A new module needs no workflow change: the job lists the directories itself.
+
+The job's extra `all` entry deletes every module at once and skips every
+module's group, so core must also pass with no module at all. Deleting one
+module at a time cannot show that while a core test can lean on whichever
+module is still there. Reproduce it locally from the repository root. The
+subshell stops if the modules cannot be moved aside, and its `EXIT` trap
+moves them back however the run ends:
+
+```bash
+(
+  set -e
+  stash=$(mktemp -d)
+  trap 'mv "$stash"/*/ src/modules/ && rmdir "$stash"' EXIT
+  mv src/modules/*/ "$stash"/
+  skip=(); for d in "$stash"/*/; do skip+=(--skip-group "module-$(basename "$d")"); done
+  status=0
+  vendor/bin/codecept run Unit "${skip[@]}" || status=1
+  vendor/bin/codecept run Acceptance "${skip[@]}" || status=1
+  exit $status
+)
+```
+
+No module may be named `all`; the job that lists the modules fails on one.
+
+## Personal modules
+
+`.gitignore` ignores every module directory except the shipped ones, so an
+author keeps a personal module in their clone without it showing in
+`git status` (and its tests in `tests/Unit/Personal/`). A module Lamb ships
+needs a `!src/modules/<name>/` line there. `docs/personal-modules.md` is the
+user page, and `docs/writing-modules.md` the user guide to writing a module.
+
 ## Hooks fired by core
 
 - `post.saving` (action, OODBBean $bean, array $context) — inside the save's
@@ -152,7 +229,7 @@ supported yet: read the value defensively, as `Websub\hub_urls()` does.
   for one the author made through the edit form.
 - `post.trashing`, `post.restoring` (action, int $post_id) — inside the trash
   or restore transaction, after the row is stored.
-  `post.saving`, `post.trashing` and `post.restoring` are not fired safely: a callback that throws rolls the write
+  These three are NOT fired safely: a callback that throws rolls the write
   back, and the caller sees a failed write (RedException\SQL). They run
   while the database write lock is held: keep them short, no network I/O.
 - `post.created`, `post.updated`, `post.published` (action, OODBBean $bean)
@@ -173,10 +250,16 @@ supported yet: read the value defensively, as `Websub\hub_urls()` does.
 - `routes.register` (action, $action, $lookup, $sublookup) — call
   Route\register_route() here to add routes.
 - `http.link_headers` (filter, list<string> $links) — `Link:` header values.
-- `theme.head` (action) — fired inside each theme's `<head>` with
+- `theme.head` (action) — fired inside each theme's <head> with
   do_action_safely(); echo extra tags (the micropub module's discovery link).
 - `theme.after_content` (action) — fired after the main content in each theme
   with render_safely(); echo what follows it (Webmention's received mentions).
+- `theme.after_home_post` (action, OODBBean $home_post) — fired by the base
+  theme's home part right after the post slugged `home` (first page only)
+  with render_safely(); echo what follows it.
+- `content.timestamp` (filter, int $timestamp) — the newest content change, for
+  the anonymous pages' ETag/Last-Modified; return a later one when a module's
+  own content changed. Fired safely; a lower value is ignored.
 - `theme.after_entry_content` (action, OODBBean $bean) — fired after each
   post's e-content in each theme's post list with render_safely(); echo
   what follows the post body (Micropub's "Also on" syndication links).
@@ -190,6 +273,20 @@ supported yet: read the value defensively, as `Websub\hub_urls()` does.
   advertised in the Atom and JSON feeds.
 - `render.code_block` (filter, string $html) — one fenced code block of a post
   being rendered, as `<pre><code …>…</code></pre>` HTML.
+- `export.post_fields` (filter, array<string, scalar|null> $fields,
+  OODBBean $post, called with []) — a module's own fields for the post's
+  entry in a Lamb export manifest (the feed reader's feed_name and
+  feeditem_uuid). They sit between `post_version` and `source_url`; a
+  field named like a core key, with an unsafe name or a non-scalar, INF or
+  NAN value is
+  logged and skipped. Not fired safely: a callback that throws fails the
+  export.
+- `restore.post` (action, OODBBean $post, array $item) — a Lamb restore
+  (or --replace) applying a manifest entry, after core set its own fields
+  and before the save; write your columns from what export.post_fields
+  exported, clearing them when $item lacks them. $item is untrusted. Not
+  fired safely: a callback that throws stops the restore run before that
+  post is saved, as a failed save does; earlier posts stay restored.
 - `import.sources` (action) — fired by bin/lamb only; call
   Import\register_source() here to add a `bin/lamb import` source.
 - `db.schema` (filter, called with []) — return only your own tables or columns,

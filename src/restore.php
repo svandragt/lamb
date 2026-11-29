@@ -517,10 +517,14 @@ function import_post(array $item, callable $_downloader, bool $dry_run = false, 
  * non-empty — a slugless status post keeps the empty slug and its
  * /status/<id> permalink.
  *
- * `feed_locked` travels with `feeditem_uuid` for the same reason: the uuid is
- * what a later crawl matches a post on, and `feed_locked` is what stops that
- * crawl overwriting the author's own edits. Restoring one without the other
- * hands the post back to the feed.
+ * `feed_locked` is restored here even though the feed reader restores the
+ * `feeditem_uuid` it pairs with (through `restore.post`): it is core's column,
+ * the record that the author took the post over. Restoring the uuid without
+ * it would hand the post back to the feed.
+ *
+ * Then `restore.post` lets each module write its own columns from the entry
+ * (the fields its `export.post_fields` callback exported). A site without the
+ * module leaves those columns as they are.
  *
  * Total does not mean unquestioning: the three date columns drive visibility
  * and the trash purge, so a value the manifest cannot justify is dropped rather
@@ -568,18 +572,13 @@ function apply_manifest_state(OODBBean $bean, array $item): void
     $bean->deleted_at = ($deleted_at !== null && $deleted_at >= (string) $bean->created)
         ? $deleted_at
         : null;
-    // The feed reader module declares these. A site that removed it keeps the
-    // columns, so they are still overwritten; a site that never ran it has none,
-    // and a frozen write naming them would fail, so its restore drops them.
-    $declared = \Lamb\Bootstrap\schema()['post'];
-    $existing = \Lamb\Bootstrap\post_columns();
-    foreach (['feed_name', 'feeditem_uuid'] as $column) {
-        if (isset($declared[$column]) || in_array($column, $existing, true)) {
-            $bean->$column = $item[$column] ?? null;
-        }
-    }
     $bean->source_url = $item['source_url'] ?? null;
     $bean->import_uuid = (string) ($item['import_uuid'] ?? '');
+
+    // Not fired safely: a callback that throws stops the restore run before this
+    // post is saved, as a failed save does, rather than saving it without the
+    // module's state. Posts restored before it stay. $item is the untrusted manifest.
+    \Lamb\Hooks\do_action('restore.post', $bean, $item);
 }
 
 /**

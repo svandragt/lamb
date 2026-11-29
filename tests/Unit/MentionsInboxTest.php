@@ -14,6 +14,8 @@ use const Lamb\Webmention\WEBMENTION_DISPLAY_LIMIT;
 /**
  * The /mentions list and the toolbar count read the same rows: received
  * webmentions, not the outbound queue.
+ *
+ * @group module-webmention
  */
 class MentionsInboxTest extends TestCase
 {

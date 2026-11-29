@@ -28,9 +28,11 @@ class NoIndexTest extends TestCase
         $GLOBALS['routes'] = [];
         $GLOBALS['private_routes'] = [];
         $GLOBALS['noindex'] = false;
-        // As index.php does: the webmention module registers the private /mentions.
+        // As index.php does: the webmention module, when present, registers the private /mentions.
         $this->hooks = \hooks_snapshot();
-        \Lamb\Webmention\register_hooks();
+        if (\module_present('webmention')) {
+            \Lamb\Webmention\register_hooks();
+        }
         register_app_routes('home', null, null);
     }
 
@@ -41,9 +43,17 @@ class NoIndexTest extends TestCase
 
     public function testPrivateRoutesAreRecognised(): void
     {
-        foreach (['edit', 'drafts', 'trash', 'scheduled', 'mentions', 'settings', 'login', '_cron'] as $action) {
+        foreach (['edit', 'drafts', 'trash', 'scheduled', 'settings', 'login', '_cron'] as $action) {
             $this->assertTrue(is_private_route($action), "'$action' should be private");
         }
+    }
+
+    /**
+     * @group module-webmention
+     */
+    public function testTheWebmentionModulesMentionsRouteIsPrivate(): void
+    {
+        $this->assertTrue(is_private_route('mentions'));
     }
 
     public function testPublicRoutesAreNotPrivate(): void

@@ -1,0 +1,1 @@
+- A Lamb export from a site that has removed the feed reader (`src/modules/network/`) no longer has the `feed_name` and `feeditem_uuid` fields, and restoring an archive on such a site leaves those columns as they were. With the feed reader installed, exports and restores are unchanged.

@@ -88,6 +88,8 @@ class CacheHeadersCest
      * letting a shared cache in front of the install store and replay it.
      * No valid token is needed to observe this: even the 401 "missing bearer
      * token" response was marked publicly cacheable before the fix.
+     *
+     * @group module-micropub
      */
     public function micropubResponsesAreNotPubliclyCacheable(AcceptanceTester $I): void
     {
@@ -97,6 +99,9 @@ class CacheHeadersCest
         $I->dontSeeResponseHeaderContains('Cache-Control', 'max-age=300');
     }
 
+    /**
+     * @group module-micropub
+     */
     public function micropubMediaResponsesAreNotPubliclyCacheable(AcceptanceTester $I): void
     {
         $I->sendAjaxPostRequest('/micropub-media', []);

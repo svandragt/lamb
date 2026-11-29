@@ -30,6 +30,9 @@ class NetworkTest extends TestCase
 
     // attributed_content
 
+    /**
+     * @group module-network
+     */
     public function testAttributedContentIncludesFeedName(): void
     {
         $item = $this->makeItem('', 'Hello world', 'https://example.com/post');
@@ -37,6 +40,9 @@ class NetworkTest extends TestCase
         $this->assertStringContainsString('ExampleBlog', $result);
     }
 
+    /**
+     * @group module-network
+     */
     public function testAttributedContentIncludesPermalink(): void
     {
         $item = $this->makeItem('', 'Content', 'https://example.com/post');
@@ -44,6 +50,9 @@ class NetworkTest extends TestCase
         $this->assertStringContainsString('https://example.com/post', $result);
     }
 
+    /**
+     * @group module-network
+     */
     public function testAttributedContentStripsHtmlTags(): void
     {
         $item = $this->makeItem('', '<p>Hello <b>world</b></p>', 'https://example.com');
@@ -52,6 +61,9 @@ class NetworkTest extends TestCase
         $this->assertStringNotContainsString('<b>', $result);
     }
 
+    /**
+     * @group module-network
+     */
     public function testAttributedContentQuotesEachLine(): void
     {
         $item = $this->makeItem('', "Line one\nLine two", 'https://example.com');
@@ -60,6 +72,9 @@ class NetworkTest extends TestCase
         $this->assertStringContainsString('> Line two', $result);
     }
 
+    /**
+     * @group module-network
+     */
     public function testAttributedContentLimitsToFiveLines(): void
     {
         $description = implode("\n", range(1, 10));
@@ -70,6 +85,9 @@ class NetworkTest extends TestCase
         $this->assertStringNotContainsString('> 10', $result);
     }
 
+    /**
+     * @group module-network
+     */
     public function testAttributedContentEmptyDescriptionReturnsAttribution(): void
     {
         $item = $this->makeItem('', '', 'https://example.com');
@@ -79,6 +97,9 @@ class NetworkTest extends TestCase
 
     // get_structured_content
 
+    /**
+     * @group module-network
+     */
     public function testGetStructuredContentWithTitleAddsFrontMatter(): void
     {
         $item = $this->makeItem('My Post Title', 'Some content', 'https://example.com');
@@ -89,6 +110,9 @@ class NetworkTest extends TestCase
         $this->assertSame('My Post Title', parse_matter($result)['title']);
     }
 
+    /**
+     * @group module-network
+     */
     public function testGetStructuredContentWithoutTitleHasNoFrontMatter(): void
     {
         $item = $this->makeItem('', 'Some content', 'https://example.com');
@@ -97,6 +121,9 @@ class NetworkTest extends TestCase
         $this->assertStringNotContainsString('title:', $result);
     }
 
+    /**
+     * @group module-network
+     */
     public function testGetStructuredContentIncludesAttributedBody(): void
     {
         $item = $this->makeItem('', 'Hello world', 'https://example.com');
@@ -104,6 +131,9 @@ class NetworkTest extends TestCase
         $this->assertStringContainsString('Originally written on', $result);
     }
 
+    /**
+     * @group module-network
+     */
     public function testGetStructuredContentRoundTripsAnApostropheInTheTitle(): void
     {
         // An apostrophe is the character YAML quoting exists for. The title has
@@ -118,6 +148,7 @@ class NetworkTest extends TestCase
      * A remote feed must not be able to pick the YAML *type* of its own title.
      *
      * @dataProvider typedFeedTitleProvider
+     * @group module-network
      */
     public function testGetStructuredContentKeepsATypedTitleAsText(string $title): void
     {
@@ -144,6 +175,9 @@ class NetworkTest extends TestCase
         ];
     }
 
+    /**
+     * @group module-network
+     */
     public function testGetStructuredContentReturnsString(): void
     {
         $item = $this->makeItem('Title', 'Body', 'https://example.com');
@@ -153,6 +187,9 @@ class NetworkTest extends TestCase
     // A hostile feed title must not be able to inject extra YAML front-matter
     // keys (e.g. slug, created) by embedding newlines.
 
+    /**
+     * @group module-network
+     */
     public function testGetStructuredContentTitleWithNewlineDoesNotInjectFrontMatterKeys(): void
     {
         $item = $this->makeItem("Innocent\nslug: /evil", 'Content', 'https://example.com');
@@ -166,6 +203,9 @@ class NetworkTest extends TestCase
         $this->assertNotSame('/evil', $matter['slug']);
     }
 
+    /**
+     * @group module-network
+     */
     public function testGetStructuredContentTitleCannotCloseFrontMatterEarly(): void
     {
         // A "---" inside the title would otherwise split the front-matter block.
@@ -174,6 +214,9 @@ class NetworkTest extends TestCase
         $this->assertStringNotContainsString('Before --- After', $result);
     }
 
+    /**
+     * @group module-network
+     */
     public function testGetStructuredContentTitleIsLengthCapped(): void
     {
         $item = $this->makeItem(str_repeat('a', 500), 'Content', 'https://example.com');
@@ -367,6 +410,9 @@ class NetworkTest extends TestCase
 
     // crawl_line
 
+    /**
+     * @group module-network
+     */
     public function testCrawlLineReportsIngestedCountOnSuccess(): void
     {
         $line = crawl_line('MyBlog', ['ok' => true, 'items' => 2, 'error' => null]);
@@ -374,6 +420,9 @@ class NetworkTest extends TestCase
         $this->assertStringContainsString('2 item(s)', $line);
     }
 
+    /**
+     * @group module-network
+     */
     public function testCrawlLineReportsTheErrorOnFailure(): void
     {
         $line = crawl_line('MyBlog', ['ok' => false, 'items' => 0, 'error' => 'could not resolve host']);
@@ -383,11 +432,17 @@ class NetworkTest extends TestCase
 
     // webmention_line
 
+    /**
+     * @group module-webmention
+     */
     public function testWebmentionLineIsEmptyWhenNothingHappened(): void
     {
         $this->assertSame('', webmention_line(['sent' => 0, 'failed' => 0, 'skipped' => 0, 'cancelled' => 0]));
     }
 
+    /**
+     * @group module-webmention
+     */
     public function testWebmentionLineReportsEveryCounter(): void
     {
         $line = webmention_line(['sent' => 1, 'failed' => 2, 'skipped' => 3, 'cancelled' => 4]);

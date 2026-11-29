@@ -748,10 +748,10 @@ function reset_subscribers(): void
  * Context flags:
  *  - `finalize_slug` — suffix a colliding or reserved slug and pin it into the
  *    front matter.
- *  - `notify` — emit `post.published`. `post.saving` also sees it, where
- *    Webmention\mark_pending() sets the row's retry token.
- *  - `author_edit` — the author saved through the edit form (the feed reader
- *    locks the item against later crawls).
+ *  - `notify` — emit `post.published`. `post.saving` also sees it, so a module
+ *    can mark the row in the same transaction and retry from /_cron.
+ *  - `author_edit` — the author saved through the edit form. Core ignores it;
+ *    a module sees it on `post.saving`.
  *  - `redirect_on_slug_change` / `old_slug` — record a 301 from `old_slug` when
  *    the slug changed. The caller passes the pre-edit slug; save() has none.
  *  - `extra_writes` — callable(OODBBean) for writes that belong to the save.
@@ -783,8 +783,8 @@ function save(OODBBean $bean, array $context = []): void
     try {
         with_write_transaction(function () use ($bean, $context): void {
             // Inside the transaction, before the store and not fired safely: a
-            // callback sets fields written with the row (Webmention's pending
-            // token), and one that throws rolls the whole save back.
+            // callback sets fields written with the row, and one that throws rolls
+            // the whole save back.
             fire_write_hook('post.saving', $bean, $context);
             R::store($bean);
             // finalize_slug() needs the minted id for any dedup suffix, so it runs after

@@ -122,6 +122,9 @@ XML;
         date_default_timezone_set('UTC');
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testWordpressUuidIsStableForSameGuid(): void
     {
         $guid = 'https://oldsite.example/?p=42';
@@ -230,6 +233,9 @@ XML;
         $this->assertStringContainsString("```\n\nfirst blank", $md);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testHtmlToMarkdownConvertsBasicTags(): void
     {
         if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {
@@ -240,6 +246,9 @@ XML;
         $this->assertStringContainsString('Hello', $md);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testHtmlToMarkdownDecodesTextEntities(): void
     {
         if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {
@@ -251,6 +260,9 @@ XML;
         $this->assertSame('**Settings > Music > Library**', $md);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testHtmlToMarkdownUnwrapsWordpressBlockWrappers(): void
     {
         if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {
@@ -266,6 +278,9 @@ XML;
         $this->assertSame('[View Source](https://example.test/source)', $md);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testHtmlToMarkdownUnwrapsWordpressImageBlockFigure(): void
     {
         if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {
@@ -281,6 +296,9 @@ XML;
         $this->assertSame('![Example image](https://example.test/image.jpg)', $md);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testHtmlToMarkdownKeepsFigureImageSeparateFromFollowingText(): void
     {
         if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {
@@ -296,6 +314,9 @@ XML;
         $this->assertSame("![Example image](https://example.test/image.jpg)\n\nFollowing text.", $md);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testHtmlToMarkdownUnwrapsFigureCaptionAndInlinePresentationTags(): void
     {
         if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {
@@ -316,6 +337,9 @@ XML;
         $this->assertStringNotContainsString('<span', $md);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testHtmlToMarkdownConvertsSimpleTables(): void
     {
         if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {
@@ -333,6 +357,9 @@ XML;
         $this->assertStringNotContainsString('<table', $md);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testHtmlToMarkdownConvertsVideoSrcToImageSyntax(): void
     {
         if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {
@@ -344,6 +371,9 @@ XML;
         $this->assertSame('![](https://example.test/demo.mp4)', $md);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testHtmlToMarkdownPrefersMp4SourceAndDropsPoster(): void
     {
         if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {
@@ -359,6 +389,9 @@ XML;
         $this->assertSame('![](https://example.test/b.mp4)', $md);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testHtmlToMarkdownUsesFirstSupportedSourceWhenThereIsNoMp4(): void
     {
         if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {
@@ -373,6 +406,9 @@ XML;
         $this->assertSame('![](https://example.test/b.webm)', $md);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testHtmlToMarkdownAutolinksFirstSourceOfVideoWithoutSupportedClip(): void
     {
         if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {
@@ -386,6 +422,9 @@ XML;
         $this->assertSame('<https://example.test/s.m3u8>', $md);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testHtmlToMarkdownDropsVideoWithoutAnyUrl(): void
     {
         if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {
@@ -408,6 +447,9 @@ XML;
         $this->assertSame('Look <img src="https://example.test/a.mp4" alt=""> here', $inText);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testHtmlToMarkdownKeepsAutolinkForVideoSrcWithUnsupportedExtension(): void
     {
         if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {
@@ -419,6 +461,9 @@ XML;
         $this->assertSame('<https://example.test/demo.ogv>', $md);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testImportedVideoRendersAsPlayer(): void
     {
         if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {
@@ -454,6 +499,9 @@ XML;
         $this->assertStringNotContainsString('old.example', $out);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testSourceInsideNestedAudioIsNotTheVideoClip(): void
     {
         $md = html_to_markdown(
@@ -465,6 +513,9 @@ XML;
         $this->assertStringContainsString('b.webm', $md);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testVideoShortcodesBecomeLocalVideoElements(): void
     {
         $downloaded = [];
@@ -488,6 +539,9 @@ XML;
         $this->assertStringNotContainsString('oldsite.example', $out);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testVideoShortcodeAcceptsWebmMovAndSingleQuotedValues(): void
     {
         $downloaded = [];
@@ -502,6 +556,9 @@ XML;
         $this->assertSame(['https://oldsite.example/a.webm', 'https://oldsite.example/b.mov'], $downloaded);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testVideoShortcodeShownAsAnExampleStaysText(): void
     {
         $downloaded = [];
@@ -522,6 +579,9 @@ XML;
         $this->assertStringNotContainsString('<video', $out);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testVideoShortcodeConsumesFallbackTextUpToItsClosingTag(): void
     {
         $html = '<p>[video src="https://oldsite.example/a.mp4"]Your browser cannot play this.[/video] After</p>';
@@ -530,6 +590,9 @@ XML;
         $this->assertSame('<p><video src="https://oldsite.example/a.mp4"></video> After</p>', $out);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testVideoShortcodeClosingTagLeftInALaterNodeIsRemoved(): void
     {
         $html = '<p>[video src="https://oldsite.example/a.mp4"]</p><p>[/video]</p><p>Keep [/video] here</p>';
@@ -540,6 +603,9 @@ XML;
         $this->assertSame(1, substr_count($out, '<video'));
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testVideoShortcodeClosingTagWithoutAConvertedShortcodeStaysText(): void
     {
         $html = '<p>[/video]</p><p>[video src="https://oldsite.example/a.ogv"]</p><p>[/video]</p>';
@@ -548,6 +614,9 @@ XML;
         $this->assertSame($html, $out);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testVideoShortcodeSelfClosingDoesNotConsumeALaterClosingTag(): void
     {
         $html = '<p>[video src="https://oldsite.example/a.mp4"/] text [/video] more</p>';
@@ -556,6 +625,9 @@ XML;
         $this->assertSame('<p><video src="https://oldsite.example/a.mp4"></video> text [/video] more</p>', $out);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testVideoShortcodeWithFailedDownloadKeepsOriginalUrl(): void
     {
         $html = '[video src="https://oldsite.example/a.mp4"][/video]';
@@ -565,6 +637,9 @@ XML;
         $this->assertStringNotContainsString('assets/', $out);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testVideoShortcodeWithoutSupportedUrlStaysText(): void
     {
         $downloaded = [];
@@ -583,6 +658,9 @@ XML;
         $this->assertSame($html, $out);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testVideoShortcodeDoesNotSwallowAcrossShortcodes(): void
     {
         $downloaded = [];
@@ -598,6 +676,9 @@ XML;
         $this->assertStringContainsString('[video src="https://oldsite.example/a.ogv"] keep this [gallery ids="1"] and <video', $out);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testVideoShortcodeUrlIsEscapedInTheElement(): void
     {
         $html = '[video src=\'https://oldsite.example/a.mp4?x=&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;\']';
@@ -612,6 +693,9 @@ XML;
         $this->assertSame(1, $dom->getElementsByTagName('video')->length);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testImportItemDownloadsAndRendersVideoShortcode(): void
     {
         if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {
@@ -682,6 +766,9 @@ XML;
         $this->assertSame('rss', $rss->getName());
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testAuthenticLocalExportDryRunsWhenPresent(): void
     {
         if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {
@@ -714,6 +801,9 @@ XML;
         $this->assertCount(0, R::findAll('post'));
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testExtractItemsReturnsAllChannelItems(): void
     {
         $rss = parse_rss_string(self::SAMPLE_WXR);
@@ -727,6 +817,9 @@ XML;
         $this->assertSame('2024-03-03 10:00:00', $items[0]['created']);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testExtractItemsPrefersPostDateGmtOverLocalPostDate(): void
     {
         // The fixture has post_date=11:00:00 and post_date_gmt=10:00:00.
@@ -738,6 +831,9 @@ XML;
         $this->assertSame('2024-03-03 10:00:00', $items[0]['created']);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testExtractItemsUsesPostModifiedGmtForUpdated(): void
     {
         $rss = parse_rss_string(self::SAMPLE_WXR);
@@ -745,6 +841,9 @@ XML;
         $this->assertSame('2024-03-05 11:30:00', $items[0]['updated']);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testExtractItemsFallsBackUpdatedToCreatedWhenModifiedMissing(): void
     {
         // The About item has no post_modified*; updated should mirror created.
@@ -753,6 +852,9 @@ XML;
         $this->assertSame($items[1]['created'], $items[1]['updated']);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testExtractItemsSkipsZeroSentinelDate(): void
     {
         // Posts saved as drafts in WP emit `0000-00-00 00:00:00` for the GMT
@@ -781,6 +883,9 @@ XML;
         $this->assertSame('2024-03-03 11:00:00', $items[0]['created']);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testExtractItemsReadsWordpressPostNameAsSlug(): void
     {
         $rss = parse_rss_string(self::SAMPLE_WXR);
@@ -797,6 +902,9 @@ XML;
         $this->assertSame('custom-permalink', $matter['slug']);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testImportItemPreservesWordpressSlug(): void
     {
         if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {
@@ -822,6 +930,9 @@ XML;
         $this->assertSame('about-us', (string) $bean->slug);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testShouldImportPublishedPostsAndPages(): void
     {
         $rss = parse_rss_string(self::SAMPLE_WXR);
@@ -1101,6 +1212,9 @@ XML;
         $this->assertStringNotContainsString('oldsite.example', $out);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testImportedVideoAndPictureSourcesKeepNoClosingTagsOnAnyLibxml(): void
     {
         $html = '<video controls>'
@@ -1315,6 +1429,9 @@ XML;
         }
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testImportItemCreatesPostWithWordpressUuid(): void
     {
         if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {
@@ -1353,6 +1470,8 @@ XML;
      * import_item() calls save() without `notify`, so post.published must
      * never fire for imported content (imported posts must never trigger
      * outbound webmention/WebSub).
+     *
+     * @group module-wordpress
      */
     public function testImportItemDoesNotEmitPostPublished(): void
     {
@@ -1384,6 +1503,9 @@ XML;
         $this->assertSame([], $fired, 'Importing must never emit post.published');
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testImportItemDoesNotPinNumericSlugForWordpressStatusUrl(): void
     {
         if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {
@@ -1409,6 +1531,9 @@ XML;
         $this->assertStringNotContainsString('slug:', (string) $bean->body);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testImportItemStoresRedirectFromWordpressStatusUrlToLocalStatusUrl(): void
     {
         if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {
@@ -1442,6 +1567,8 @@ XML;
      * leak internally regardless of permalink structure. The slug must be
      * dropped exactly as it is when a pretty-permalink <link> is present,
      * even though there is no old path to capture as a redirect.
+     *
+     * @group module-wordpress
      */
     public function testImportItemDropsNumericSlugEvenWhenLinkHasNoUsablePath(): void
     {
@@ -1470,6 +1597,9 @@ XML;
         $this->assertNull(R::findOne('redirect', ' from_slug = ? ', ['?p=59']));
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testImportItemDropsNumericSlugAndRedirectsFromNonStatusPath(): void
     {
         if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {
@@ -1497,6 +1627,9 @@ XML;
         $this->assertSame('/status/' . $bean->id, (string) $redirect->to_url);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testImportItemIsIdempotentByUuid(): void
     {
         if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {
@@ -1563,6 +1696,9 @@ XML;
         return (string) ob_get_clean();
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testRunImportWithReplaceRewritesTheImportedRowInPlace(): void
     {
         if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {
@@ -1592,6 +1728,9 @@ XML;
         $this->assertSame('2024-01-01 00:00:00', (string) $replaced->created);
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testRunImportWithoutReplaceLeavesAnEditedRowAlone(): void
     {
         if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {
@@ -1635,6 +1774,9 @@ XML;
         $this->assertSame([null, false, false], parse_import_args(['x', 'wxr.xml', '-n']));
     }
 
+    /**
+     * @group module-wordpress
+     */
     public function testImportItemDryRunDoesNotStore(): void
     {
         if (!class_exists(\League\HTMLToMarkdown\HtmlConverter::class)) {

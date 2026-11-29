@@ -22,6 +22,9 @@ class MicropubFunctionLengthGuardTest extends TestCase
 {
     private const MAX_LINES = 60;
 
+    /**
+     * @group module-micropub
+     */
     public function testNoFunctionInMicropubPhpIsLongerThanTheLimit(): void
     {
         $tooLong = [];
