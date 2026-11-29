@@ -31,9 +31,10 @@ here:
   that may already carry entities from an earlier render pass; encoding
   without decoding first double-escapes them (`&amp;amp;`).
 - The URL-scheme gap: `escape()` (and `og_escape()`) only encode HTML
-  metacharacters — neither touches a URL's *scheme*. `link_source()`,
-  `syndication_links()`, and `the_reply_context()` (`theme.php`,
-  `formatting.php`) each link a value that is not author-only —
+  metacharacters — neither touches a URL's *scheme*. `link_source()` and
+  `the_reply_context()` (`theme.php`, `formatting.php`), and the micropub
+  module's `syndication_links()` (`../modules/micropub/syndication.php`), each
+  link a value that is not author-only —
   `source_url` comes from a subscribed feed, `syndicated_to` and
   `in_reply_to` can be set by a Micropub client holding only `create`
   scope — so each calls `Http\is_valid_http_url()` before emitting an

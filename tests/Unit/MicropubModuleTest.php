@@ -14,7 +14,8 @@ use function Lamb\Hooks\reset;
 use const Lamb\Config\SETTING_SECTION;
 
 /**
- * The micropub module's wiring: its routes, its Link header and its <head> link.
+ * The micropub module's wiring: its routes, its Link header, its <head> links
+ * and the syndication links under a post.
  *
  * @group module-micropub
  */
@@ -139,5 +140,46 @@ class MicropubModuleTest extends TestCase
         $this->assertSame('https://indieauth.com/auth', $config['authorization_endpoint']);
         $this->assertSame('https://tokens.indieauth.com/token', $config['token_endpoint']);
         $this->assertSame([], $config['syndicate_to']);
+    }
+
+    public function testPrintsTheSyndicationLinksAfterEachPostsContent(): void
+    {
+        global $config;
+        $config = compose_config("[syndicate_to]\nhttps://bsky.app/profile/me = Bluesky\n", get_default_ini_text());
+        $bean = new \RedBeanPHP\OODBBean();
+        $bean->initializeForDispense('post');
+        $bean->syndicated_to = 'https://bsky.app/profile/me';
+
+        $this->assertSame(
+            '<small>Also on: <a class="u-syndication" href="https://bsky.app/profile/me" rel="syndication">Bluesky</a></small>',
+            $this->capture(static fn() => do_action('theme.after_entry_content', $bean))
+        );
+    }
+
+    private function capture(callable $render): string
+    {
+        ob_start();
+        $render();
+
+        return (string) ob_get_clean();
+    }
+
+    public function testCoreReadsNoneOfItsSettings(): void
+    {
+        // Deleting the module must leave nothing in core that reads its settings.
+        $root = dirname(__DIR__, 2) . '/src';
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS));
+        $readers = [];
+        foreach ($files as $file) {
+            $path = $file->getPathname();
+            if ($file->getExtension() !== 'php' || str_starts_with($path, $root . '/modules/')) {
+                continue;
+            }
+            if (preg_match('/\[[\'"](syndicate_to|indieauth_metadata|authorization_endpoint|token_endpoint)[\'"]\]/', (string) file_get_contents($path))) {
+                $readers[] = substr($path, strlen($root) + 1);
+            }
+        }
+
+        $this->assertSame([], $readers);
     }
 }

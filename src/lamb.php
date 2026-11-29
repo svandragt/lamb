@@ -623,7 +623,7 @@ function highlight_and_link(string $markdown): string
 /**
  * Normalises the reply target(s) from front matter into a single
  * space-separated string, the same storage convention `syndicated_to` uses
- * (Theme\syndication_links() splits it back on whitespace to render it).
+ * (the micropub module's syndication links split it back on whitespace).
  *
  * Reads the `in-reply-to` key (parse_matter() has already canonicalised the
  * `in_reply_to` spelling onto it, but deliberately leaves its value alone —
@@ -672,6 +672,7 @@ function apply_frontmatter(OODBBean $bean, array $front_matter): void
     $bean->in_reply_to = normalize_in_reply_to($front_matter);
 
     // Normalise syndication record. Hyphenated key can't map via the loop below.
+    // Kept in core though the micropub module renders it: see DECISIONS.md (2026-11-29).
     $bean->syndicated_to = matter_string($front_matter['syndicated-to'] ?? null) ?? '';
 
     // Reset the title to empty when it is absent from front matter, so removing

@@ -378,39 +378,6 @@ function link_source(OODBBean $bean): string
 }
 
 /**
- * Returns "Also on: <a u-syndication>" links for posts with syndicated-to targets, or '' when absent.
- *
- * @param OODBBean $bean The post bean.
- * @return string HTML syndication links, or '' when none are recorded.
- */
-function syndication_links(OODBBean $bean): string
-{
-    $raw = (string) ($bean->syndicated_to ?? '');
-    if ($raw === '') {
-        return '';
-    }
-    global $config;
-    // The micropub module's section: without it, a stored `syndicate_to = x` stays a string.
-    $targets = is_array($config['syndicate_to'] ?? null) ? $config['syndicate_to'] : [];
-    $links = [];
-    foreach (preg_split('/\s+/', trim($raw)) ?: [] as $uid) {
-        // Same reasoning as link_source() above: escape() doesn't cover URL
-        // schemes, and syndicated_to can be set by a Micropub client holding
-        // just `create` scope. See theme/README.md ("Escaping is per-context").
-        if ($uid === '' || !is_valid_http_url($uid)) {
-            continue;
-        }
-        $name = $targets[$uid] ?? (parse_url($uid, PHP_URL_HOST) ?: $uid);
-        $links[] = '<a class="u-syndication" href="' . escape($uid) . '" rel="syndication">'
-            . escape((string) $name) . '</a>';
-    }
-    if (empty($links)) {
-        return '';
-    }
-    return '<small>Also on: ' . implode(', ', $links) . '</small>';
-}
-
-/**
  * Returns true when a post-list row should be hidden for being a menu page —
  * a post pinned in [menu_items] and reachable from the nav instead of the
  * chronological stream.
@@ -502,7 +469,7 @@ function render_post_list(bool $hide_author = true): void
             <?= the_reply_context($bean) ?>
             <?php // List view renders the post title at h2, so the body's top heading sits at h3; otherwise h2 under the site h1. ?>
             <div class="e-content"><?= anchor_headings($bean->transformed, ($template !== 'status' && !empty($bean->title)) ? 3 : 2) ?></div>
-            <?= syndication_links($bean) ?>
+            <?php \Lamb\Hooks\render_safely('theme.after_entry_content', $bean); ?>
 
             <?php if (isset($_SESSION[SESSION_LOGIN])) : ?>
                 <small><?= link_source($bean) ?> <?= action_preview($bean) ?> <?= action_edit($bean) ?> <?= \Lamb\is_deleted($bean) ? action_restore($bean) : action_delete($bean) ?></small>
