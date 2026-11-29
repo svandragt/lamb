@@ -92,6 +92,9 @@ function bump_content_timestamp(): void
  * reset to 0 (which would look like "everything just changed" to every
  * client). After that, the mark is authoritative and never recomputed here.
  *
+ * Modules whose content lives outside the post table raise it through the
+ * `content.timestamp` filter.
+ *
  * @return int Unix timestamp, or 0 when there is no published content yet.
  */
 function latest_content_timestamp(): int
@@ -105,7 +108,11 @@ function latest_content_timestamp(): int
             set_option($option, $mark);
         }
     }
-    return max($mark, \Lamb\Config\config_modified_timestamp());
+    $mark = max($mark, \Lamb\Config\config_modified_timestamp());
+    // max() again: a module may raise the validator, never lower it (#669).
+    $filtered = \Lamb\Hooks\apply_filters_safely('content.timestamp', $mark, 'is_int');
+
+    return max($mark, $filtered);
 }
 
 /**

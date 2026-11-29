@@ -37,6 +37,7 @@ if (!empty($data['home_post'])) :
     <?php endif; ?>
 </section>
     <?php
+    \Lamb\Hooks\render_safely('theme.after_home_post', $home_post);
 endif;
 
 part('_items');
