@@ -705,9 +705,7 @@ function post_columns(): array
  *   `deleted`   — the admin toolbar's drafts/trash counts, on every logged-in
  *                 page render.
  *
- * The webmention module adds `idx_post_webmentions_pending` through
- * `db.post_indexes` (see its add_post_indexes()). The feed reader adds none
- * (see its add_schema()).
+ * Modules index their own columns through `db.post_indexes` (post_indexes()).
  *
  * `version` is deliberately absent, removed alongside its backfill moving to
  * `bin/lamb migrate` (#811). It existed only to make backfill_post_version()'s
