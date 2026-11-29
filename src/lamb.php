@@ -965,33 +965,94 @@ function is_draft(OODBBean $post): bool
 }
 
 /**
- * Returns true when saving a post may queue webmentions for it: it is not a draft
- * and not an ingested feed item (third-party content).
+ * Returns true when publishing a post may notify others about it (Webmention,
+ * WebSub): it is not a draft, and no module says it is someone else's content.
+ *
+ * The `post.notifiable` filter decides the second part; the feed reader answers
+ * false for a feed item. A callback that throws is logged and the post counts
+ * as not notifiable: mark_pending() calls this inside the save's transaction,
+ * so letting it throw would roll back the author's save, and treating it as
+ * notifiable would send what the module may have refused. A callback
+ * may get a bean with only some columns loaded (the webmention sweep loads a
+ * few, after its query applied notifiable_clause()), so it adds the same rule to
+ * `post.notifiable_sql`.
  *
  * @param OODBBean $post The post to inspect.
  * @return bool
  */
 function is_notifiable(OODBBean $post): bool
 {
-    return empty($post->feed_name) && !is_draft($post);
+    if (is_draft($post)) {
+        return false;
+    }
+    foreach (orphaned_marker_columns() as $column) {
+        if (!empty($post->$column)) {
+            return false;
+        }
+    }
+
+    try {
+        return (bool) Hooks\apply_filters('post.notifiable', true, $post);
+    } catch (\Throwable $e) {
+        Hooks\log_failure('post.notifiable', $e);
+
+        return false;
+    }
 }
 
 /**
- * The SQL condition that keeps ingested feed items out of a query, the listing
- * twin of is_notifiable()'s feed check.
+ * The SQL condition that keeps posts out of a notification query when
+ * is_notifiable() would refuse them for their content: the conditions modules
+ * add through `post.notifiable_sql` (the feed reader's `feed_name` check), ANDed,
+ * or `1` when there are none.
  *
- * The feed reader module declares `feed_name`, so a site that never ran it has
- * no such column, and a frozen schema fails a query that names it. Then there
- * are no feed items and the condition is `1`. A site that removed the module
- * keeps the column and its feed items, which stay out.
+ * Not fired safely, like `post.notifiable`: a callback that throws fails the query.
  *
- * @return literal-string An SQL condition, with no bound parameters.
+ * @return string An SQL condition, with no bound parameters.
+ * @throws \UnexpectedValueException When a callback returns something other than a list of strings.
  */
-function not_feed_item_clause(): string
+function notifiable_clause(): string
 {
-    return in_array('feed_name', \Lamb\Bootstrap\post_columns(), true)
-        ? " (feed_name IS NULL OR feed_name = '') "
-        : ' 1 ';
+    $conditions = Hooks\apply_filters('post.notifiable_sql', []);
+    if (!Hooks\is_string_list($conditions)) {
+        throw new \UnexpectedValueException('post.notifiable_sql must return a list of SQL conditions.');
+    }
+    $columns = orphaned_marker_columns();
+    if ($columns !== []) {
+        foreach (array_intersect($columns, \Lamb\Bootstrap\post_columns()) as $column) {
+            $conditions[] = "$column IS NULL OR $column = ''";
+        }
+    }
+    if ($conditions === []) {
+        return ' 1 ';
+    }
+
+    return ' (' . implode(') AND (', $conditions) . ') ';
+}
+
+/**
+ * Post columns that mark a row as someone else's content, by the module that
+ * declares them: the feed reader's `feed_name`.
+ *
+ * While the module is loaded it keeps those rows out of notifications itself,
+ * through `post.notifiable` and `post.notifiable_sql`. When it is removed, its
+ * rows stay in the table as ordinary posts, but core still keeps them out of
+ * Webmention and WebSub by this column, so publishing an old feed draft never
+ * notifies the site it came from (DECISIONS.md, 2026-11-29).
+ */
+const THIRD_PARTY_MARKER_COLUMNS = ['feed_name'];
+
+/**
+ * The THIRD_PARTY_MARKER_COLUMNS whose module is not loaded: no `db.schema`
+ * callback declares them on `post`.
+ *
+ * @return list<string> Column names.
+ */
+function orphaned_marker_columns(): array
+{
+    $declared = \Lamb\Bootstrap\schema()['post'] ?? [];
+
+    return array_values(array_diff(THIRD_PARTY_MARKER_COLUMNS, array_keys($declared)));
 }
 
 /**

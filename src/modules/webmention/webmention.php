@@ -10,7 +10,6 @@ use RedBeanPHP\OODBBean;
 use RedBeanPHP\R;
 use RedBeanPHP\RedException\SQL;
 
-use function Lamb\Bootstrap\post_columns;
 use function Lamb\Http\fetch_guarded;
 use function Lamb\Http\is_public_http_url;
 use function Lamb\Http\is_valid_http_url;
@@ -18,7 +17,7 @@ use function Lamb\is_deleted;
 use function Lamb\is_draft;
 use function Lamb\is_notifiable;
 use function Lamb\is_scheduled;
-use function Lamb\not_feed_item_clause;
+use function Lamb\notifiable_clause;
 use function Lamb\permalink;
 use function Lamb\Post\split_reply_targets;
 use function Lamb\visible_clause;
@@ -593,8 +592,8 @@ function mark_pending(OODBBean $bean, array $context): void
  * Queue outbound webmentions for a freshly saved post, if it is eligible, and
  * clear the `webmentions_pending` mark its save set.
  *
- * Skips ingested feed items (third-party content) and drafts — neither should
- * notify external targets. Future-dated scheduled posts ARE queued: their rows
+ * Skips what is_notifiable() refuses: drafts, and someone else's content such
+ * as ingested feed items — neither should notify external targets. Future-dated scheduled posts ARE queued: their rows
  * wait in the outbox until publication, because process_outbound() only sends
  * once the source post is publicly visible (#302).
  *
@@ -655,7 +654,7 @@ function pending_posts_query(): array
     return [
         'sql' => 'SELECT id FROM post WHERE webmentions_pending > 0 AND '
             . $visible['sql']
-            . ' AND ' . not_feed_item_clause() . ' ORDER BY webmentions_pending, id LIMIT ?',
+            . ' AND ' . notifiable_clause() . ' ORDER BY webmentions_pending, id LIMIT ?',
         'params' => [...$visible['params'], ENQUEUE_SWEEP_LIMIT],
     ];
 }
@@ -694,9 +693,9 @@ function enqueue_pending_posts(): int
         return 0;
     }
 
-    // is_notifiable() reads feed_name, which a site without the feed reader lacks.
-    $columns = 'id, slug, transformed, in_reply_to, draft, webmentions_pending'
-        . (in_array('feed_name', post_columns(), true) ? ', feed_name' : '');
+    // No module column: the query already applied notifiable_clause(), the SQL
+    // twin of the module rules is_notifiable() would read off the bean.
+    $columns = 'id, slug, transformed, in_reply_to, draft, webmentions_pending';
     $processed = 0;
     foreach ($ids as $id) {
         try {

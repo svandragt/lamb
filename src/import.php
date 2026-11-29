@@ -1015,7 +1015,7 @@ function import_item(array $item, array $source, callable $downloader, bool $dry
 
     $body = build_post_body($title, $markdown, $tags, $slug);
 
-    $bean = populate_bean($body, null, null, $bean);
+    $bean = populate_bean($body, $bean);
     if (!empty($item['created'])) {
         $bean->created = (string) $item['created'];
     }

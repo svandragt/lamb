@@ -350,31 +350,18 @@ function title_link(OODBBean $bean): string
 }
 
 /**
- * Returns a "Via <a>" attribution link for feed-ingested posts, or '' for regular posts.
- * Prefers $bean->source_url; falls back to the feed URL from config.
+ * Returns the post's source attribution, such as the feed reader's "Via <a>"
+ * link for a feed item, or '' for the author's own posts.
+ *
+ * The `post.attribution` filter builds it, fired safely: with no module
+ * attributing the post, or one that fails, it is ''.
  *
  * @param OODBBean $bean The post bean.
- * @return string HTML attribution link, or '' when the bean has no feed_name.
+ * @return string Escaped HTML, or '' when no module attributes the post.
  */
-function link_source(OODBBean $bean): string
+function attribution(OODBBean $bean): string
 {
-    global $config;
-
-    if (!isset($bean->feed_name)) {
-        return '';
-    }
-    // Core, not the feed reader: a feed post keeps its attribution without it.
-    $feeds = \Lamb\Config\feed_urls($config ?? []);
-
-    $url = $bean->source_url ?? $feeds[$bean->feed_name] ?? '';
-
-    // escape() doesn't cover URL schemes and source_url is feed-supplied. See
-    // theme/README.md ("Escaping is per-context, not per-file").
-    if (!is_valid_http_url($url)) {
-        return sprintf('Via %s', escape($bean->feed_name));
-    }
-
-    return sprintf('Via <a href="%s" title="View %s">%s</a>', escape($url), escape($bean->feed_name), escape($bean->feed_name));
+    return (string) \Lamb\Hooks\apply_filters_safely('post.attribution', '', 'is_string', $bean);
 }
 
 /**
@@ -472,7 +459,7 @@ function render_post_list(bool $hide_author = true): void
             <?php \Lamb\Hooks\render_safely('theme.after_entry_content', $bean); ?>
 
             <?php if (isset($_SESSION[SESSION_LOGIN])) : ?>
-                <small><?= link_source($bean) ?> <?= action_preview($bean) ?> <?= action_edit($bean) ?> <?= \Lamb\is_deleted($bean) ? action_restore($bean) : action_delete($bean) ?></small>
+                <small><?= attribution($bean) ?> <?= action_preview($bean) ?> <?= action_edit($bean) ?> <?= \Lamb\is_deleted($bean) ? action_restore($bean) : action_delete($bean) ?></small>
             <?php endif; ?>
         </article>
         <?php // phpcs:ignore Generic.WhiteSpace.ScopeIndent.Incorrect -- leading whitespace here is literal output, preserved from the pre-extraction template

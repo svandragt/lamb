@@ -3,8 +3,12 @@
 namespace Lamb\Network;
 
 use Lamb\Hooks;
+use RedBeanPHP\OODBBean;
 
+use function Lamb\Bootstrap\post_columns;
 use function Lamb\Cron\feed_fetch_due;
+use function Lamb\Http\is_valid_http_url;
+use function Lamb\Theme\escape;
 
 // MINUTE_IN_SECONDS is defined in constants.php
 //
@@ -137,6 +141,84 @@ function register_hooks(): void
     $add('settings.data', __NAMESPACE__ . '\\add_settings_data');
     $add('db.schema', __NAMESPACE__ . '\\add_schema');
     $add('settings.fields', __NAMESPACE__ . '\\add_settings_fields');
+    $add('post.attribution', __NAMESPACE__ . '\\attribution');
+    $add('post.notifiable', __NAMESPACE__ . '\\notifiable');
+    $add('post.notifiable_sql', __NAMESPACE__ . '\\notifiable_sql');
+    $add('post.saving', __NAMESPACE__ . '\\lock_on_author_edit');
+}
+
+/**
+ * The `post.attribution` callback: "Via <feed>" for a feed item, linking the
+ * item's permalink, or the feed's URL from config when it has none.
+ *
+ * @param string   $html What earlier callbacks returned.
+ * @param OODBBean $bean The post.
+ * @return string Escaped HTML.
+ */
+function attribution(string $html, OODBBean $bean): string
+{
+    global $config;
+
+    if (!isset($bean->feed_name)) {
+        return $html;
+    }
+    $name = escape((string) $bean->feed_name);
+    $url = $bean->source_url ?? feed_urls($config ?? [])[$bean->feed_name] ?? '';
+
+    // escape() doesn't cover URL schemes and source_url is feed-supplied. See
+    // theme/README.md ("Escaping is per-context, not per-file").
+    if (!is_valid_http_url((string) $url)) {
+        return sprintf('Via %s', $name);
+    }
+
+    return sprintf('Via <a href="%s" title="View %s">%s</a>', escape((string) $url), $name, $name);
+}
+
+/**
+ * The `post.notifiable` callback: a feed item is someone else's content, so
+ * publishing it never sends webmentions or pings WebSub.
+ *
+ * @param bool     $notifiable What earlier callbacks decided.
+ * @param OODBBean $post       The post.
+ * @return bool
+ */
+function notifiable(bool $notifiable, OODBBean $post): bool
+{
+    return $notifiable && empty($post->feed_name);
+}
+
+/**
+ * The `post.notifiable_sql` callback: notifiable()'s rule as an SQL condition.
+ *
+ * Only when the table has the column: in a fluid database (the unit tests) it
+ * appears with the first feed item, and a query naming it before then fails.
+ *
+ * @param list<string> $conditions The conditions so far.
+ * @return list<string>
+ */
+function notifiable_sql(array $conditions): array
+{
+    if (!in_array('feed_name', post_columns(), true)) {
+        return $conditions;
+    }
+
+    return [...$conditions, "feed_name IS NULL OR feed_name = ''"];
+}
+
+/**
+ * The `post.saving` callback: an author's edit through the form takes a feed
+ * item over (`feed_locked`), so later crawls stop re-syncing it. See README.md
+ * ("The watermark model") for how the crawl reads it.
+ *
+ * @param OODBBean             $bean    The post about to be stored.
+ * @param array<string, mixed> $context Post\save()'s context; `author_edit` decides.
+ * @return void
+ */
+function lock_on_author_edit(OODBBean $bean, array $context): void
+{
+    if (!empty($context['author_edit']) && !empty($bean->feeditem_uuid)) {
+        $bean->feed_locked = 1;
+    }
 }
 
 /**
@@ -165,7 +247,7 @@ function add_settings_fields(array $fields): array
             'type' => \Lamb\Config\SETTING_CHECKBOX,
             'group' => 'Feeds',
             'label' => 'Save posts from these feeds as drafts for review',
-            // Post\populate_bean() reads it with the same default when the key is absent.
+            // populate_feed_bean() reads it with the same default when the key is absent.
             'ini' => <<<'INI'
                 ;; Feed-ingested posts are saved as drafts by default for editorial review before
                 ;; publishing. Set to false to publish feed items directly without review.

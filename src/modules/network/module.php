@@ -4,7 +4,8 @@
  * The feed reader: crawls the feeds in the `[feeds]` setting on each /_cron run
  * and turns their items into posts. Its `feedstatus` table and the post's
  * `feed_name` and `feeditem_uuid` columns come with it, as do the `[feeds]` and
- * `feeds_draft` settings (add_settings_fields()).
+ * `feeds_draft` settings (add_settings_fields()), and what a feed item means to
+ * the rest of Lamb: its "Via" line, no notifications, the edit lock (README.md).
  */
 
 namespace Lamb\Network;

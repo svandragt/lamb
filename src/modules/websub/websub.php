@@ -8,9 +8,9 @@ use RedBeanPHP\OODBBean;
 use RedBeanPHP\R;
 
 use function Lamb\get_option;
-use function Lamb\is_draft;
+use function Lamb\is_notifiable;
 use function Lamb\is_scheduled;
-use function Lamb\not_feed_item_clause;
+use function Lamb\notifiable_clause;
 use function Lamb\set_option;
 
 use const Lamb\SQL_PUBLISHED;
@@ -100,7 +100,7 @@ function ping_hub(?array $config = null, ?callable $sender = null): void
 /**
  * Ping the hub for a freshly saved post, if it is eligible.
  *
- * Skips ingested feed items, drafts, and future-dated scheduled posts — the
+ * Skips what is_notifiable() refuses (drafts, ingested feed items) and future-dated scheduled posts — the
  * same eligibility rules as outbound webmentions.
  *
  * @param OODBBean      $bean   A stored post bean.
@@ -110,7 +110,7 @@ function ping_hub(?array $config = null, ?callable $sender = null): void
  */
 function ping_for_post(OODBBean $bean, ?array $config = null, ?callable $sender = null): void
 {
-    if (!$bean->id || !empty($bean->feed_name) || is_draft($bean)) {
+    if (!$bean->id || !is_notifiable($bean)) {
         return;
     }
     if (is_scheduled($bean)) {
@@ -181,7 +181,7 @@ function ping_scheduled_publishes(?array $config = null, ?callable $sender = nul
     $posts = R::find(
         'post',
         SQL_PUBLISHED
-        . ' AND ' . not_feed_item_clause()
+        . ' AND ' . notifiable_clause()
         . ' AND created > updated AND created > ? AND created <= ? ',
         [$since, $now_str]
     );

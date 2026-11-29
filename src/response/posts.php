@@ -394,14 +394,14 @@ function redirect_edited(): void
         // pinned into the body's front matter so the edit form shows it —
         // same as redirect_created(), so a reserved-route slug is suffixed
         // rather than silently discarding the edit.
-        // lock_if_feed_sourced: editing a feed-sourced post through the form
-        // marks it author-owned, so later crawls stop overwriting it.
+        // author_edit: the post is now the author's own, so the feed reader
+        // stops re-syncing a feed item over it.
         // redirect_on_slug_change/old_slug: records the 301 from the pre-edit
         // slug once the store succeeds.
         save($bean, [
             'finalize_slug'           => true,
             'notify'                  => true,
-            'lock_if_feed_sourced'    => true,
+            'author_edit'             => true,
             'redirect_on_slug_change' => true,
             'old_slug'                => (string) $old_slug,
         ]);
@@ -422,24 +422,6 @@ function redirect_edited(): void
     $redirect = safe_referer_path($_SESSION['edit-referrer'] ?? null);
     unset($_SESSION['edit-referrer']);
     redirect_uri($redirect);
-}
-
-/**
- * Marks a feed-sourced post as author-owned so feed re-ingestion leaves it alone.
- *
- * Posts that did not originate from a feed (`feeditem_uuid` empty) are left
- * untouched. This is the response-side half of the `feed_locked` invariant; see
- * ../modules/network/README.md ("The watermark model") for why it exists and how the
- * crawl side reads it.
- *
- * @param OODBBean $bean The post being saved.
- * @return void
- */
-function lock_if_feed_sourced(OODBBean $bean): void
-{
-    if (!empty($bean->feeditem_uuid)) {
-        $bean->feed_locked = 1;
-    }
 }
 
 /**

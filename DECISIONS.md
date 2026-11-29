@@ -6,6 +6,19 @@ Entries marked **[deduced]** were reconstructed from code and history rather tha
 
 ---
 
+## 2026-11-29 — What a feed item means lives in the feed reader
+
+**Status:** Accepted
+**Context:** After the feed reader declared its columns (#1053), core still held its rules: `Post\populate_bean()` took a feed item and name and set the feed columns, slug prefix and draft state; `Theme\link_source()` built "Via <feed>" from `[feeds]`; `Post\save()`'s `lock_if_feed_sourced` flag set `feed_locked`; and `Lamb\is_notifiable()` and `not_feed_item_clause()` named `feed_name` for WebSub and Webmention. Two shapes were rejected. A filter on bean population would run on every save to serve one caller, the crawl, which can call core and then set its fields. A filter deciding whether a post may be edited does not match the behaviour: the lock never blocks an edit, the edit sets it.
+
+**Decision:** The feed reader owns these rules. `Network\populate_feed_bean()` wraps `Post\populate_bean($text, $bean)`. The theme function `link_source()` becomes `Theme\attribution()`, named for what it prints rather than for feeds, and returns the safely fired `post.attribution` filter; theme APIs may break before 1.0, so there is no alias (changelog, breaking). `Post\save()` takes a generic `author_edit` flag, which reaches `post.saving`, where the feed reader sets `feed_locked`. `is_notifiable()` asks `post.notifiable` and `Lamb\notifiable_clause()` ANDs the `post.notifiable_sql` conditions. Both fail closed: a `post.notifiable` callback that throws is logged and the post is not notified, because `Webmention\mark_pending()` asks inside the save's transaction and an exception there would roll back the author's save; a `post.notifiable_sql` callback that throws fails the notification query. `[feeds]` parsing (`feed_urls()`) moved into the module.
+
+#1053 kept a removed feed reader's items out of WebSub and Webmention by checking the physical column, so publishing an old feed draft never notifies the site it was copied from. That is kept: `Lamb\THIRD_PARTY_MARKER_COLUMNS` names `feed_name`, and core applies it only while no loaded module declares that column (`orphaned_marker_columns()`), so with the feed reader loaded its own hooks decide. This is core's one remaining mention of a feed column.
+
+**Consequences:** With the feed reader loaded, behaviour is unchanged. Without it, feed items left in the table are ordinary posts except for notifications: no "Via" line (their body still opens with "Originally written on …"), and an edit locks nothing. This reverses the 2026-11-29 settings entry's choice to keep the "Via" link in core. The webmention sweep no longer loads `feed_name`: its query already applied the SQL twin, so a `post.notifiable` callback must not rely on a column the sweep does not load. Export, restore and `backfill_imported_post_identity()` still name the feed columns, for the reasons in the 2026-11-29 columns entry.
+
+---
+
 ## 2026-11-29 — Micropub renders the syndication links; core keeps the column
 
 **Status:** Accepted

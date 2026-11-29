@@ -8,7 +8,7 @@ use SimplePie\Item as SimplePieItem;
 use Symfony\Component\Process\Process;
 
 use function Lamb\Network\feed_fields;
-use function Lamb\Post\populate_bean;
+use function Lamb\Network\populate_feed_bean;
 
 /**
  * Editing a feed draft on /edit must not publish it (#924). The edit form posts
@@ -41,7 +41,7 @@ class FeedDraftEditTest extends TestCase
 
         $body = "---\ntitle: Hello feed\n---\n\nSee [elsewhere](https://other.example/a).";
 
-        return populate_bean($body, feed_fields($item), 'TestBlog')->body;
+        return populate_feed_bean($body, feed_fields($item), 'TestBlog')->body;
     }
 
     public function testEditingAFeedDraftWithoutTouchingItsFrontMatterKeepsItADraft(): void

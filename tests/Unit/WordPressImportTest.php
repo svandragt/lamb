@@ -25,7 +25,7 @@ use function Lamb\Post\on;
 use function Lamb\Post\reset_subscribers;
 use function Lamb\Response\image_ext_for_bytes;
 use function Lamb\Response\persist_image_bytes;
-use function Lamb\Theme\link_source;
+use function Lamb\Theme\attribution;
 use function Lamb\WordPress\convert_video_shortcodes_in_dom;
 use function Lamb\WordPress\extract_items;
 use function Lamb\WordPress\html_to_markdown;
@@ -1342,7 +1342,7 @@ XML;
         // and be permanently barred from webmentions and WebSub.
         $this->assertEmpty($bean->feed_name);
         $this->assertEmpty($bean->feeditem_uuid);
-        $this->assertSame('', link_source($bean));
+        $this->assertSame('', attribution($bean));
         $this->assertSame('2024-03-03 10:00:00', $bean->created);
         $this->assertStringContainsString('**world**', (string) $bean->body);
         $this->assertStringContainsString('#news', (string) $bean->body);

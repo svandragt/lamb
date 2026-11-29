@@ -138,10 +138,10 @@ own permalink, which would otherwise 404 straight back at the visitor.
 
 ## Feed-sourced posts and the edit lock
 
-`lock_if_feed_sourced()` sets `feed_locked` the first time an author edits a
-feed-ingested post through the edit form, so a later crawl stops re-syncing
-over their changes. This is the response-side half of an invariant that
-lives mostly in feed ingestion — see
+`redirect_edited()` saves with the `author_edit` context flag. Core does
+nothing with it; the feed reader's `post.saving` callback
+(`Network\lock_on_author_edit()`) then sets `feed_locked` on a feed item, so a
+later crawl stops re-syncing over the author's changes. See
 [`../modules/network/README.md`](../modules/network/README.md) ("The watermark model") for
 why `feed_locked` exists and how the crawl side reads it.
 
