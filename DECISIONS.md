@@ -6,6 +6,19 @@ Entries marked **[deduced]** were reconstructed from code and history rather tha
 
 ---
 
+## 2026-11-29 — A module ships its own templates; themes override them by name
+
+**Status:** Accepted
+**Context:** The webmention module moved into `src/modules/webmention/` (PRs #1050/#1051), but its two templates, `parts/_webmentions.php` and `parts/mentions.php`, stayed in the base theme, and `_webmentions.php` called a module function. Deleting the module left dead templates in core and a part that would fatal if anything rendered it. Two shapes were rejected. Markup built in a PHP string inside the module would remove the theme's way to change it. A new hook per template (`webmention.render`) would need every theme to know about the module.
+
+**Decision:** `Theme\part()` searches the active theme, then the base theme, then the directories modules add through the `theme.part_dirs` filter, each laid out like a theme (`<dir>/parts/<name>.php`). The webmention module adds `src/modules/webmention/theme` and keeps both templates there, unchanged, so the HTML is the same. It still renders `_webmentions` from `theme.after_content`, and `/mentions` still renders `mentions` as its route template. A theme overrides either by shipping a part of the same name, as before. Module directories come after the base theme, so a module cannot replace a core part, and the filter runs only when neither theme has the part.
+
+The templates use plain elements and the classes `webmentions`, `mentions` and `webmention-author`. Neither built-in stylesheet has a rule for them; the general `article`, `ul` and `h6` rules style them. A theme cannot load a module's stylesheet, so a module adds no CSS of its own.
+
+**Consequences:** The core themes name no module, which `ThemeWebmentionsPartTest` checks. Other modules can ship templates the same way (`src/modules/README.md`). A part that no theme or module provides still throws, so a module's route template disappears with the module, along with the route.
+
+---
+
 ## 2026-11-21 — Data migrations run from /_cron after the code changes
 
 **Status:** Accepted

@@ -519,29 +519,55 @@ function render_post_list(bool $hide_author = true): void
 }
 
 /**
- * Includes a theme part file, falling back to the base theme when the active theme does not override it.
+ * Includes a theme part file, falling back to the base theme and then to the
+ * modules' template directories (see part_path()).
  *
  * @param string $name Part name without extension (e.g. 'home', '_items').
  * @param string $dir  Subdirectory within the theme folder. Defaults to 'parts'. Pass '' for top-level files.
  * @return void
- * @throws RuntimeException When the part file cannot be found in either the active or base theme.
+ * @throws RuntimeException When no theme or module provides the part.
  */
 function part(string $name, string $dir = 'parts'): void
 {
-    $name = sanitize_filename($name);
-    if (!empty($dir)) {
-        $dir = sanitize_filename($dir) . '/';
-    }
-    $filename = THEME_DIR . "$dir$name.php";
-    if (!is_readable($filename)) {
-        // Fallback to the base theme (the complete reference part library)
-        $filename = __DIR__ . "/themes/base/$dir$name.php";
-    }
-    if (!is_readable($filename)) {
-        throw new RuntimeException('unreadable part: ' . $filename);
+    $filename = part_path($name, $dir, THEME_DIR);
+    if ($filename === null) {
+        throw new RuntimeException('unreadable part: ' . sanitize_filename($name));
     }
 
     require $filename;
+}
+
+/**
+ * Finds a part file: the active theme first, then the base theme (the complete
+ * core part library), then each directory a module adds through the
+ * `theme.part_dirs` filter, laid out like a theme (`<dir>/parts/<name>.php`).
+ *
+ * A module's templates come last, so a theme overrides one by shipping a part
+ * of the same name.
+ *
+ * @param string $name      Part name without extension.
+ * @param string $dir       Subdirectory within the theme folder, or '' for top-level files.
+ * @param string $theme_dir The active theme's directory, with a trailing slash.
+ * @return string|null The readable file, or null when nothing provides the part.
+ */
+function part_path(string $name, string $dir, string $theme_dir): ?string
+{
+    $name = sanitize_filename($name);
+    $dir = $dir === '' ? '' : sanitize_filename($dir) . '/';
+    $relative = "$dir$name.php";
+    foreach ([rtrim($theme_dir, '/'), __DIR__ . '/themes/base'] as $root) {
+        if (is_readable("$root/$relative")) {
+            return "$root/$relative";
+        }
+    }
+    $module_dirs = \Lamb\Hooks\apply_filters_safely('theme.part_dirs', [], '\Lamb\Hooks\is_string_list');
+    foreach ($module_dirs as $root) {
+        if (is_readable(rtrim($root, '/') . "/$relative")) {
+            return rtrim($root, '/') . "/$relative";
+        }
+    }
+
+    return null;
 }
 
 /**

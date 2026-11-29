@@ -1109,6 +1109,7 @@ function register_hooks(): void
     Hooks\add_unique('db.post_indexes', __NAMESPACE__ . '\\add_post_indexes');
     Hooks\add_unique('http.link_headers', __NAMESPACE__ . '\\add_link_header');
     Hooks\add_unique('theme.head', __NAMESPACE__ . '\\print_head_link');
+    Hooks\add_unique('theme.part_dirs', __NAMESPACE__ . '\\add_part_dir');
     Hooks\add_unique('theme.after_content', __NAMESPACE__ . '\\print_received_mentions');
     Hooks\add_unique('admin.toolbar_links', __NAMESPACE__ . '\\add_toolbar_link');
 }
@@ -1132,6 +1133,19 @@ function add_link_header(array $links): array
 function print_head_link(): void
 {
     echo '<link rel="webmention" href="' . \Lamb\Theme\escape(ROOT_URL . '/webmention') . '">' . "\n";
+}
+
+/**
+ * The `theme.part_dirs` callback: the module's templates, `parts/_webmentions.php`
+ * and `parts/mentions.php`. A theme overrides either by shipping a part of the
+ * same name.
+ *
+ * @param list<string> $dirs The module template directories so far.
+ * @return list<string>
+ */
+function add_part_dir(array $dirs): array
+{
+    return [...$dirs, __DIR__ . '/theme'];
 }
 
 /**

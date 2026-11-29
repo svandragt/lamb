@@ -196,7 +196,7 @@ lamb/
 │   │   ├── highlight/    # Syntax highlighting of fenced code blocks (Phiki)
 │   │   ├── known/        # Known (RSS export) import source for bin/lamb import
 │   │   ├── micropub/     # Micropub endpoint (taproot/micropub-adapter subclass) + media endpoint
-│   │   ├── webmention/   # Webmention receiving, /mentions, outbound sending queue (via /_cron), its tables
+│   │   ├── webmention/   # Webmention receiving, /mentions, outbound sending queue (via /_cron), its tables, its templates (theme/parts/)
 │   │   ├── network/      # The feed reader: network.php (crawl, hook callbacks), sources.php (config/SimplePie), json_feed.php (JSON Feed), ingest.php (item→post), status.php (feedstatus health bean)
 │   │   ├── wordpress/    # WordPress (WXR) import source for bin/lamb import
 │   │   └── websub/       # WebSub hub pings on publish, hub links in the feeds
@@ -311,16 +311,17 @@ On `main`/`release`, slugs are effectively immutable after creation: editing a p
 
 ### Theming
 
-`Theme\part($name, $dir)` includes `THEME_DIR/$dir/$name.php`, falling back to `src/themes/base/`. Custom themes only need to override specific parts.
+`Theme\part($name, $dir)` includes `THEME_DIR/$dir/$name.php`, falling back to `src/themes/base/` and then to the template directories modules add through the `theme.part_dirs` filter. Custom themes only need to override specific parts.
 
 **Theme parts (base):**
 - `html.php` — outer HTML shell (includes `parts/home.php`, etc.)
 - The Atom and JSON feeds are **not** theme parts — they are rendered in code by `Lamb\Response\render_atom_feed()` / `render_json_feed()` (`response/feeds.php`). A theme cannot override them: a `feed.php` / `feed_json.php` in a theme directory is simply never read.
-- `parts/home.php`, `status.php`, `edit.php`, `search.php`, `tag.php`, `login.php`, `settings.php`, `404.php`, `drafts.php`, `scheduled.php`, `trash.php`, `mentions.php`
+- `parts/home.php`, `status.php`, `edit.php`, `search.php`, `tag.php`, `login.php`, `settings.php`, `404.php`, `drafts.php`, `scheduled.php`, `trash.php`
 - `parts/_items.php` — post list partial
 - `parts/_pagination.php` — pagination partial
 - `parts/_related.php` — related posts partial
-- `parts/_webmentions.php` — received-webmentions partial (status pages)
+
+**Module parts:** `src/modules/webmention/theme/parts/_webmentions.php` (received webmentions under a status page, printed from `theme.after_content`) and `mentions.php` (the `/mentions` template). The core themes hold no webmention template, markup or call (`ThemeWebmentionsPartTest` fails on any file under `src/themes/` naming "mention"), so deleting the module leaves them working.
 
 ---
 
@@ -354,7 +355,8 @@ Theme\part($name, $dir = 'parts')
 
 1. Looks for `THEME_DIR . $dir . '/' . $name . '.php'`
 2. Falls back to `src/themes/base/$dir/$name.php`
-3. Throws `RuntimeException` if neither exists
+3. Falls back to `<module dir>/$dir/$name.php` for each directory the `theme.part_dirs` filter returns (`Theme\part_path()`); the webmention module adds `src/modules/webmention/theme`. A module's templates come last, so a theme overrides one by shipping a part of the same name
+4. Throws `RuntimeException` if none exists
 
 `$name` and `$dir` are sanitised (only `[a-zA-Z0-9-_]` allowed — dots and slashes are stripped).
 
@@ -454,6 +456,7 @@ All helpers must be imported with `use function Lamb\Theme\<name>` before use.
 | `the_robots()` | `void` | Emits `<meta name="robots" content="noindex, nofollow">` when the response is marked noindex (private routes, `?preview=` links); nothing otherwise |
 | `the_preconnect()` | `void` | Emits `<link rel="preconnect">` and `dns-prefetch` for up to 3 distinct remote origins in the `src`/`srcset`/`poster` URLs of `$data['posts']` bodies |
 | `part($name, $dir='parts')` | `void` | Includes a theme part (see resolution rules above) |
+| `part_path($name, $dir, $theme_dir)` | `?string` | The file `part()` would include, or `null` (same resolution rules) |
 | `csrf_token()` | `string` | Returns (and creates if needed) the current session CSRF token |
 | `related_posts($body)` | `array` | Posts sharing hashtags with `$body`; returns `['posts' => OODBBean[]]` |
 | `human_time($timestamp)` | `string` | Human-readable relative time ("3 hours ago", "Monday at 2:15 pm", …) |
@@ -564,7 +567,7 @@ Parts you rarely need to override: `edit.php`, `login.php`, `settings.php`, `404
 ### IndieWeb Endpoints
 
 - `/micropub` + `/micropub-media` (`modules/micropub/`; the endpoint code in `micropub.php` loads only on those requests) — Micropub create/update/delete/undelete and media uploads, built on `taproot/micropub-adapter` (`LambMicropubAdapter`); tokens are introspected against the configured `token_endpoint`. Both endpoints choose the token through `request_access_token()` (Bearer header, else the trimmed `access_token` form field; both at once is a `400`), and `/micropub` hands the adapter that token via `with_access_token()` because the adapter's own `getAccessToken()` is looser. No function in `modules/micropub/micropub.php` may exceed 60 lines (`MicropubFunctionLengthGuardTest`): split a handler into named steps rather than raising the limit
-- `/webmention` (`modules/webmention/`) — receives and verifies inbound webmentions (stored in the `webmention` table, rendered per post by `parts/_webmentions.php`, and across all live posts, newest verified first and bounded by `WEBMENTION_DISPLAY_LIMIT`, by `/mentions` (`respond_mentions()`, login required; `count_webmentions()` feeds the admin toolbar count)); publishing/editing a post enqueues outbound webmentions in `webmentionoutbox`, sent by `/_cron`
+- `/webmention` (`modules/webmention/`) — receives and verifies inbound webmentions (stored in the `webmention` table, rendered per post by the module's `parts/_webmentions.php`, and across all live posts, newest verified first and bounded by `WEBMENTION_DISPLAY_LIMIT`, by `/mentions` (`respond_mentions()`, login required; `count_webmentions()` feeds the admin toolbar count)); publishing/editing a post enqueues outbound webmentions in `webmentionoutbox`, sent by `/_cron`
 - WebSub (`modules/websub/`) — pings the `websub_hubs` configured hubs when a post publishes
 - `index.php` advertises `webmention`, `authorization_endpoint` and `token_endpoint` via `Link` headers, and the micropub module adds `micropub` through the `http.link_headers` filter
 - The theme `html.php` files emit the same endpoints as `<link>` tags (`micropub` through the `theme.head` action, which a custom theme must fire to advertise module links), plus `rel="indieauth-metadata"` from the optional `indieauth_metadata` setting (`the_indieauth_metadata()` in `theme/meta.php`)

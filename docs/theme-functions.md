@@ -112,7 +112,7 @@ It adds at most three sites per page, in the order they first appear. Each hint 
 
 | Function | Returns | Description |
 |----------|---------|-------------|
-| `part($name, $dir = 'parts')` | `void` | Includes a theme part, falling back to the base theme when the active theme does not provide it. Pass `$dir = ''` for top-level files such as `html`. `$name` and `$dir` are sanitised to `[a-zA-Z0-9-_]`. |
+| `part($name, $dir = 'parts')` | `void` | Includes a theme part, falling back to the base theme when the active theme does not provide it, and then to the parts an optional feature ships (see [Changing how mentions look]({{ site.baseurl }}{% link themes.md %}#changing-how-mentions-look)). Pass `$dir = ''` for top-level files such as `html`. `$name` and `$dir` are sanitised to `[a-zA-Z0-9-_]`. |
 
 ```php
 <?php use function Lamb\Theme\part; ?>
