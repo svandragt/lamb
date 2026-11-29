@@ -139,29 +139,27 @@ function the_discovery_links(): void
     foreach (indieauth_endpoints($config ?? []) as $rel => $url) {
         echo '<link rel="' . $rel . '" href="' . escape($url) . '">' . "\n";
     }
-    echo indieauth_metadata_link('');
+    echo indieauth_metadata_link();
     echo '<link rel="micropub" href="' . escape(ROOT_URL . '/micropub') . '">' . "\n";
 }
 
 /**
- * The `theme.indieauth_metadata` callback: <link rel="indieauth-metadata"> for
- * the `indieauth_metadata` setting, appended to $html. Nothing when the setting
- * is unset, empty or not an absolute http(s) URL.
+ * <link rel="indieauth-metadata"> for the `indieauth_metadata` setting, or ''
+ * when the setting is unset, empty or not an absolute http(s) URL.
  *
  * IndieAuth servers such as IndieKey read this link from the home page to
  * confirm the domain belongs to your account there.
  *
- * @param string $html The tags other callbacks returned, usually ''.
- * @return string $html, followed by the link when the setting is usable.
+ * @return string The tag, or ''.
  */
-function indieauth_metadata_link(string $html): string
+function indieauth_metadata_link(): string
 {
     global $config;
 
     $url = (string) ($config['indieauth_metadata'] ?? '');
     if (!\Lamb\Http\is_valid_http_url($url)) {
-        return $html;
+        return '';
     }
 
-    return $html . sprintf('<link rel="indieauth-metadata" href="%s">' . PHP_EOL, escape($url));
+    return sprintf('<link rel="indieauth-metadata" href="%s">' . PHP_EOL, escape($url));
 }

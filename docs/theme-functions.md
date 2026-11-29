@@ -59,7 +59,6 @@ re-render `body`), `$bean->description`, `$bean->created`, `$bean->updated`,
 | `author_card()` | `string` | A representative author `<a class="p-author h-card">` (name from `$config['author_name']`, linked to the site root), or `''` when no author name is set. Emit it inside each post's `h-entry`. |
 | `link_source($bean)` | `string` | A "Via …" attribution link for feed-ingested posts (uses `source_url`, falling back to the configured feed URL), or `''` for ordinary posts. |
 | `the_reply_context($bean)` | `string` | A "In reply to …" line with the `u-in-reply-to` microformats class when the post replies to another URL, or `''`. |
-| `syndication_links($bean)` | `string` | An "Also on: …" line linking each `syndicated-to` target the post records, with the `u-syndication` microformats class, or `''`. [Micropub]({{ site.baseurl }}{% link micropub.md %}#syndicating-a-post) renders it, so it is always `''` when Micropub is removed. |
 | `anchor_headings($html, $top)` | `string` | Shifts the heading levels in a rendered body so its highest heading sits at level `$top`, keeping the rest relative (clamped at `<h6>`). The built-in themes title posts at `<h2>` and pass `$top = 3`. |
 | `related_posts($body, $exclude_id = 0)` | `array` | `['posts' => OODBBean[]]` — posts that share a hashtag with `$body`, excluding `$exclude_id`. |
 | `human_time($timestamp)` | `string` | A relative time string ("3 hours ago", "Yesterday at 2:15 pm", or an absolute date for older posts). Takes a Unix timestamp. |
@@ -94,7 +93,6 @@ logged in.
 | `the_opengraph()` | `void` | Emits OpenGraph/Twitter `<meta>` tags for a single post, and for the root when a `home` post is shown there. |
 | `the_preconnect()` | `void` | Emits `<link rel="preconnect">` and `<link rel="dns-prefetch">` tags for up to three of the remote origins that the posts on the page load images and video from. See "Preconnect hints" below. |
 | `the_robots()` | `void` | Emits `<meta name="robots" content="noindex, nofollow">` on admin pages and `?preview=` links; nothing on public pages. Call it in your theme's `<head>` so previews stay out of search results. |
-| `the_indieauth_metadata()` | `void` | Emits the `<link rel="indieauth-metadata">` tag for the `indieauth_metadata` setting, or nothing when the setting is empty or Micropub is removed. A theme whose `html.php` fires `theme.head` already gets this tag, so it does not need to call this, and calling it as well prints the tag twice. |
 | `the_reply_context($bean)` | `string` | See "Posts and content" above. |
 
 ### Preconnect hints
@@ -140,7 +138,7 @@ The built-in themes mark each post up with [microformats2](https://microformats.
 * `date_created($bean)` supplies `u-url` + `dt-published`.
 * `author_card()` supplies the `p-author h-card`, placed inside the `h-entry`.
 * `the_reply_context($bean)` supplies `u-in-reply-to` for replies.
-* `syndication_links($bean)` supplies `u-syndication` for posts you also published elsewhere.
+* `<?php \Lamb\Hooks\render_safely('theme.after_entry_content', $bean); ?>`, right after the `e-content` element, lets optional features print what follows a post's body: [Micropub]({{ site.baseurl }}{% link micropub.md %}#syndicating-a-post) prints the `u-syndication` "Also on: …" links there.
 
 The classes coexist with the schema.org markup the themes also emit, and can be hidden visually (e.g. with `screen-reader-text`) without affecting parsers.
 
@@ -150,4 +148,4 @@ The classes coexist with the schema.org markup the themes also emit, and can be 
 * [Themes]({{ site.baseurl }}{% link themes.md %}): how themes are structured, the fallback to `base`, and the part resolution rules.
 * [Site Configuration]({{ site.baseurl }}{% link site-configuration.md %}): the **Theme** dropdown and the config values exposed in `$config`.
 * [Post Types]({{ site.baseurl }}{% link post-types.md %}): how status posts and page-style posts differ, which affects `$bean->slug` and permalinks.
-* [Micropub]({{ site.baseurl }}{% link micropub.md %}): records the `syndicated-to` targets that `syndication_links()` shows, and the `indieauth_metadata` setting.
+* [Micropub]({{ site.baseurl }}{% link micropub.md %}): records the `syndicated-to` targets it shows after each post.

@@ -378,22 +378,6 @@ function link_source(OODBBean $bean): string
 }
 
 /**
- * Returns the "Also on: <a u-syndication>" links for a post's syndicated-to
- * targets, as the `theme.syndication_links` filter renders them (the micropub
- * module), or '' when the post records none or no module renders them.
- *
- * A stable theme helper: the bundled themes and custom themes copied from them
- * call it, so it stays in core while a module owns the markup.
- *
- * @param OODBBean $bean The post bean.
- * @return string HTML syndication links, or ''.
- */
-function syndication_links(OODBBean $bean): string
-{
-    return \Lamb\Hooks\apply_filters_safely('theme.syndication_links', '', 'is_string', $bean);
-}
-
-/**
  * Returns true when a post-list row should be hidden for being a menu page —
  * a post pinned in [menu_items] and reachable from the nav instead of the
  * chronological stream.
@@ -485,7 +469,7 @@ function render_post_list(bool $hide_author = true): void
             <?= the_reply_context($bean) ?>
             <?php // List view renders the post title at h2, so the body's top heading sits at h3; otherwise h2 under the site h1. ?>
             <div class="e-content"><?= anchor_headings($bean->transformed, ($template !== 'status' && !empty($bean->title)) ? 3 : 2) ?></div>
-            <?= syndication_links($bean) ?>
+            <?php \Lamb\Hooks\render_safely('theme.after_entry_content', $bean); ?>
 
             <?php if (isset($_SESSION[SESSION_LOGIN])) : ?>
                 <small><?= link_source($bean) ?> <?= action_preview($bean) ?> <?= action_edit($bean) ?> <?= \Lamb\is_deleted($bean) ? action_restore($bean) : action_delete($bean) ?></small>

@@ -28,6 +28,5 @@ return static function (): void {
     });
     Hooks\add_filter('http.link_headers', __NAMESPACE__ . '\\add_link_headers');
     Hooks\add_action('theme.head', __NAMESPACE__ . '\\the_discovery_links');
-    Hooks\add_filter('theme.indieauth_metadata', __NAMESPACE__ . '\\indieauth_metadata_link');
-    Hooks\add_filter('theme.syndication_links', __NAMESPACE__ . '\\syndication_links');
+    Hooks\add_action('theme.after_entry_content', __NAMESPACE__ . '\\the_syndication_links');
 };

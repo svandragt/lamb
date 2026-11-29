@@ -10,8 +10,6 @@ use function Lamb\Config\module_settings;
 use function Lamb\Hooks\apply_filters;
 use function Lamb\Hooks\do_action;
 use function Lamb\Hooks\reset;
-use function Lamb\Theme\syndication_links;
-use function Lamb\Theme\the_indieauth_metadata;
 
 use const Lamb\Config\SETTING_SECTION;
 
@@ -138,7 +136,7 @@ class MicropubModuleTest extends TestCase
         $this->assertSame([], $config['syndicate_to']);
     }
 
-    public function testRendersTheSyndicationLinksCoreThemesPrint(): void
+    public function testPrintsTheSyndicationLinksAfterEachPostsContent(): void
     {
         global $config;
         $config = compose_config("[syndicate_to]\nhttps://bsky.app/profile/me = Bluesky\n", get_default_ini_text());
@@ -148,19 +146,16 @@ class MicropubModuleTest extends TestCase
 
         $this->assertSame(
             '<small>Also on: <a class="u-syndication" href="https://bsky.app/profile/me" rel="syndication">Bluesky</a></small>',
-            syndication_links($bean)
+            $this->capture(static fn() => do_action('theme.after_entry_content', $bean))
         );
     }
 
-    public function testRendersTheIndieauthMetadataLinkCustomThemesPrint(): void
+    private function capture(callable $render): string
     {
-        global $config;
-        $config = ['indieauth_metadata' => 'https://auth.example/meta'];
-
         ob_start();
-        the_indieauth_metadata();
+        $render();
 
-        $this->assertSame('<link rel="indieauth-metadata" href="https://auth.example/meta">' . "\n", ob_get_clean());
+        return (string) ob_get_clean();
     }
 
     public function testCoreReadsNoneOfItsSettings(): void

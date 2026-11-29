@@ -29,14 +29,9 @@
  *    do_action_safely(); echo extra tags (the micropub module's discovery link).
  *  - theme.after_content (action) — fired after the main content in each theme
  *    with render_safely(); echo what follows it (Webmention's received mentions).
- *  - theme.syndication_links (filter, string $html, OODBBean $bean, called
- *    with '') — HTML under a post linking where it was syndicated; append to
- *    $html (the micropub module's "Also on" links). Theme\syndication_links()
- *    returns the result. Fired safely.
- *  - theme.indieauth_metadata (filter, string $html, called with '') — the
- *    <link rel="indieauth-metadata"> tag; append to $html (the micropub module).
- *    Theme\the_indieauth_metadata() echoes the result, for custom themes that
- *    call it. Fired safely.
+ *  - theme.after_entry_content (action, OODBBean $bean) — fired after each
+ *    post's e-content in each theme's post list with render_safely(); echo
+ *    what follows the post body (Micropub's "Also on" syndication links).
  *  - theme.part_dirs (filter, list<string> $dirs, called with []) — directories
  *    laid out like a theme (`<dir>/parts/<name>.php`) that Theme\part() searches
  *    after the active and base themes, so a module ships its own templates and

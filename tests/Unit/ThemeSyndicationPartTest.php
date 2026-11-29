@@ -24,8 +24,8 @@ class ThemeSyndicationPartTest extends TestCase
     protected function setUp(): void
     {
         $this->hooks = \hooks_snapshot();
-        \Lamb\Hooks\reset('theme.syndication_links');
-        \Lamb\Hooks\add_filter('theme.syndication_links', 'Lamb\Micropub\syndication_links');
+        \Lamb\Hooks\reset('theme.after_entry_content');
+        \Lamb\Hooks\add_action('theme.after_entry_content', 'Lamb\Micropub\the_syndication_links');
 
         if (!R::testConnection()) {
             R::setup('sqlite::memory:');
@@ -80,9 +80,10 @@ class ThemeSyndicationPartTest extends TestCase
     {
         $html = $this->renderItem($theme);
 
-        $this->assertStringContainsString('Also on:', $html);
-        $this->assertStringContainsString('u-syndication', $html);
-        $this->assertStringContainsString('Bluesky', $html);
+        $this->assertStringContainsString(
+            '</div>' . "\n" . '            <small>Also on: <a class="u-syndication" href="https://bsky.app/profile/me" rel="syndication">Bluesky</a></small>',
+            $html
+        );
     }
 
     /**
@@ -90,7 +91,7 @@ class ThemeSyndicationPartTest extends TestCase
      */
     public function testThemeRendersThePostWithoutLinksWhenTheMicropubModuleIsGone(string $theme): void
     {
-        \Lamb\Hooks\reset('theme.syndication_links');
+        \Lamb\Hooks\reset('theme.after_entry_content');
 
         $html = $this->renderItem($theme);
 

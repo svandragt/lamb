@@ -248,23 +248,6 @@ function the_meta_description(): void
 }
 
 /**
- * Emits <link rel="indieauth-metadata"> for the micropub module's
- * `indieauth_metadata` setting, as the `theme.indieauth_metadata` filter renders
- * it. Outputs nothing when the setting is unset or not an absolute http(s) URL,
- * or when no module renders it.
- *
- * A stable theme helper for custom `html.php` files written before the module
- * printed the link from `theme.head`; a theme that fires `theme.head` does not
- * need it, and printing both repeats the link.
- *
- * @return void
- */
-function the_indieauth_metadata(): void
-{
-    echo \Lamb\Hooks\apply_filters_safely('theme.indieauth_metadata', '', 'is_string');
-}
-
-/**
  * Most origins the_preconnect() hints at: each hint opens a connection, and more than a few
  * compete with the page's own resources for bandwidth.
  */

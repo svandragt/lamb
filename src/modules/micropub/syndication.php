@@ -14,20 +14,28 @@ use function Lamb\Http\is_valid_http_url;
 use function Lamb\Theme\escape;
 
 /**
- * The `theme.syndication_links` callback: "Also on: <a u-syndication>" links
- * for the post's `syndicated_to` targets, appended to $html.
+ * The `theme.after_entry_content` callback: prints the post's syndication links.
  *
+ * @param OODBBean $bean The post bean.
+ * @return void
+ */
+function the_syndication_links(OODBBean $bean): void
+{
+    echo syndication_links($bean);
+}
+
+/**
+ * "Also on: <a u-syndication>" links for the post's `syndicated_to` targets.
  * A target named in `[syndicate_to]` shows that name, any other its host.
  *
- * @param string   $html The links other callbacks returned, usually ''.
  * @param OODBBean $bean The post bean.
- * @return string $html, followed by the links when the post records any.
+ * @return string The links, or '' when the post records none.
  */
-function syndication_links(string $html, OODBBean $bean): string
+function syndication_links(OODBBean $bean): string
 {
     $raw = (string) ($bean->syndicated_to ?? '');
     if ($raw === '') {
-        return $html;
+        return '';
     }
     global $config;
     // A config read without this module's settings schema leaves a stored `syndicate_to = x` a string.
@@ -45,7 +53,7 @@ function syndication_links(string $html, OODBBean $bean): string
             . escape((string) $name) . '</a>';
     }
     if (empty($links)) {
-        return $html;
+        return '';
     }
-    return $html . '<small>Also on: ' . implode(', ', $links) . '</small>';
+    return '<small>Also on: ' . implode(', ', $links) . '</small>';
 }
