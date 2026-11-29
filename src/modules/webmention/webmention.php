@@ -674,8 +674,8 @@ function pending_posts_query(): array
  * Each post is read just before it is queued, not up front: a run over many posts
  * would otherwise queue from content an edit has since replaced. Only the columns
  * enqueue_for_post() reads are loaded. A post that fails is logged and the sweep
- * carries on, so one bad post cannot stop the feed crawl and the drain that
- * follow; the next run tries it again.
+ * carries on, so one bad post cannot stop the feed crawl and the drain steps that
+ * follow in the /_cron run; the next run tries it again.
  *
  * @return int Number of posts whose queue changed: rows created, reset to pending or cancelled.
  */
@@ -1100,8 +1100,9 @@ function register_hooks(): void
     Hooks\add_unique('post.trashing', __NAMESPACE__ . '\\enqueue_deletion_resends');
     Hooks\add_unique('post.restoring', __NAMESPACE__ . '\\reconcile_resends_on_restore');
     Hooks\add_unique('post.published', __NAMESPACE__ . '\\enqueue_for_post');
-    // /_cron: queue the posts still marked, then send the queue, after WebSub.
-    Hooks\add_unique('cron.run', __NAMESPACE__ . '\\cron_enqueue_step', Hooks\DEFAULT_PRIORITY - 5);
+    // /_cron: queue the posts still marked before the feed crawl (so a crawl that
+    // dies cannot hold them back), then send the queue last, after WebSub.
+    Hooks\add_unique('cron.fetch', __NAMESPACE__ . '\\cron_enqueue_step', Hooks\DEFAULT_PRIORITY - 5);
     Hooks\add_unique('cron.run', __NAMESPACE__ . '\\cron_send_step', Hooks\DEFAULT_PRIORITY + 10);
     Hooks\add_unique('routes.register', __NAMESPACE__ . '\\register_routes');
     Hooks\add_unique('db.schema', __NAMESPACE__ . '\\add_schema');
@@ -1238,8 +1239,9 @@ function register_routes(): void
 }
 
 /**
- * The first /_cron step (`cron.run`, early): queue webmentions for posts still
- * marked `webmentions_pending`, so the send step below delivers them this run.
+ * The first /_cron step (`cron.fetch`, before the feed reader): queue webmentions
+ * for posts still marked `webmentions_pending`, so the send step below delivers
+ * them this run.
  *
  * @param callable(string): void $output Output sink.
  * @return void

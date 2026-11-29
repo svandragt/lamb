@@ -689,9 +689,9 @@ function migrate_post_table(): void
  * - `draft`,
  *   `deleted`   — the admin toolbar's drafts/trash counts, on every logged-in
  *                 page render.
- * - `webmentions_pending` — enqueue_pending_posts() asks for the marked rows on
- *                 every /_cron run. Almost every post is unmarked, so without
- *                 the index each run would scan the whole table for none.
+ *
+ * The webmention module adds `idx_post_webmentions_pending` through
+ * `db.post_indexes` (see its add_post_indexes()).
  *
  * `version` and `feed_name` are deliberately absent, both removed alongside
  * their backfills moving to `bin/lamb migrate` (#811):

@@ -11,8 +11,8 @@ src/modules/<name>/module.php
 ```
 
 `module.php` returns a callable that registers the module's hooks.
-`Hooks\load_modules()` runs it once per request, after the core subscribers,
-in directory-name order.
+`Hooks\load_modules()` runs it once per request, before the database is
+opened, in directory-name order.
 
 ```php
 <?php

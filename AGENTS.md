@@ -225,8 +225,8 @@ lamb/
 ### Entry Point & Routing (`src/index.php`)
 
 `index.php` is the single entry point (PHP built-in server or web server rewrite). It:
-1. Calls `bootstrap_db('../data')` to set up SQLite at `../data/lamb.db`
-2. Loads config via `Config\load()`, before the session, because the session cookie follows the configured site URL. On a first boot `Config\load()` writes the default INI, so that write now happens before the session exists and before `Post\register_default_subscribers()`
+1. Loads modules (`Hooks\load_modules()`), which only register hooks, then calls `bootstrap_db('../data')` to set up SQLite at `../data/lamb.db`, including the modules' `db.schema` tables
+2. Loads config via `Config\load()`, before the session, because the session cookie follows the configured site URL. On a first boot `Config\load()` writes the default INI, so that write now happens before the session exists
 3. Defines `IS_HTTPS` (`Http\is_https($_SERVER, $site_url)`) and calls `bootstrap_session($data_dir, IS_HTTPS)` to configure a hardened session
 4. Defines constants: `ROOT_DIR`, `ROOT_URL`, `THEME`, `THEME_DIR`, etc.
 5. Registers routes using `Route\register_route($action, $callback, ...$args)`
@@ -275,7 +275,7 @@ RedBeanPHP on SQLite. Production freezes the schema at the end of `bootstrap_db(
 - `post` — blog posts; columns include `body`, `slug`, `title`, `description`, `transformed`, `created`, `updated`, `version`, `feed_name`, `feeditem_uuid`, `import_uuid`, `source_url`, `webmentions_pending`
 - `option` — key/value store (e.g. `site_config_ini`, `last_processed_date`, `login_fail_*` throttle counters, `welcome_draft_pending`)
 - `redirect` — automatic 301 redirects created when a post slug changes; columns: `from_slug`, `to_url`
-- `webmention` — received (inbound) webmentions; columns: `source`, `target`, `post_id`, `type`, `author`, `content`, `status`, `created`, `verified_at`
+- `webmention` — received (inbound) webmentions, added by the webmention module (`modules/webmention/`, through `db.schema`, with `webmentionoutbox` and the `post.webmentions_pending` column); columns: `source`, `target`, `post_id`, `type`, `author`, `content`, `status`, `created`, `verified_at`
 - `webmentionoutbox` — outbound webmention queue processed by `/_cron`; columns: `post_id`, `source`, `target`, `endpoint`, `status`, `attempts`, `created`, `processed_at`
 
 **Post versioning:** startup bootstrapping in `bootstrap_db()` stamps legacy rows with `version = 1` via SQL (`UPDATE post SET version = 1 WHERE version IS NULL`). `upgrade_posts()` in `response.php` is still called on read paths, but it now mainly acts as a safety net for unexpected old rows loaded into memory rather than the primary migration mechanism.

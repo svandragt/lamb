@@ -19,13 +19,24 @@ use function Lamb\Network\feed_status_bean;
  */
 class RunFeedCycleTest extends TestCase
 {
+    /** @var array<string, array<int, list<callable>>> */
+    private array $hookSnapshot = [];
+
     protected function setUp(): void
     {
+        $this->hookSnapshot = \hooks_snapshot();
+        \Lamb\Hooks\reset('cron.fetch');
+        \Lamb\Hooks\reset('cron.run');
         if (!R::testConnection()) {
             R::setup('sqlite::memory:');
         }
         R::freeze(false);
         R::nuke();
+    }
+
+    protected function tearDown(): void
+    {
+        \hooks_restore($this->hookSnapshot);
     }
 
     /** @return callable(callable(string): void): void */

@@ -9,7 +9,7 @@ use RedBeanPHP\RedException\SQL;
 use function Lamb\get_option;
 use function Lamb\Post\on;
 use function Lamb\Post\populate_bean;
-use function Lamb\Webmention\register_hooks as register_default_subscribers;
+use function Lamb\Webmention\register_hooks as register_webmention_hooks;
 use function Lamb\Post\reset_subscribers;
 use function Lamb\Post\save;
 use function Lamb\set_option;
@@ -21,11 +21,15 @@ use function Lamb\set_option;
  */
 class PostSaveTest extends TestCase
 {
+    /** @var array<string, array<int, list<callable>>> */
+    private array $hookSnapshot = [];
+
     /** @var list<string> */
     private array $events = [];
 
     protected function setUp(): void
     {
+        $this->hookSnapshot = \hooks_snapshot();
         if (!R::testConnection()) {
             R::setup('sqlite::memory:');
         }
@@ -47,6 +51,7 @@ class PostSaveTest extends TestCase
 
     protected function tearDown(): void
     {
+        \hooks_restore($this->hookSnapshot);
         // The registry is static: a throwing subscriber must not outlive its test.
         reset_subscribers();
     }
@@ -383,10 +388,10 @@ class PostSaveTest extends TestCase
 
     public function testDefaultSubscribersQueueAWebmentionOnPublish(): void
     {
-        // Proves the real wiring, not just the spy: register_default_subscribers()
+        // Proves the real wiring, not just the spy: Webmention\register_hooks()
         // subscribes Webmention\enqueue_for_post to post.published.
         reset_subscribers();
-        register_default_subscribers();
+        register_webmention_hooks();
 
         $bean = populate_bean('A status.');
         $bean->transformed = '<a href="https://other.example/a">link</a>';
@@ -399,7 +404,7 @@ class PostSaveTest extends TestCase
     public function testAnEmptyContextDoesNotQueueAWebmention(): void
     {
         reset_subscribers();
-        register_default_subscribers();
+        register_webmention_hooks();
 
         $bean = populate_bean('A status.');
         $bean->transformed = '<a href="https://other.example/a">link</a>';
@@ -410,14 +415,14 @@ class PostSaveTest extends TestCase
     }
 
     // Migrated from the now-deleted Lamb\notify_post_subscribers() (#717). A
-    // publish reaches webmention through register_default_subscribers(); the
+    // publish reaches webmention through register_webmention_hooks(); the
     // websub module subscribes itself (WebsubTest). The webmention half is
     // exercised end-to-end above (testDefaultSubscribersQueueAWebmentionOnPublish),
     // so this only has to prove it is on the post.published registry.
     public function testRegisterDefaultSubscribersWiresWebmentionToPublish(): void
     {
         reset_subscribers();
-        register_default_subscribers();
+        register_webmention_hooks();
 
         $this->assertSame(
             ['Lamb\Webmention\enqueue_for_post'],

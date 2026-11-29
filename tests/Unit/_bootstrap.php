@@ -23,7 +23,7 @@ foreach (glob(dirname(__DIR__, 2) . '/src/modules/*/*.php') ?: [] as $module_fil
 /**
  * Registers the Webmention callbacks that run inside the post save, trash and
  * restore transactions (`post.saving`, `post.trashing`, `post.restoring`), as
- * Post\register_default_subscribers() does, without the after-commit queueing.
+ * Webmention\register_hooks() does, without the rest of the module's wiring.
  */
 function register_webmention_write_hooks(): void
 {

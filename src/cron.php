@@ -76,11 +76,11 @@ function count_line(int $count, string $template): string
  * production collaborators from the defaults. The feed crawl's own due checks
  * use Network\crawl_feeds()'s clock, not this one.
  *
- * The watermark advance and both drains run in a `finally`, so a feed that fails
- * — or the fetch phase throwing outright — can never starve webmention/WebSub
- * delivery. The watermark is advanced after the fetch phase and before draining,
- * so a partial run still rate-limits the next one even if a drain throws; the
- * drains then retry on the next run.
+ * The watermark advance and the drain phase run in a `finally`, so a feed that
+ * fails — or the fetch phase throwing outright — can never starve webmention or
+ * WebSub delivery. The watermark is advanced after the fetch phase and before
+ * draining, so a partial run still rate-limits the next one even if a drain step
+ * throws; the drains then retry on the next run.
  *
  * @param callable(callable(string): void): void|null $fetch Runs the fetch
  *        phase, handed the output sink (default fires `cron.fetch` safely).
@@ -128,7 +128,8 @@ function run_feed_cycle(
  * Runs each module's `cron.run` callback with the output sink.
  *
  * A callback that throws is logged and the rest still run, so one module cannot
- * stop the webmention drain that follows, or hide an exception from the crawl.
+ * stop the others (the webmention module's send step runs last), or hide an
+ * exception from the crawl.
  *
  * @param callable(string): void $output Output sink.
  * @return void

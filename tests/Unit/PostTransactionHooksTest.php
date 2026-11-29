@@ -19,8 +19,12 @@ use function Lamb\Response\soft_delete_post;
  */
 class PostTransactionHooksTest extends TestCase
 {
+    /** @var array<string, array<int, list<callable>>> */
+    private array $hookSnapshot = [];
+
     protected function setUp(): void
     {
+        $this->hookSnapshot = \hooks_snapshot();
         if (!R::testConnection()) {
             R::setup('sqlite::memory:');
         }
@@ -31,6 +35,7 @@ class PostTransactionHooksTest extends TestCase
 
     protected function tearDown(): void
     {
+        \hooks_restore($this->hookSnapshot);
         reset_subscribers();
     }
 

@@ -19,8 +19,12 @@ use function Lamb\Theme\preload_text;
 
 class ResponsePostsTest extends TestCase
 {
+    /** @var array<string, array<int, list<callable>>> */
+    private array $hookSnapshot = [];
+
     protected function setUp(): void
     {
+        $this->hookSnapshot = \hooks_snapshot();
         if (!R::testConnection()) {
             R::setup('sqlite::memory:');
         }
@@ -52,6 +56,7 @@ class ResponsePostsTest extends TestCase
 
     protected function tearDown(): void
     {
+        \hooks_restore($this->hookSnapshot);
         unset($_SERVER['HTTP_REFERER']);
         $_SESSION = [];
         $_POST    = [];
