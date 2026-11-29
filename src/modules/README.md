@@ -184,14 +184,22 @@ A new module needs no workflow change: the job lists the directories itself.
 The job's extra `all` entry deletes every module at once and skips every
 module's group, so core must also pass with no module at all. Deleting one
 module at a time cannot show that while a core test can lean on whichever
-module is still there. Reproduce it locally:
+module is still there. Reproduce it locally from the repository root. The
+subshell stops if the modules cannot be moved aside, and its `EXIT` trap
+moves them back however the run ends:
 
 ```bash
-mkdir /tmp/lamb-modules && mv src/modules/*/ /tmp/lamb-modules/
-skip=(); for d in /tmp/lamb-modules/*/; do skip+=(--skip-group "module-$(basename "$d")"); done
-vendor/bin/codecept run Unit "${skip[@]}"
-vendor/bin/codecept run Acceptance "${skip[@]}"
-mv /tmp/lamb-modules/*/ src/modules/ && rmdir /tmp/lamb-modules
+(
+  set -e
+  stash=$(mktemp -d)
+  trap 'mv "$stash"/*/ src/modules/ && rmdir "$stash"' EXIT
+  mv src/modules/*/ "$stash"/
+  skip=(); for d in "$stash"/*/; do skip+=(--skip-group "module-$(basename "$d")"); done
+  status=0
+  vendor/bin/codecept run Unit "${skip[@]}" || status=1
+  vendor/bin/codecept run Acceptance "${skip[@]}" || status=1
+  exit $status
+)
 ```
 
 No module may be named `all`; the job that lists the modules fails on one.
