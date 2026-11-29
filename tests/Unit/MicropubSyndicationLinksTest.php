@@ -10,6 +10,8 @@ use function Lamb\Micropub\syndication_links;
 /**
  * The micropub module's "Also on" links, which it prints under each post from
  * `theme.after_entry_content` (see ThemeSyndicationPartTest).
+ *
+ * @group module-micropub
  */
 class MicropubSyndicationLinksTest extends TestCase
 {

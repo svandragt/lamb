@@ -25,7 +25,9 @@ class ThemeSyndicationPartTest extends TestCase
     {
         $this->hooks = \hooks_snapshot();
         \Lamb\Hooks\reset('theme.after_entry_content');
-        \Lamb\Hooks\add_action('theme.after_entry_content', 'Lamb\Micropub\the_syndication_links');
+        if (function_exists('Lamb\Micropub\the_syndication_links')) {
+            \Lamb\Hooks\add_action('theme.after_entry_content', 'Lamb\Micropub\the_syndication_links');
+        }
 
         if (!R::testConnection()) {
             R::setup('sqlite::memory:');
@@ -75,6 +77,7 @@ class ThemeSyndicationPartTest extends TestCase
 
     /**
      * @dataProvider themeProvider
+     * @group module-micropub
      */
     public function testThemeRendersSyndicationLinks(string $theme): void
     {
