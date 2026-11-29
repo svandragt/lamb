@@ -44,7 +44,7 @@ return static function (): void {
 ```
 
 * **Only register hooks.** Lamb loads modules before it opens the database, so `module.php` and the function it returns must not read or write the database, print anything or fetch anything over the network. Do that work in the hook callbacks.
-* **Keep the functions in another file** and `require_once` it, as above. The unit tests load every PHP file in a module folder except `module.php`, so your tests can call the functions directly.
+* **Keep the functions in another file** and `require_once` it, as above. The unit tests load the PHP files directly in the module folder (`src/modules/<name>/*.php`), except `module.php`, so your tests can call the functions in them. Files in subfolders, such as templates, are not loaded.
 * **Give the module its own namespace**, such as `Lamb\Reading`, so its function names never clash with Lamb's or another module's.
 * Modules load in folder-name order. A module that throws while it loads, or does not return a function, is logged and skipped, and any hooks it registered are removed, so the rest of the site keeps working.
 
@@ -55,7 +55,7 @@ There are two kinds of hook:
 * An **action** runs your callback for its side effect: `Hooks\add_action('post.published', $callback)`.
 * A **filter** passes a value through your callback, which returns it changed: `Hooks\add_filter('http.link_headers', $callback)`. Always return the value, even when you leave it alone.
 
-`Hooks\add_unique()` registers a callback of either kind unless it is already registered, which keeps a callback from running twice when the same wiring runs twice (in tests, for example). Each of these functions takes an optional third argument, the priority: callbacks run from the lowest number up, and the default is 10.
+`Hooks\add_unique()` registers a callback of either kind unless it is already registered, which keeps a callback from running twice when the same wiring runs twice (in tests, for example). It can only recognise a callback it has seen when you pass the same value again, so give it a function name, such as `__NAMESPACE__ . '\\register_routes'`, not an inline `fn` or `function`: each of those is a new callback every time. The snippets below show the registration, then the function it names, which belongs in the module's functions file. Each of these functions takes an optional third argument, the priority: callbacks run from the lowest number up, and the default is 10.
 
 ## Hooks Lamb fires
 
@@ -103,15 +103,17 @@ Most hooks are fired safely: a callback that throws is logged and skipped, and t
 A module declares its settings on the `settings.fields` filter, keyed by the setting's name in the stored settings. While the module is loaded they appear at `/settings` in a fieldset of their own, their defaults seed a new site, and the module reads the values from `$config` like any other setting:
 
 ```php
-Hooks\add_unique('settings.fields', static fn(array $fields): array => [
-    ...$fields,
-    'reading_title' => [
+Hooks\add_unique('settings.fields', __NAMESPACE__ . '\\settings_fields');
+
+function settings_fields(array $fields): array
+{
+    return [...$fields, 'reading_title' => [
         'group' => 'Reading list',   // the fieldset's legend
         'label' => 'Page title',
         'help'  => 'Shown at the top of /reading.',
         'ini'   => 'reading_title = Reading',   // the default
-    ],
-]);
+    ]];
+}
 ```
 
 A setting is a one-line `text` field (the default), a `checkbox`, or a `section`: a box of `label = value` lines, which `$config` holds as an array. Keep the name a plain lower-case word with underscores, and keep it when you rename the setting, because stored settings use it. The callback runs on every settings read, so return the array and do nothing else. When you remove the module its settings leave the form, but the stored values stay, and they apply again if the module comes back.
@@ -123,10 +125,15 @@ The developer guide, [`src/modules/README.md`](https://github.com/svandragt/lamb
 Lamb freezes its database schema on a live site: writing a column it does not know fails. A module declares what it stores on the `db.schema` filter, and Lamb creates the tables and columns at start-up:
 
 ```php
-Hooks\add_unique('db.schema', static fn(array $schema): array => [
-    'readinglog' => ['title' => 'TEXT', 'url' => 'TEXT', 'finished' => 'INTEGER'],
-    'post'       => ['reading_url' => 'TEXT'],
-]);
+Hooks\add_unique('db.schema', __NAMESPACE__ . '\\add_schema');
+
+function add_schema(array $schema): array
+{
+    return [
+        'readinglog' => ['title' => 'TEXT', 'url' => 'TEXT', 'finished' => 'INTEGER'],
+        'post'       => ['reading_url' => 'TEXT'],
+    ];
+}
 ```
 
 * Return only your own tables and columns, as table => column => type. The types are `TEXT`, `INTEGER` and `REAL`.
@@ -139,11 +146,14 @@ Hooks\add_unique('db.schema', static fn(array $schema): array => [
 To change data the module stored earlier, return a report line from the `data.migrate` filter:
 
 ```php
-Hooks\add_unique('data.migrate', static function (array $lines, bool $dry_run): array {
+Hooks\add_unique('data.migrate', __NAMESPACE__ . '\\migrate_data');
+
+function migrate_data(array $lines, bool $dry_run): array
+{
     $count = 0; // ...count, and unless $dry_run, change the rows...
 
     return [...$lines, 'reading: ' . ($dry_run ? 'would fix' : 'fixed') . " $count row(s)"];
-});
+}
 ```
 
 Lamb runs the migrations after any change to its code, including a change to a `.php` file at the top of a module's folder: `bin/lamb migrate` runs them, and so does the first `/_cron` run afterwards. They run again after every later change, so a migration must find nothing to do once it has done its work. With `$dry_run` it reports what it would change and writes nothing. A migration that throws fails the run. [Upgrading]({{ site.baseurl }}{% link upgrading.md %}#data-migrations) has more on when migrations run.
@@ -153,14 +163,19 @@ Lamb runs the migrations after any change to its code, including a change to a `
 A module ships its templates in its own folder, laid out like a theme (`theme/parts/<name>.php`), and adds that folder on the `theme.part_dirs` filter:
 
 ```php
-Hooks\add_unique('theme.part_dirs', static fn(array $dirs): array => [...$dirs, __DIR__ . '/theme']);
+Hooks\add_unique('theme.part_dirs', __NAMESPACE__ . '\\add_part_dir');
+
+function add_part_dir(array $dirs): array
+{
+    return [...$dirs, __DIR__ . '/theme'];   // __DIR__ is the module folder
+}
 ```
 
 Lamb looks for a template in the active theme first, then in the base theme, then in the modules' folders. A theme therefore overrides a module's template by shipping a part with the same name.
 
 A page the module adds through `routes.register` renders the template named after its route: the `/reading` route renders `parts/reading.php`. The route's function returns an array, which the template reads as `$data`.
 
-To add to pages Lamb already renders, print from the hooks the themes fire: `theme.head`, `theme.after_content`, `theme.after_home_post` and `theme.after_entry_content`. Their output is buffered, so a callback that throws prints nothing. A theme with its own `html.php`, `parts/home.php` or `parts/_items.php` has to fire the same hooks there, or the module's output does not appear; [Themes]({{ site.baseurl }}{% link themes.md %}#theme-documentation) shows the calls.
+To add to pages Lamb already renders, print from the hooks the themes fire: `theme.head`, `theme.after_content`, `theme.after_home_post` and `theme.after_entry_content`. Lamb buffers the output of `theme.after_content`, `theme.after_home_post` and `theme.after_entry_content`, so a callback on them that throws prints nothing. `theme.head` is not buffered: a callback that throws there is logged and skipped, but whatever it printed before it threw stays in the page, so build the markup first and print it at the end. A theme with its own `html.php`, `parts/home.php` or `parts/_items.php` has to fire the same hooks there, or the module's output does not appear; [Themes]({{ site.baseurl }}{% link themes.md %}#theme-documentation) shows the calls.
 
 A theme cannot load a stylesheet from a module. Use the classes the theme already styles, or print a few rules in a `<style>` tag from `theme.head`.
 
@@ -169,9 +184,12 @@ A theme cannot load a stylesheet from a module. Use the classes the theme alread
 Two actions run in each [`/_cron` run]({{ site.baseurl }}{% link cron-scheduled-tasks.md %}): `cron.fetch` first, for slow work such as fetching from other sites, then `cron.run`. Each callback gets a function that writes a line to the run's reply:
 
 ```php
-Hooks\add_unique('cron.run', static function (callable $output): void {
+Hooks\add_unique('cron.run', __NAMESPACE__ . '\\cron_step');
+
+function cron_step(callable $output): void
+{
     $output('reading: nothing to do');
-});
+}
 ```
 
 How often they run depends on how often your site's `/_cron` is called, and Lamb allows at most one run a minute.
@@ -179,7 +197,12 @@ How often they run depends on how often your site's `/_cron` is called, and Lamb
 Lamb answers anonymous repeat visitors with "not modified" until the newest post or the settings change. If your module's content changes on its own, for example from a cron job, return the time of the change from the `content.timestamp` filter, so visitors see it:
 
 ```php
-Hooks\add_unique('content.timestamp', static fn(int $timestamp): int => max($timestamp, last_fetched()));
+Hooks\add_unique('content.timestamp', __NAMESPACE__ . '\\content_timestamp');
+
+function content_timestamp(int $timestamp): int
+{
+    return max($timestamp, last_fetched());   // your module's own time of change
+}
 ```
 
 ## Tests
