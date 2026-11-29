@@ -749,7 +749,8 @@ function reset_subscribers(): void
  *  - `finalize_slug` — suffix a colliding or reserved slug and pin it into the
  *    front matter.
  *  - `notify` — emit `post.published`. `post.saving` also sees it, so a module
- *    can mark the row in the same transaction and retry from /_cron.
+ *    can mark a notifiable post (Lamb\is_notifiable()) in the same transaction
+ *    and retry from /_cron.
  *  - `author_edit` — the author saved through the edit form. Core ignores it;
  *    a module sees it on `post.saving`.
  *  - `redirect_on_slug_change` / `old_slug` — record a 301 from `old_slug` when
@@ -983,7 +984,8 @@ const TAG_SCAN_PAGE = 500;
  *
  * The SQL LIKE is a superset (`#photographylover` matches `%#photography%`);
  * body_has_tag() decides. Rows are read a page at a time and only ids kept, so
- * memory stays flat on a tag that covers a large archive.
+ * at most one page of bodies is in memory; the id list still grows with the
+ * matching posts.
  *
  * @param string $tag            The tag to search for within post content.
  * @param bool   $by_updated     Order by `updated` rather than `created` (what
