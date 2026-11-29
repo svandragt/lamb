@@ -9,10 +9,10 @@ use function Lamb\get_option;
 use function Lamb\set_option;
 
 // The /_cron run: its lock, its rate limit, the data migrations it triggers,
-// and the housekeeping and notification steps around the feed crawl, plus the
-// per-fetch window (feed_fetch_due()) that the feed reader and SocialSpec's
-// following-list refresh share. The feed reader itself is the network module
-// (src/modules/network/). See cron/README.md for the run's design.
+// and the phases modules hook into (`cron.fetch`, `cron.run`), plus the
+// per-fetch window (feed_fetch_due()) that SocialSpec's following-list refresh
+// and modules that fetch on a schedule share. See cron/README.md for the run's
+// design.
 //
 // MINUTE_IN_SECONDS is defined in constants.php. The `/_cron` route is
 // registered centrally in Lamb\Route\register_app_routes().
@@ -65,21 +65,20 @@ function count_line(int $count, string $template): string
 }
 
 /**
- * Runs the fetch phase (`cron.fetch`: the feed reader crawls its feeds), then
- * advances the run watermark and runs the drain phase (`cron.run`: WebSub's
- * scheduled pings and the webmention module's sending; the webmention module's
- * queueing is an early `cron.fetch` step).
+ * Runs the fetch phase (`cron.fetch`: slow work such as a feed crawl), then
+ * advances the run watermark and runs the drain phase (`cron.run`: work that
+ * must not wait on the fetch, such as sending notifications).
  *
  * Extracted from process_feeds() so the run's orchestration is unit-testable —
  * process_feeds() itself is not, because it sends a header, takes a file lock
  * and ends in exit()/die(). Every collaborator is injectable so a test drives
  * the phases without touching the network; real /_cron requests get the
- * production collaborators from the defaults. The feed crawl's own due checks
- * use Network\crawl_feeds()'s clock, not this one.
+ * production collaborators from the defaults. A `cron.fetch` callback's own due
+ * checks use its own clock, not this one.
  *
  * The watermark advance and the drain phase run in a `finally`, so a feed that
- * fails — or the fetch phase throwing outright — can never starve webmention or
- * WebSub delivery. The watermark is advanced after the fetch phase and before
+ * fails — or the fetch phase throwing outright — can never starve the drain
+ * phase. The watermark is advanced after the fetch phase and before
  * draining, so a partial run still rate-limits the next one even if a drain step
  * throws; the drains then retry on the next run.
  *
@@ -129,8 +128,7 @@ function run_feed_cycle(
  * Runs each module's `cron.run` callback with the output sink.
  *
  * A callback that throws is logged and the rest still run, so one module cannot
- * stop the others (the webmention module's send step runs last), or hide an
- * exception from the crawl.
+ * stop the others, or hide an exception from the crawl.
  *
  * @param callable(string): void $output Output sink.
  * @return void
@@ -220,8 +218,8 @@ function run_cron_hooks(callable $output): void
         },
     );
 
-    // After the drains, so a slow following_url never delays webmention or
-    // WebSub delivery. See src/socialspec.php.
+    // After the drains, so a slow following_url never delays the notifications
+    // they send. See src/socialspec.php.
     global $config;
     echo \Lamb\SocialSpec\refresh_following($config['following_url'] ?? null, \Lamb\SocialSpec\following_cache_path());
 

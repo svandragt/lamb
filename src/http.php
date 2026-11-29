@@ -261,9 +261,11 @@ function sanitize_location(string $location): string
 }
 
 /**
- * Default User-Agent sent by {@see fetch} when no header overrides it.
+ * Default User-Agent sent by {@see fetch} and {@see fetch_guarded} when no
+ * header overrides it. A caller that wants its own name (a module's protocol
+ * client) passes a `User-Agent:` header.
  */
-const DEFAULT_USER_AGENT = 'Lamb-Webmention';
+const DEFAULT_USER_AGENT = 'Lamb';
 
 /**
  * Socket timeout applied by {@see fetch} when a caller passes no `timeout`.
@@ -360,7 +362,7 @@ function request_timeout(array $opts): int
  * Factored out so the option assembly can be unit-tested without opening a
  * socket. Defaults mirror the long-standing hand-rolled callers: GET method,
  * follow up to 5 redirects, ignore non-2xx so the body/status is still
- * readable, and a Lamb-Webmention User-Agent.
+ * readable, and the DEFAULT_USER_AGENT User-Agent.
  *
  * Recognised `$opts` keys:
  *  - `method`          string  HTTP method (default 'GET').
@@ -405,9 +407,9 @@ function build_http_context_options(array $opts): array
     // an absent timeout — see request_timeout().
     $context['timeout'] = request_timeout($opts);
 
-    // follow_location / max_redirects default to the webmention behaviour, but
-    // callers may pass null to omit them entirely (introspectToken's original
-    // behaviour, which relied on PHP's stream defaults).
+    // follow_location / max_redirects default to following up to 5 redirects,
+    // but callers may pass null to omit them entirely (PHP's stream defaults
+    // then apply).
     $follow = array_key_exists('follow_location', $opts) ? $opts['follow_location'] : 1;
     if ($follow !== null) {
         $context['follow_location'] = $follow;
@@ -672,14 +674,13 @@ function fetch_pinned(string $url, array $opts, array $pin): ?array
 /**
  * Perform a single HTTP request via the streams wrapper.
  *
- * This is the shared low-level fetch used by webmention discovery/verification
- * and Micropub token introspection. It owns stream-context construction so the
- * timeout / redirect / ignore_errors / User-Agent conventions live in one
- * place. See {@see build_http_context_options} for the recognised `$opts`.
+ * This is the shared low-level fetch: fetch_guarded() sends each hop through
+ * it, and a caller that trusts its URL calls it directly. It owns
+ * stream-context construction so the timeout / redirect / ignore_errors /
+ * User-Agent conventions live in one place. See {@see build_http_context_options} for the recognised `$opts`.
  *
  * Pass `pin => ['host' => string, 'ip' => string]` to route the request
- * through {@see fetch_pinned} instead — see its docblock for why. Every
- * other caller (Micropub's `introspectToken`) is unaffected.
+ * through {@see fetch_pinned} instead — see its docblock for why.
  *
  * @param string               $url
  * @param array<string, mixed> $opts

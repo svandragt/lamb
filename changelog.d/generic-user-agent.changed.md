@@ -1,0 +1,1 @@
+- Lamb now sends the User-Agent `Lamb` instead of `Lamb-Webmention` when it fetches a JSON feed, the `following_url` list, a Micropub token check, or the media of an imported post. Webmention requests still send `Lamb-Webmention` and WebSub pings `Lamb-WebSub`. If a server you fetch from allows clients by User-Agent, allow `Lamb` too.

@@ -970,12 +970,12 @@ function is_draft(OODBBean $post): bool
  *
  * The `post.notifiable` filter decides the second part; the feed reader answers
  * false for a feed item. A callback that throws is logged and the post counts
- * as not notifiable: mark_pending() calls this inside the save's transaction,
- * so letting it throw would roll back the author's save, and treating it as
- * notifiable would send what the module may have refused. A callback
- * may get a bean with only some columns loaded (the webmention sweep loads a
- * few, after its query applied notifiable_clause()), so it adds the same rule to
- * `post.notifiable_sql`.
+ * as not notifiable: a `post.saving` callback may call this inside the save's
+ * transaction, so letting it throw would roll back the author's save, and
+ * treating it as notifiable would send what the module may have refused. A
+ * callback may get a bean with only some columns loaded (a cron sweep that
+ * selected a few, after its query applied notifiable_clause()), so it adds the
+ * same rule to `post.notifiable_sql`.
  *
  * @param OODBBean $post The post to inspect.
  * @return bool
