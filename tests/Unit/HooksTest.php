@@ -154,6 +154,34 @@ class HooksTest extends TestCase
         $this->assertSame('<p>whole</p>', $html);
     }
 
+    public function testRenderSafelyUnwindsBuffersACallbackLeftOpen(): void
+    {
+        add_action('n', function (): void {
+            ob_start();
+            echo 'nested and broken';
+            throw new \RuntimeException('broken');
+        });
+        add_action('n', function (): void {
+            ob_start();
+            echo '<p>nested and fine</p>';
+        });
+
+        $level = ob_get_level();
+        $log = ini_set('error_log', '/dev/null');
+        ob_start();
+        try {
+            \Lamb\Hooks\render_safely('n');
+        } finally {
+            $html = (string) ob_get_clean();
+            if ($log !== false) {
+                ini_set('error_log', $log);
+            }
+        }
+
+        $this->assertSame('<p>nested and fine</p>', $html);
+        $this->assertSame($level, ob_get_level());
+    }
+
     public function testResetClearsOneHookOrAll(): void
     {
         add_action('a', fn() => null);

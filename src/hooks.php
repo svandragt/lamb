@@ -200,15 +200,21 @@ function do_action_safely(string $hook, mixed ...$args): int
 function render_safely(string $hook, mixed ...$args): void
 {
     foreach (callbacks($hook) as $callback) {
+        $level = ob_get_level();
         ob_start();
         try {
             $callback(...$args);
         } catch (\Throwable $e) {
-            ob_end_clean();
+            // Any buffers the callback opened and left open go too.
+            while (ob_get_level() > $level) {
+                ob_end_clean();
+            }
             log_failure($hook, $e);
             continue;
         }
-        ob_end_flush();
+        while (ob_get_level() > $level) {
+            ob_end_flush();
+        }
     }
 }
 
