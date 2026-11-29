@@ -153,8 +153,8 @@ function sanitize_tag_name(string $tag): string
  * body already carries. Returns the body unchanged when nothing is missing.
  *
  * Counterpart of get_tags(), for Micropub category `add` updates. Each tag goes
- * through sanitize_tag_name() so get_tags() recovers exactly what was asked
- * for. Matching is case-insensitive, as tags are everywhere else.
+ * through sanitize_tag_name() so get_tags() recovers the normalised tag
+ * (`day trip` becomes `day-trip`). Matching is case-insensitive, as tags are everywhere else.
  *
  * @param string       $body The raw post body.
  * @param list<string> $tags Tag names (without `#`).

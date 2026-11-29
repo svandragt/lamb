@@ -180,8 +180,8 @@ function is_readonly_database_error(SQL $e): bool
  * database" on a data directory.
  *
  * Two causes raise that error and need different fixes, so the message follows
- * the cause: a WAL sidecar this process can't write needs its owner changed;
- * an unwritable directory or lamb.db needs its permissions corrected. Never
+ * the cause: a WAL sidecar this process can't write needs its owner (or
+ * permissions) corrected; an unwritable directory or lamb.db needs its permissions corrected. Never
  * suggest deleting the sidecars: a WAL can hold committed writes lamb.db lacks.
  *
  * @param string $data_dir The directory holding lamb.db.
@@ -628,8 +628,8 @@ function withdraw_welcome_draft(): void
  * Indexes the post table.
  *
  * Must be called after ensure_schema(), which is what guarantees the table and
- * every SCHEMA column exist. Row migrations run from `bin/lamb migrate`, not
- * here, so restoring an old `lamb.db` needs that run once (docs/upgrading.md).
+ * every SCHEMA column exist. Row migrations run from migrate_data() (`bin/lamb
+ * migrate`, or /_cron after a code change), not here; see docs/upgrading.md.
  *
  * @return void
  */
@@ -663,7 +663,7 @@ function post_columns(): array
  *
  * Modules index their own columns through `db.post_indexes` (post_indexes()).
  *
- * Deliberately absent: `version` (only `bin/lamb` queries it, not renders), and
+ * Deliberately absent: `version` (no render query filters or orders by it), and
  * `created` (SQLite would also pick it for the search page's `body LIKE`,
  * which is slower than a table scan, costing search what it saves the home page).
  */
@@ -733,10 +733,10 @@ function ensure_post_indexes(array $columns): void
  * creation/edit time); only the version column needs stamping so
  * upgrade_posts() never writes them again.
  *
- * Runs from `bin/lamb migrate`. Once nothing is left, a marker makes repeat
- * runs skip the scan. The marker latches: rows that gain `version IS NULL`
- * later (a restored old backup) are not migrated until the marker row is
- * deleted from `option`.
+ * Runs from migrate_data() (`bin/lamb migrate`, or /_cron after a code change).
+ * Once nothing is left, a marker makes repeat runs skip the scan. The marker
+ * latches: rows that gain `version IS NULL` later (a restored old backup) are
+ * not migrated until the marker row is deleted from `option`.
  *
  * Skipped when the `version` column is absent (an UPDATE naming it would fail),
  * which keeps this callable on its own in tests.
