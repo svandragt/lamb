@@ -27,7 +27,7 @@ foreach (glob(dirname(__DIR__, 2) . '/src/modules/*/*.php') ?: [] as $module_fil
  */
 function register_webmention_write_hooks(): void
 {
-    \Lamb\Hooks\add_action('post.saving', '\Lamb\Webmention\mark_pending');
-    \Lamb\Hooks\add_action('post.trashing', '\Lamb\Webmention\enqueue_deletion_resends');
-    \Lamb\Hooks\add_action('post.restoring', '\Lamb\Webmention\reconcile_resends_on_restore');
+    \Lamb\Hooks\add_unique('post.saving', '\Lamb\Webmention\mark_pending');
+    \Lamb\Hooks\add_unique('post.trashing', '\Lamb\Webmention\enqueue_deletion_resends');
+    \Lamb\Hooks\add_unique('post.restoring', '\Lamb\Webmention\reconcile_resends_on_restore');
 }

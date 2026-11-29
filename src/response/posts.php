@@ -253,8 +253,9 @@ function redirect_restored(mixed $args): void
 /**
  * Soft-delete a post by setting its deleted flag and recording the deletion timestamp.
  *
- * The store, the webmention re-sends and the content mark commit together, so a
- * failure in a later step leaves the post live instead of trashed with its
+ * The store, the `post.trashing` writes (Webmention's re-sends, registered by
+ * Post\register_default_subscribers()) and the content mark commit together, so
+ * a failure in a later step leaves the post live instead of trashed with its
  * receivers never told.
  *
  * @param OODBBean $post
@@ -276,8 +277,9 @@ function soft_delete_post(OODBBean $post): void
 /**
  * Restore a soft-deleted post by clearing its deleted flags.
  *
- * The store, the re-send reconciliation and the content mark commit together,
- * so a failure in a later step leaves the post in the trash.
+ * The store, the `post.restoring` writes (Webmention's re-send reconciliation,
+ * registered by Post\register_default_subscribers()) and the content mark commit
+ * together, so a failure in a later step leaves the post in the trash.
  *
  * @param OODBBean $post
  * @return void
@@ -327,7 +329,7 @@ function change_post_state(OODBBean $post, array $fields, string $hook): void
         \Lamb\with_write_transaction(function () use ($post, $fields, $hook): void {
             $post->import($fields);
             R::store($post);
-            \Lamb\Hooks\do_action($hook, (int) $post->id);
+            \Lamb\Post\fire_write_hook($hook, (int) $post->id);
             bump_content_timestamp();
         });
     } catch (\Throwable $e) {

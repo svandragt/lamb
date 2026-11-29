@@ -52,11 +52,17 @@ class PostTransactionHooksTest extends TestCase
             throw new \RuntimeException('module refused');
         });
 
+        $log = ini_set('error_log', '/dev/null');
         try {
             save(populate_bean('A status.'));
             $this->fail('Expected the save to fail.');
-        } catch (\RuntimeException $e) {
-            $this->assertSame('module refused', $e->getMessage());
+        } catch (\RedBeanPHP\RedException\SQL $e) {
+            // Rethrown as a database error, so every caller's failed-save path applies.
+            $this->assertSame('post.saving callback failed: module refused', $e->getMessage());
+        } finally {
+            if ($log !== false) {
+                ini_set('error_log', $log);
+            }
         }
 
         $this->assertSame(0, R::count('post'));
@@ -72,10 +78,15 @@ class PostTransactionHooksTest extends TestCase
             throw new \RuntimeException('module refused');
         });
 
+        $log = ini_set('error_log', '/dev/null');
         try {
             soft_delete_post($bean);
             $this->fail('Expected the trash to fail.');
-        } catch (\RuntimeException) {
+        } catch (\RedBeanPHP\RedException\SQL) {
+        } finally {
+            if ($log !== false) {
+                ini_set('error_log', $log);
+            }
         }
 
         $this->assertSame((int) $bean->id, $seen);
@@ -96,5 +107,16 @@ class PostTransactionHooksTest extends TestCase
 
         $this->assertNull($deletedWhenFired, 'fired after the row is stored, in the same transaction');
         $this->assertEmpty(R::load('post', $bean->id)->deleted);
+    }
+
+    public function testDefaultSubscribersWireWebmentionIntoEveryWriteOnce(): void
+    {
+        \Lamb\Post\register_default_subscribers();
+        \Lamb\Post\register_default_subscribers();
+
+        $this->assertSame(['\\Lamb\\Webmention\\mark_pending'], \Lamb\Hooks\callbacks('post.saving'));
+        $this->assertSame(['\\Lamb\\Webmention\\enqueue_deletion_resends'], \Lamb\Hooks\callbacks('post.trashing'));
+        $this->assertSame(['\\Lamb\\Webmention\\reconcile_resends_on_restore'], \Lamb\Hooks\callbacks('post.restoring'));
+        $this->assertSame(['\\Lamb\\Webmention\\enqueue_for_post'], \Lamb\Hooks\callbacks('post.published'));
     }
 }

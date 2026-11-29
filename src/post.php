@@ -840,8 +840,33 @@ function emit(string $event, OODBBean $bean): void
 }
 
 /**
- * Clears every `post.*` event subscriber. For test isolation between cases that
- * each register their own subscribers; production wiring runs once per request.
+ * Runs an in-transaction write hook (`post.saving`, `post.trashing`,
+ * `post.restoring`). A callback that throws aborts the write: anything other
+ * than a database error is logged and rethrown as one, so every caller's
+ * failed-write handling (a flash message, Micropub's server_error) applies.
+ *
+ * @param string $hook    The hook name.
+ * @param mixed  ...$args Passed to each callback.
+ * @return void
+ * @throws SQL When a callback fails.
+ */
+function fire_write_hook(string $hook, mixed ...$args): void
+{
+    try {
+        \Lamb\Hooks\do_action($hook, ...$args);
+    } catch (SQL $e) {
+        throw $e;
+    } catch (\Throwable $e) {
+        \Lamb\Hooks\log_failure($hook, $e);
+        throw new SQL(sprintf('%s callback failed: %s', $hook, $e->getMessage()), 0, $e);
+    }
+}
+
+/**
+ * Clears every `post.*` hook: the after-commit events and the in-transaction
+ * write hooks (`post.saving`, `post.trashing`, `post.restoring`). For test
+ * isolation between cases that each register their own subscribers; production
+ * wiring runs once per request.
  *
  * @return void
  */
@@ -867,10 +892,10 @@ function reset_subscribers(): void
  */
 function register_default_subscribers(): void
 {
-    \Lamb\Hooks\add_action('post.saving', '\Lamb\Webmention\mark_pending');
-    on('post.published', '\Lamb\Webmention\enqueue_for_post');
-    \Lamb\Hooks\add_action('post.trashing', '\Lamb\Webmention\enqueue_deletion_resends');
-    \Lamb\Hooks\add_action('post.restoring', '\Lamb\Webmention\reconcile_resends_on_restore');
+    \Lamb\Hooks\add_unique('post.saving', '\Lamb\Webmention\mark_pending');
+    \Lamb\Hooks\add_unique('post.published', '\Lamb\Webmention\enqueue_for_post');
+    \Lamb\Hooks\add_unique('post.trashing', '\Lamb\Webmention\enqueue_deletion_resends');
+    \Lamb\Hooks\add_unique('post.restoring', '\Lamb\Webmention\reconcile_resends_on_restore');
 }
 
 /**
@@ -943,7 +968,7 @@ function save(OODBBean $bean, array $context = []): void
             // Inside the transaction, before the store and not fired safely: a
             // callback sets fields written with the row (Webmention's pending
             // token), and one that throws rolls the whole save back.
-            \Lamb\Hooks\do_action('post.saving', $bean, $context);
+            fire_write_hook('post.saving', $bean, $context);
             R::store($bean);
             // finalize_slug() needs the minted id for any dedup suffix, so it runs after
             // the first store and re-stores only when it changed the slug or body.
