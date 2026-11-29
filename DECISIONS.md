@@ -6,6 +6,17 @@ Entries marked **[deduced]** were reconstructed from code and history rather tha
 
 ---
 
+## 2026-11-29 — The WordPress/Known identity migration is removed
+
+**Status:** Accepted
+**Context:** `backfill_imported_post_identity()` moved posts that the WordPress and Known importers stamped with `feed_name`/`feeditem_uuid` before 0.13.0 onto `import_uuid`. The feed-columns entry below kept it in core so it would still run on a site that removed the feed reader. It was the last core code that wrote the feed columns outside export and restore. It shipped in 0.13.0 and 0.14.0, which ran it on every boot, and in 0.15.0 and 0.16.0 behind `bin/lamb migrate`. The upgrade floor is 0.14.0 (`docs/upgrading.md`): a database older than that must stop there first. The importers have written `import_uuid` since 0.13.0, and the export shipped in 0.13.0, so no archive a Lamb export wrote carries an unmigrated row.
+
+**Decision:** Remove the migration and its `bin/lamb migrate` line. Every database at or past the upgrade floor has already run it, so it has nothing left to do. The deprecation policy assumes users are on the latest release, so it needs no grace period. Leave its `option` marker row alone, because nothing reads it.
+
+**Consequences:** This reverses the feed-columns entry's reason for keeping the migration in core. Core's remaining feed-column code is the export and restore fields and `THIRD_PARTY_MARKER_COLUMNS`. A database that skipped the 0.14.0 floor and still holds such rows keeps them as feed items. Running 0.16.0's `bin/lamb migrate` once fixes them.
+
+---
+
 ## 2026-11-29 — CI deletes each module and runs the suites without it
 
 **Status:** Accepted
