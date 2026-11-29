@@ -663,7 +663,9 @@ the build when a test that seeds is not in the group.
 
 The `without-module` CI job deletes one module directory at a time (one matrix
 entry per `src/modules/*/`) and runs the Unit and Acceptance suites with
-`--skip-group module-<name>`. A test of a module's own feature, Unit or
+`--skip-group module-<name>`, and one more entry, `all`, deletes every module
+at once and skips all their groups, so core must pass with no module. A test
+of a module's own feature, Unit or
 Acceptance, carries `@group module-<name>` on the method (on the class only when
 every test needs the module); core assertions stay untagged, so split a test
 that checks both. If that job fails, either tag the test (it tests the
