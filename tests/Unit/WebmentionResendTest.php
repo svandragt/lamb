@@ -16,6 +16,8 @@ class WebmentionResendTest extends TestCase
 
     protected function setUp(): void
     {
+        \Lamb\Post\reset_subscribers();
+        \register_webmention_write_hooks();
         if (!R::testConnection()) {
             R::setup('sqlite::memory:');
         }
@@ -29,6 +31,11 @@ class WebmentionResendTest extends TestCase
         $post->updated = '2026-01-01 00:00:00';
         $post->version = 1;
         $this->postId = (int) R::store($post);
+    }
+
+    protected function tearDown(): void
+    {
+        \Lamb\Post\reset_subscribers();
     }
 
     private function seedRow(string $status, string $target = 'https://other.example/a'): int

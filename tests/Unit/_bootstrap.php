@@ -19,3 +19,15 @@ foreach (glob(dirname(__DIR__, 2) . '/src/modules/*/*.php') ?: [] as $module_fil
         require_once $module_file;
     }
 }
+
+/**
+ * Registers the Webmention callbacks that run inside the post save, trash and
+ * restore transactions (`post.saving`, `post.trashing`, `post.restoring`), as
+ * Post\register_default_subscribers() does, without the after-commit queueing.
+ */
+function register_webmention_write_hooks(): void
+{
+    \Lamb\Hooks\add_action('post.saving', '\Lamb\Webmention\mark_pending');
+    \Lamb\Hooks\add_action('post.trashing', '\Lamb\Webmention\enqueue_deletion_resends');
+    \Lamb\Hooks\add_action('post.restoring', '\Lamb\Webmention\reconcile_resends_on_restore');
+}

@@ -13,6 +13,11 @@
  * removing a module's directory removes the feature without touching core.
  *
  * Hooks fired by core:
+ *  - post.saving (action, OODBBean $bean, array $context) — inside the save's
+ *    transaction, before the row is stored; set fields written with it.
+ *  - post.trashing, post.restoring (action, int $post_id) — inside the trash
+ *    or restore transaction, after the row is stored.
+ *    These three are NOT fired safely: a callback that throws rolls the write back.
  *  - post.created, post.updated, post.published (action, OODBBean $bean)
  *  - routes.register (action, $action, $lookup, $sublookup) — call
  *    Route\register_route() here to add routes.

@@ -10,7 +10,6 @@ use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
 
 use function Lamb\Http\is_valid_http_url;
-use function Lamb\is_notifiable;
 use function Lamb\normalize_utf8;
 use function Lamb\parse_bean;
 use function Lamb\Route\is_reserved_route;
@@ -868,7 +867,10 @@ function reset_subscribers(): void
  */
 function register_default_subscribers(): void
 {
+    \Lamb\Hooks\add_action('post.saving', '\Lamb\Webmention\mark_pending');
     on('post.published', '\Lamb\Webmention\enqueue_for_post');
+    \Lamb\Hooks\add_action('post.trashing', '\Lamb\Webmention\enqueue_deletion_resends');
+    \Lamb\Hooks\add_action('post.restoring', '\Lamb\Webmention\reconcile_resends_on_restore');
 }
 
 /**
@@ -886,8 +888,9 @@ function register_default_subscribers(): void
  * call:
  *  - `finalize_slug` — reserve/suffix a colliding or reserved slug and pin it
  *    into the front matter (the step every create path runs after its first store).
- *  - `notify` — emit `post.published` after a successful store, and, for a post
- *    that sends webmentions (not a draft or a feed item), write a random token to
+ *  - `notify` — emit `post.published` after a successful store. The context is
+ *    also passed to `post.saving`, where Webmention\mark_pending() writes, for a
+ *    post that sends webmentions (not a draft or a feed item), a random token to
  *    the row's `webmentions_pending` column in the same transaction. The webmention
  *    subscriber clears it after queueing, only while the row still holds the
  *    token; a failed queueing leaves it set for /_cron to retry
@@ -935,19 +938,12 @@ function save(OODBBean $bean, array $context = []): void
         $bean->feed_locked = 1;
     }
 
-    // Written with the row, so it commits and rolls back with the save. A token
-    // of its own, not a flag: whoever queues the webmentions clears the mark only
-    // while it still holds this save's token, so a slow queueing of an earlier
-    // save cannot clear the mark a later save set. 31 bits, because fluid mode
-    // widens an INTEGER column for a larger value, and only two saves of one post
-    // within seconds of each other ever need telling apart. Only a post that will
-    // be queued is marked: nothing would ever clear the mark of a draft or a feed item.
-    if ($context['notify'] && is_notifiable($bean)) {
-        $bean->webmentions_pending = random_int(1, 2147483647);
-    }
-
     try {
         with_write_transaction(function () use ($bean, $context): void {
+            // Inside the transaction, before the store and not fired safely: a
+            // callback sets fields written with the row (Webmention's pending
+            // token), and one that throws rolls the whole save back.
+            \Lamb\Hooks\do_action('post.saving', $bean, $context);
             R::store($bean);
             // finalize_slug() needs the minted id for any dedup suffix, so it runs after
             // the first store and re-stores only when it changed the slug or body.

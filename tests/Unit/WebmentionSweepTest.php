@@ -43,6 +43,7 @@ class WebmentionSweepTest extends TestCase
         // No subscribers: a notify save marks the post and queues nothing, which is
         // what a failed queueing leaves behind. A test that wants the queueing registers them.
         reset_subscribers();
+        \register_webmention_write_hooks();
     }
 
     protected function tearDown(): void

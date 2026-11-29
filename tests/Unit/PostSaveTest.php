@@ -36,6 +36,7 @@ class PostSaveTest extends TestCase
         $config = ['websub_hubs' => ''];
 
         reset_subscribers();
+        \register_webmention_write_hooks();
         $this->events = [];
         foreach (['post.created', 'post.updated', 'post.published'] as $event) {
             on($event, function () use ($event): void {

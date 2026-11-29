@@ -565,6 +565,28 @@ function resolve_url(string $base, string $rel): string
 }
 
 /**
+ * The `post.saving` callback: marks a notify save of a post that sends
+ * webmentions, in the row being written, so the mark commits and rolls back with
+ * the save. A token of its own, not a flag: whoever queues the webmentions clears
+ * the mark only while it still holds this save's token, so a slow queueing of an
+ * earlier save cannot clear the mark a later save set. 31 bits, because fluid
+ * mode widens an INTEGER column for a larger value, and only two saves of one
+ * post within seconds of each other ever need telling apart. Only a post that
+ * will be queued is marked: nothing would ever clear the mark of a draft or a
+ * feed item.
+ *
+ * @param OODBBean             $bean    The post about to be stored.
+ * @param array<string, mixed> $context Post\save()'s context; `notify` decides.
+ * @return void
+ */
+function mark_pending(OODBBean $bean, array $context): void
+{
+    if (!empty($context['notify']) && is_notifiable($bean)) {
+        $bean->webmentions_pending = random_int(1, 2147483647);
+    }
+}
+
+/**
  * Queue outbound webmentions for a freshly saved post, if it is eligible, and
  * clear the `webmentions_pending` mark its save set.
  *

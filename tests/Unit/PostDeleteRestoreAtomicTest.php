@@ -22,11 +22,18 @@ class PostDeleteRestoreAtomicTest extends TestCase
 {
     protected function setUp(): void
     {
+        \Lamb\Post\reset_subscribers();
+        \register_webmention_write_hooks();
         if (!R::testConnection()) {
             R::setup('sqlite::memory:');
         }
         R::freeze(false);
         R::nuke();
+    }
+
+    protected function tearDown(): void
+    {
+        \Lamb\Post\reset_subscribers();
     }
 
     private function seedPost(bool $deleted = false): \RedBeanPHP\OODBBean
