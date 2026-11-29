@@ -17,13 +17,14 @@ use PHPUnit\Framework\TestCase;
  * Length counts from the line holding `function` (or `fn`) to the closing brace
  * (or the end of the arrow function's expression). The file is read as tokens,
  * not through reflection, so methods of an anonymous class count too.
- *
- * @group module-micropub
  */
 class MicropubFunctionLengthGuardTest extends TestCase
 {
     private const MAX_LINES = 60;
 
+    /**
+     * @group module-micropub
+     */
     public function testNoFunctionInMicropubPhpIsLongerThanTheLimit(): void
     {
         $tooLong = [];

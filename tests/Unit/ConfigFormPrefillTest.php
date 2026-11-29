@@ -79,9 +79,6 @@ class ConfigFormPrefillTest extends TestCase
         ];
     }
 
-    /**
-     * @group module-network
-     */
     public function testPrefillWritesSectionsBackAsLabelValueLines(): void
     {
         $form = settings_form_prefill("[menu_items]\nHome = /\nAbout = about\n\n[footer_items]\n\n[me]\nGithub = https://github.com/ada\n");
@@ -89,7 +86,14 @@ class ConfigFormPrefillTest extends TestCase
         $this->assertSame("Home = /\nAbout = about", $form['fields']['menu_items']);
         $this->assertSame('', $form['fields']['footer_items']);
         $this->assertSame('Github = https://github.com/ada', $form['fields']['me']);
-        $this->assertSame('', $form['fields']['feeds']);
+    }
+
+    /**
+     * @group module-network
+     */
+    public function testPrefillOffersTheFeedReadersSectionEmptyWhenUnset(): void
+    {
+        $this->assertSame('', settings_form_prefill("[menu_items]\nHome = /\n")['fields']['feeds']);
     }
 
     public function testPrefillSkipsARepeatedLabelThatReadersIgnore(): void
@@ -108,16 +112,20 @@ class ConfigFormPrefillTest extends TestCase
         $this->assertArrayNotHasKey('preconnect', $form['fields']);
     }
 
-    /**
-     * @group module-network
-     */
     public function testPrefillOfUnreadableIniIsEmptyRatherThanAnError(): void
     {
         $form = settings_form_prefill("[unclosed\n=== not ini ===\n");
 
         $this->assertSame('', $form['fields']['site_title']);
         $this->assertSame('UTC', $form['fields']['timezone']);
-        $this->assertTrue($form['checks']['feeds_draft']);
+    }
+
+    /**
+     * @group module-network
+     */
+    public function testPrefillOfUnreadableIniKeepsTheFeedDraftsDefault(): void
+    {
+        $this->assertTrue(settings_form_prefill("[unclosed\n=== not ini ===\n")['checks']['feeds_draft']);
     }
 
     public function testPostedFieldsWinOverStoredOnesEvenWhenTheyAreEmpty(): void

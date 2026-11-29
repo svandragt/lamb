@@ -59,14 +59,17 @@ class ConfigValidateTest extends TestCase
         $this->assertNotEmpty($ini);
     }
 
+    public function testGetDefaultIniTextContainsExpectedSections()
+    {
+        $this->assertStringContainsString('[menu_items]', get_default_ini_text());
+    }
+
     /**
      * @group module-network
      */
-    public function testGetDefaultIniTextContainsExpectedSections()
+    public function testGetDefaultIniTextContainsTheFeedReadersSection(): void
     {
-        $ini = get_default_ini_text();
-        $this->assertStringContainsString('[menu_items]', $ini);
-        $this->assertStringContainsString('[feeds]', $ini);
+        $this->assertStringContainsString('[feeds]', get_default_ini_text());
     }
 
     // is_menu_item

@@ -26,7 +26,7 @@ class RobotsTest extends TestCase
         $GLOBALS['private_routes'] = [];
         // As index.php does: the webmention module, when present, registers the private /mentions.
         $this->hooks = \hooks_snapshot();
-        if (function_exists('Lamb\Webmention\register_hooks')) {
+        if (\module_present('webmention')) {
             \Lamb\Webmention\register_hooks();
         }
         register_app_routes('home', null, null);

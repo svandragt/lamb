@@ -56,14 +56,9 @@ class WelcomeDraftCest
         $I->seeResponseCodeIs(404);
     }
 
-    /**
-     * @group module-webmention
-     */
-    public function testDeletingTheDraftSendsNothingAndKeepsItGone(AcceptanceTester $I): void
+    public function testDeletingTheDraftKeepsItGone(AcceptanceTester $I): void
     {
-        $this->login($I);
-        $I->amOnPage('/drafts');
-        $I->submitForm('//article[contains(., "' . self::TITLE . '")]//form[contains(@class,"form-delete")]', []);
+        $this->deleteTheDraft($I);
 
         // Each request boots the database again; none of them may bring the draft back.
         $I->amOnPage('/drafts');
@@ -74,13 +69,44 @@ class WelcomeDraftCest
 
         $I->amOnPage('/trash');
         $I->see(self::TITLE);
+    }
+
+    /**
+     * @group module-webmention
+     */
+    public function testDeletingTheDraftSendsNothing(AcceptanceTester $I): void
+    {
+        $this->deleteTheDraft($I);
+
         $I->seeNoWebmentionQueued();
+    }
+
+    public function testPublishingTheDraftTakesItOffTheDrafts(AcceptanceTester $I): void
+    {
+        $this->publishTheDraft($I);
+
+        $I->amOnPage('/drafts');
+        $I->dontSee(self::TITLE);
     }
 
     /**
      * @group module-webmention
      */
     public function testPublishingTheDraftQueuesAWebmentionToTheTargetPost(AcceptanceTester $I): void
+    {
+        $this->publishTheDraft($I);
+
+        $I->seeWebmentionQueueIs([DO_YOU_RUN_LAMB_URL]);
+    }
+
+    private function deleteTheDraft(AcceptanceTester $I): void
+    {
+        $this->login($I);
+        $I->amOnPage('/drafts');
+        $I->submitForm('//article[contains(., "' . self::TITLE . '")]//form[contains(@class,"form-delete")]', []);
+    }
+
+    private function publishTheDraft(AcceptanceTester $I): void
     {
         $this->login($I);
         $I->amOnPage('/drafts');
@@ -93,9 +119,5 @@ class WelcomeDraftCest
         $body = (string) $I->grabTextFrom('#contents');
         $I->fillField('contents', str_replace("draft: true\n", '', $body));
         $I->click('Update post');
-
-        $I->amOnPage('/drafts');
-        $I->dontSee(self::TITLE);
-        $I->seeWebmentionQueueIs([DO_YOU_RUN_LAMB_URL]);
     }
 }

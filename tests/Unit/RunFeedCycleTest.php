@@ -100,21 +100,16 @@ class RunFeedCycleTest extends TestCase
         $this->assertStringContainsString('OK: good - 3 item(s) ingested', $report);
     }
 
-    /**
-     * @group module-network
-     */
     public function testTheRunReachesTheDrainsEvenWhenAFeedFails(): void
     {
-        $this->due('bad', 'https://example.com/bad');
         $drained = false;
         $lines = [];
 
         run_feed_cycle(
-            fetch: fn(callable $output) => crawl_feeds(
-                $output,
-                ['bad' => 'https://example.com/bad'],
-                fn(string $name, string $url): array => ['ok' => false, 'items' => 0, 'error' => 'boom']
-            ),
+            // A fetch phase whose feed failed: it reports the failure and returns.
+            fetch: function (callable $output): void {
+                $output('bad: failed (boom)' . PHP_EOL);
+            },
             module_drain: function () use (&$drained): void {
                 $drained = true;
             },

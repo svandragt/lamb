@@ -95,26 +95,6 @@ class HighlightTest extends TestCase
         $this->assertStringContainsString('phiki', $bean->transformed);
     }
 
-    public function testParseBeanStillLinkifiesTagsOutsideCodeBlocks(): void
-    {
-        $bean = R::dispense('post');
-        $bean->body = "Hello #world\n\n```shell\nls\n```";
-
-        parse_bean($bean);
-
-        $this->assertStringContainsString('<a href="/tag/world" rel="tag">#world</a>', $bean->transformed);
-    }
-
-    public function testParseBeanDoesNotLinkifyInsideCodeBlocks(): void
-    {
-        $bean = R::dispense('post');
-        $bean->body = "```shell\n#comment\n```";
-
-        parse_bean($bean);
-
-        $this->assertStringNotContainsString('tag/comment', $bean->transformed);
-    }
-
     public function testParseBeanDoesNotCorruptInlineStyleColours(): void
     {
         $bean = R::dispense('post');
@@ -126,16 +106,5 @@ class HighlightTest extends TestCase
         // turn those hex colours into /tag/ links.
         $this->assertMatchesRegularExpression('/style="color: #[0-9a-fA-F]{6}/', $bean->transformed);
         $this->assertDoesNotMatchRegularExpression('/style="[^"]*<a /', $bean->transformed);
-    }
-
-    public function testParseBeanWithoutCodeIsUnaffected(): void
-    {
-        $bean = R::dispense('post');
-        $bean->body = "Just a plain post with #tag";
-
-        parse_bean($bean);
-
-        $this->assertStringNotContainsString('phiki', $bean->transformed);
-        $this->assertStringContainsString('<a href="/tag/tag" rel="tag">#tag</a>', $bean->transformed);
     }
 }

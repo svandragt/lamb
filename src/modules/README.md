@@ -158,23 +158,25 @@ pass without it, so it carries `@group module-<name>` and the job runs with
 class ExampleTest extends TestCase
 ```
 
-Tag the class when every test in it needs the module, or only the methods that
-do. A test that needs two modules carries both groups. A data-provider row
-cannot be tagged: move it to its own tagged method. Core tests stay untagged,
-so the job proves core still works without the module, and a test that sets
-up a module should do so only when its code is loaded
-(`function_exists('Lamb\Example\register_hooks')`).
+Tag the class only when every test in it needs the module, and otherwise the
+methods that do. A test that checks core and the module at once is two tests:
+split it so the core half stays untagged and runs in the module's job. A test
+that needs two modules carries both groups. A data-provider row cannot be
+tagged: move it to its own tagged method. A test that wires a module in
+`setUp()` or a shared helper does so only when the module's directory exists
+(`\module_present('example')` from `tests/Unit/_bootstrap.php`), not when its
+function exists, so a renamed callback still fails while the module is there.
 
 When the job fails for one module, decide which side the failing test is on.
 It tests the module's feature: add the group. It tests core and fails, warns
 or fatals because the module is gone: that is a coupling in core to fix, not a
-test to tag. Reproduce one entry locally:
+test to tag. Reproduce one entry locally, here for the WebSub module:
 
 ```bash
-mv src/modules/example /tmp/
-vendor/bin/codecept run Unit --skip-group module-example
-vendor/bin/codecept run Acceptance --skip-group module-example
-mv /tmp/example src/modules/
+mv src/modules/websub /tmp/
+vendor/bin/codecept run Unit --skip-group module-websub
+vendor/bin/codecept run Acceptance --skip-group module-websub
+mv /tmp/websub src/modules/
 ```
 
 A new module needs no workflow change: the job lists the directories itself.

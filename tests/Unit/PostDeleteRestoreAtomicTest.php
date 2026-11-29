@@ -81,6 +81,9 @@ class PostDeleteRestoreAtomicTest extends TestCase
         R::exec('DROP TRIGGER IF EXISTS block_write');
     }
 
+    /**
+     * @group module-webmention
+     */
     public function testADeleteWhoseResendQueueFailsLeavesThePostLive(): void
     {
         $post = $this->seedPost();

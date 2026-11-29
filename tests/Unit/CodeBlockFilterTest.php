@@ -31,13 +31,14 @@ class CodeBlockFilterTest extends TestCase
     {
         $block = '<pre><code class="language-php">echo 1;</code></pre>';
 
-        \Lamb\Hooks\add_filter('render.code_block', fn() => null);
-        $this->assertSame($block, \Lamb\filter_code_block($block));
-
-        \Lamb\Hooks\reset('render.code_block');
-        \Lamb\Hooks\add_filter('render.code_block', fn() => throw new \RuntimeException('boom'));
+        // Both cases log; keep that out of the real error log.
         $log = ini_set('error_log', '/dev/null');
         try {
+            \Lamb\Hooks\add_filter('render.code_block', fn() => null);
+            $this->assertSame($block, \Lamb\filter_code_block($block));
+
+            \Lamb\Hooks\reset('render.code_block');
+            \Lamb\Hooks\add_filter('render.code_block', fn() => throw new \RuntimeException('boom'));
             $this->assertSame($block, \Lamb\filter_code_block($block));
         } finally {
             if ($log !== false) {
@@ -71,5 +72,36 @@ class CodeBlockFilterTest extends TestCase
 
         $this->assertSame($html, $out);
         $this->assertSame([], $blocks);
+    }
+
+    public function testParseBeanStillLinkifiesTagsOutsideCodeBlocks(): void
+    {
+        $bean = R::dispense('post');
+        $bean->body = "Hello #world\n\n```shell\nls\n```";
+
+        parse_bean($bean);
+
+        $this->assertStringContainsString('<a href="/tag/world" rel="tag">#world</a>', $bean->transformed);
+    }
+
+    public function testParseBeanDoesNotLinkifyInsideCodeBlocks(): void
+    {
+        $bean = R::dispense('post');
+        $bean->body = "```shell\n#comment\n```";
+
+        parse_bean($bean);
+
+        $this->assertStringNotContainsString('tag/comment', $bean->transformed);
+    }
+
+    public function testParseBeanWithoutCodeIsUnaffected(): void
+    {
+        $bean = R::dispense('post');
+        $bean->body = "Just a plain post with #tag";
+
+        parse_bean($bean);
+
+        $this->assertStringNotContainsString('phiki', $bean->transformed);
+        $this->assertStringContainsString('<a href="/tag/tag" rel="tag">#tag</a>', $bean->transformed);
     }
 }

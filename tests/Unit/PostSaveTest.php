@@ -477,6 +477,9 @@ class PostSaveTest extends TestCase
         $this->assertSame($second, (int) R::load('post', $bean->id)->webmentions_pending);
     }
 
+    /**
+     * @group module-webmention
+     */
     public function testASaveWithoutNotifyDoesNotMarkWebmentionsPending(): void
     {
         $bean = populate_bean('A status.');
@@ -527,6 +530,7 @@ class PostSaveTest extends TestCase
     /**
      * @param array<string, mixed> $fields
      * @dataProvider postsThatSendNoWebmentions
+     * @group module-webmention
      */
     public function testANotifySaveOfAPostThatSendsNoWebmentionsIsNotMarked(array $fields): void
     {

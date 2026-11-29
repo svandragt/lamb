@@ -42,7 +42,7 @@ class WebmentionSweepTest extends TestCase
         // The production schema: it has every column the sweep's query names.
         $this->hooks = \hooks_snapshot();
         \Lamb\Webmention\register_hooks();
-        if (function_exists('Lamb\Network\add_schema')) {
+        if (\module_present('network')) {
             \Lamb\Hooks\add_unique('db.schema', '\Lamb\Network\add_schema');
         }
         ensure_schema();

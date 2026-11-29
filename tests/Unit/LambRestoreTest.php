@@ -44,7 +44,7 @@ class LambRestoreTest extends TestCase
         // feeditem_uuid, which a restore writes only when they are declared. Without
         // the module (the without-module CI job) the restore must work without them.
         $this->hooks = \hooks_snapshot();
-        if (function_exists('Lamb\Network\add_schema')) {
+        if (\module_present('network')) {
             \Lamb\Hooks\add_unique('db.schema', '\Lamb\Network\add_schema');
         }
 

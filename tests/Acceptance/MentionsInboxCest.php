@@ -7,8 +7,6 @@ use Tests\Support\AcceptanceTester;
 /**
  * Received webmentions are listed at /mentions and counted in the admin toolbar (#863).
  * Receiving one fetches the source page, so these tests store the row directly.
- *
- * @group module-webmention
  */
 class MentionsInboxCest
 {
@@ -26,11 +24,17 @@ class MentionsInboxCest
         $I->click('Create post');
     }
 
-    public function testLoggedOutVisitorIsSentToLoginLikeDrafts(AcceptanceTester $I): void
+    public function testLoggedOutVisitorIsSentToLoginFromDrafts(AcceptanceTester $I): void
     {
         $I->amOnPage('/drafts');
         $I->seeCurrentUrlMatches('~/login\?redirect_to=%2Fdrafts~');
+    }
 
+    /**
+     * @group module-webmention
+     */
+    public function testLoggedOutVisitorIsSentToLoginFromMentions(AcceptanceTester $I): void
+    {
         $I->amOnPage('/mentions');
         $I->seeCurrentUrlMatches('~/login\?redirect_to=%2Fmentions~');
         $I->dontSee('Mentions', 'h1');
@@ -38,6 +42,7 @@ class MentionsInboxCest
 
     /**
      * @group seeds-db
+     * @group module-webmention
      */
     public function testOwnerSeesMentionsFromTwoPostsWithLinksToSourceAndPost(AcceptanceTester $I): void
     {
@@ -59,6 +64,7 @@ class MentionsInboxCest
 
     /**
      * @group seeds-db
+     * @group module-webmention
      */
     public function testToolbarShowsTheCountOnlyWhenThereIsAMention(AcceptanceTester $I): void
     {
@@ -73,6 +79,9 @@ class MentionsInboxCest
         $I->seeElement('//div[@id="admin-toolbar"]//a[@href="/mentions"][normalize-space()="Mentions (1)"]');
     }
 
+    /**
+     * @group module-webmention
+     */
     public function testEmptyListSaysSo(AcceptanceTester $I): void
     {
         $this->login($I);

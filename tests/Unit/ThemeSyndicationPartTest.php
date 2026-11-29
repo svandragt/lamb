@@ -25,7 +25,7 @@ class ThemeSyndicationPartTest extends TestCase
     {
         $this->hooks = \hooks_snapshot();
         \Lamb\Hooks\reset('theme.after_entry_content');
-        if (function_exists('Lamb\Micropub\the_syndication_links')) {
+        if (\module_present('micropub')) {
             \Lamb\Hooks\add_action('theme.after_entry_content', 'Lamb\Micropub\the_syndication_links');
         }
 
