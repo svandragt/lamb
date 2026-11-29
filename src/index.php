@@ -10,17 +10,18 @@ define('ROOT_DIR', __DIR__);
 require '../vendor/autoload.php';
 
 $data_dir = Bootstrap\data_dir();
+// Before the database, so a module's tables (`db.schema`) are created with core's.
+// Modules only register hooks when they load: no database, config or session yet.
+Post\register_default_subscribers();
+Hooks\load_modules(ROOT_DIR . '/modules');
 Bootstrap\bootstrap_db($data_dir);
 // Before the session, because its cookie follows the configured site URL. On a first
-// boot this also writes the default INI, before the session exists and before the
-// post subscribers are registered.
+// boot this also writes the default INI, before the session exists.
 $config = Config\load();
 $site_url = Config\canonical_site_url($config);
 // One decision for every cookie (see Http\is_https()).
 define('IS_HTTPS', Http\is_https($_SERVER, $site_url));
 Bootstrap\bootstrap_session($data_dir, IS_HTTPS);
-Post\register_default_subscribers();
-Hooks\load_modules(ROOT_DIR . '/modules');
 
 Config\apply_timezone($config);
 // Only for the owner: a health check or a bot must neither save the draft nor read

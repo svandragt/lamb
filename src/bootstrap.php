@@ -164,7 +164,7 @@ function bootstrap_db(string $data_dir): void
     ensure_schema();
     migrate_post_table();
 
-    // Frozen mode rejects a write to any column not declared in SCHEMA instead
+    // Frozen mode rejects a write to any column not declared in schema() instead
     // of silently adding it (RedBeanPHP's default fluid behaviour) — a typo'd
     // or forgotten column becomes a thrown exception at write time rather than
     // a schema drift nobody notices. Must come after ensure_schema() and
@@ -383,18 +383,86 @@ const SCHEMA = [
         'processed_at' => 'TEXT',
         'resend' => 'INTEGER',
     ],
-    'feedstatus' => [
-        'feedkey' => 'TEXT',
-        'name' => 'TEXT',
-        'url' => 'TEXT',
-        'last_success' => 'INTEGER',
-        'last_item_date' => 'INTEGER',
-        'last_attempt' => 'INTEGER',
-        'last_error' => 'INTEGER',
-        'item_count' => 'INTEGER',
-        'error_message' => 'TEXT',
-    ],
 ];
+
+/**
+ * Column types a module may declare through `db.schema`.
+ */
+const MODULE_COLUMN_TYPES = ['TEXT', 'INTEGER', 'REAL'];
+
+/**
+ * Core's tables plus the ones modules declare through the `db.schema` hook.
+ *
+ * Each `db.schema` callback returns only its own additions, `table => [column =>
+ * type]`, and they are merged here, so two modules adding columns to one table
+ * both keep theirs. Core's columns always win, and a name or type that is not
+ * safe in DDL is logged and skipped (see is_module_identifier()).
+ *
+ * @return array<string, array<string, string>> Table => column => SQL type.
+ */
+function schema(): array
+{
+    $schema = SCHEMA;
+    foreach (module_additions('db.schema') as $table => $columns) {
+        if (!is_module_identifier($table) || !is_array($columns)) {
+            error_log(sprintf('db.schema: skipped an invalid table %s.', var_export($table, true)));
+            continue;
+        }
+        foreach ($columns as $name => $type) {
+            if (!is_module_identifier($name) || $name === 'id' || !in_array($type, MODULE_COLUMN_TYPES, true)) {
+                error_log(sprintf('db.schema: skipped invalid column %s on %s.', var_export($name, true), $table));
+                continue;
+            }
+            $schema[$table][$name] ??= $type;
+        }
+    }
+
+    return $schema;
+}
+
+/**
+ * Runs each callback on a hook with an empty array and merges what they return,
+ * two levels deep, the first callback winning a clash. A callback that throws or
+ * returns a non-array is logged and skipped.
+ *
+ * @param string $hook The hook name.
+ * @return array<array-key, mixed> The merged additions.
+ */
+function module_additions(string $hook): array
+{
+    $merged = [];
+    foreach (\Lamb\Hooks\callbacks($hook) as $callback) {
+        try {
+            $added = $callback([]);
+        } catch (\Throwable $e) {
+            \Lamb\Hooks\log_failure($hook, $e);
+            continue;
+        }
+        if (!is_array($added)) {
+            error_log(sprintf('%s callback returned %s; skipped.', $hook, get_debug_type($added)));
+            continue;
+        }
+        foreach ($added as $key => $value) {
+            $merged[$key] = is_array($value) && is_array($merged[$key] ?? null) ? $merged[$key] + $value : ($merged[$key] ?? $value);
+        }
+    }
+
+    return $merged;
+}
+
+/**
+ * Whether a module-supplied name is safe as a table, column or index name: a
+ * lowercase letter or underscore then letters, digits or underscores, and not
+ * SQLite's reserved `sqlite_` prefix. DDL also quotes every name, so SQL keywords
+ * (`order`, `group`) are fine.
+ *
+ * @param mixed $name The name.
+ * @return bool True when safe.
+ */
+function is_module_identifier(mixed $name): bool
+{
+    return is_string($name) && preg_match('/^[a-z_][a-z0-9_]{0,62}$/D', $name) === 1 && !str_starts_with($name, 'sqlite_');
+}
 
 /**
  * Creates every table in SCHEMA that does not exist yet, and ALTER-adds any
@@ -427,21 +495,53 @@ const SCHEMA = [
 function ensure_schema(): void
 {
     $existing_tables = R::getCol("SELECT name FROM sqlite_master WHERE type='table'");
+    // Core's tables decide a new install, so adding a module never counts as one.
     if (array_intersect(array_keys(SCHEMA), $existing_tables) === []) {
         create_new_database();
 
         return;
     }
-    foreach (SCHEMA as $table => $columns) {
-        if (!in_array($table, $existing_tables, true)) {
-            create_table($table, $columns);
-        }
+    ensure_tables(schema(), $existing_tables);
+}
 
-        $existing = array_column(R::getAll("PRAGMA table_info($table)"), 'name');
-        foreach ($columns as $name => $type) {
-            if (!in_array($name, $existing, true)) {
-                R::exec("ALTER TABLE $table ADD COLUMN $name $type");
+/**
+ * Creates the missing tables and ALTER-adds the missing columns of $schema.
+ *
+ * A failure on a core table or column is thrown, as before. One on a module's
+ * (anything outside SCHEMA) is logged and skipped, so a bad module declaration
+ * cannot stop every request.
+ *
+ * @param array<string, array<string, string>> $schema          Table => column => type.
+ * @param array<string>                        $existing_tables Tables the database has.
+ * @return void
+ */
+function ensure_tables(array $schema, array $existing_tables): void
+{
+    foreach ($schema as $table => $columns) {
+        try {
+            if (!in_array($table, $existing_tables, true)) {
+                create_table($table, $columns);
             }
+
+            $existing = array_column(R::getAll(sprintf('PRAGMA table_info("%s")', $table)), 'name');
+            foreach ($columns as $name => $type) {
+                if (in_array($name, $existing, true)) {
+                    continue;
+                }
+                try {
+                    R::exec(sprintf('ALTER TABLE "%s" ADD COLUMN "%s" %s', $table, $name, $type));
+                } catch (SQL $e) {
+                    if (isset(SCHEMA[$table][$name])) {
+                        throw $e;
+                    }
+                    error_log(sprintf('db.schema: could not add column %s to %s: %s', $name, $table, $e->getMessage()));
+                }
+            }
+        } catch (SQL $e) {
+            if (isset(SCHEMA[$table])) {
+                throw $e;
+            }
+            error_log(sprintf('db.schema: could not create table %s: %s', $table, $e->getMessage()));
         }
     }
 }
@@ -457,10 +557,10 @@ function create_table(string $table, array $columns): void
 {
     $definitions = [];
     foreach ($columns as $name => $type) {
-        $definitions[] = "$name $type";
+        $definitions[] = sprintf('"%s" %s', $name, $type);
     }
     R::exec(sprintf(
-        'CREATE TABLE IF NOT EXISTS %s (id INTEGER PRIMARY KEY AUTOINCREMENT, %s)',
+        'CREATE TABLE IF NOT EXISTS "%s" (id INTEGER PRIMARY KEY AUTOINCREMENT, %s)',
         $table,
         implode(', ', $definitions)
     ));
@@ -483,6 +583,10 @@ function create_new_database(): void
         }
         set_option(get_option(WELCOME_DRAFT_PENDING, ''), '1');
     });
+    // Modules' tables and columns after, isolated, so a bad one cannot undo the
+    // new install. All of schema(), not only new tables: a module may add a
+    // column to a core table (a no-op ALTER check for core's own columns).
+    ensure_tables(schema(), array_keys(SCHEMA));
 }
 
 /**
@@ -641,7 +745,27 @@ const POST_INDEXES = [
 ];
 
 /**
- * Creates any missing index from POST_INDEXES.
+ * Core's post indexes plus the ones modules declare through `db.post_indexes`
+ * (index name => post column). Core's names win; unsafe names are skipped.
+ *
+ * @return array<string, string> Index name => column.
+ */
+function post_indexes(): array
+{
+    $indexes = POST_INDEXES;
+    foreach (module_additions('db.post_indexes') as $name => $column) {
+        if (!is_module_identifier($name) || !is_module_identifier($column)) {
+            error_log(sprintf('db.post_indexes: skipped an invalid index %s.', var_export($name, true)));
+            continue;
+        }
+        $indexes[$name] ??= $column;
+    }
+
+    return $indexes;
+}
+
+/**
+ * Creates any missing index from post_indexes().
  *
  * Gated on a read of sqlite_master rather than issuing `CREATE INDEX IF NOT
  * EXISTS` unconditionally: DDL takes a write lock even when it changes nothing,
@@ -659,11 +783,18 @@ const POST_INDEXES = [
 function ensure_post_indexes(array $columns): void
 {
     $existing = R::getCol("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='post'");
-    foreach (POST_INDEXES as $name => $column) {
+    // Every other schema object's name, so a module index cannot clash with a
+    // table or another table's index (which would fail, or never count as done).
+    $taken = R::getCol("SELECT name FROM sqlite_master WHERE NOT (type='index' AND tbl_name='post')");
+    foreach (post_indexes() as $name => $column) {
         if (in_array($name, $existing, true) || !in_array($column, $columns, true)) {
             continue;
         }
-        R::exec('CREATE INDEX IF NOT EXISTS ' . $name . ' ON post(' . $column . ')');
+        if (in_array($name, $taken, true)) {
+            error_log(sprintf('db.post_indexes: skipped %s, a name already in use.', $name));
+            continue;
+        }
+        R::exec(sprintf('CREATE INDEX IF NOT EXISTS "%s" ON post("%s")', $name, $column));
     }
 }
 

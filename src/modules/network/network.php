@@ -135,6 +135,7 @@ function register_hooks(): void
     $add('cron.fetch', __NAMESPACE__ . '\\crawl_feeds');
     $add('data.migrate', __NAMESPACE__ . '\\add_data_migration_lines');
     $add('settings.data', __NAMESPACE__ . '\\add_settings_data');
+    $add('db.schema', __NAMESPACE__ . '\\add_schema');
 }
 
 /**
@@ -190,4 +191,25 @@ function data_migration_lines(bool $dry_run): array
     $drafts = 'migrate_feed_drafts: ' . ($dry_run ? 'would add' : 'added') . " draft: true to $count feed draft(s)";
 
     return [$watermarks, $drafts];
+}
+
+/**
+ * The `db.schema` callback: the per-feed `feedstatus` health table.
+ *
+ * @param array<string, array<string, string>> $schema Unused: each callback returns only its own additions.
+ * @return array<string, array<string, string>>
+ */
+function add_schema(array $schema): array
+{
+    return ['feedstatus' => [
+        'feedkey' => 'TEXT',
+        'name' => 'TEXT',
+        'url' => 'TEXT',
+        'last_success' => 'INTEGER',
+        'last_item_date' => 'INTEGER',
+        'last_attempt' => 'INTEGER',
+        'last_error' => 'INTEGER',
+        'item_count' => 'INTEGER',
+        'error_message' => 'TEXT',
+    ]];
 }

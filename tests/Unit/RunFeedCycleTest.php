@@ -271,7 +271,7 @@ class RunFeedCycleTest extends TestCase
         $saved = $config;
         $config = ['feeds' => []];
         $lines = [];
-        $hooks = ['cron.fetch', 'data.migrate', 'settings.data'];
+        $hooks = ['cron.fetch', 'data.migrate', 'settings.data', 'db.schema'];
         try {
             \Lamb\Network\register_hooks();
             \Lamb\Network\register_hooks();
@@ -306,7 +306,7 @@ class RunFeedCycleTest extends TestCase
             \Lamb\Network\register_hooks();
             $callbacks = \Lamb\Hooks\callbacks('cron.fetch');
         } finally {
-            foreach (['cron.fetch', 'data.migrate', 'settings.data'] as $hook) {
+            foreach (['cron.fetch', 'data.migrate', 'settings.data', 'db.schema'] as $hook) {
                 \Lamb\Hooks\reset($hook);
             }
         }

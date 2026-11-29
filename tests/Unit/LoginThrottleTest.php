@@ -248,7 +248,7 @@ class LoginThrottleTest extends TestCase
         $boot = new Process([
             'php',
             '-r',
-            'require "vendor/autoload.php"; \Lamb\Bootstrap\bootstrap_db($argv[1]);',
+            'require "vendor/autoload.php"; \Lamb\Hooks\load_modules("src/modules"); \Lamb\Bootstrap\bootstrap_db($argv[1]);',
             $dir,
         ]);
         $boot->mustRun();
