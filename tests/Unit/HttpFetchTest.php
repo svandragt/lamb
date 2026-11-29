@@ -27,7 +27,9 @@ class HttpFetchTest extends TestCase
         $this->assertSame(1, $opts['follow_location']);
         $this->assertSame(5, $opts['max_redirects']);
         $this->assertTrue($opts['ignore_errors']);
-        $this->assertStringContainsString('User-Agent: Lamb-Webmention', $opts['header']);
+        // Core sends this on every request a caller does not name a client for, so
+        // it names Lamb, not one module (the webmention module sends its own).
+        $this->assertMatchesRegularExpression('/^User-Agent: Lamb$/m', $opts['header']);
     }
 
     public function testCustomHeadersAreAssembledInOrder(): void
