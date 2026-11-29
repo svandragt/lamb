@@ -880,32 +880,13 @@ function reset_subscribers(): void
 }
 
 /**
- * Wires the subscribers every request needs at the seam.
- *
- * Publication is an event: notify-requested saves emit `post.published`, and the
- * notification subsystems subscribe to it rather than each re-deriving
- * "published" from a different signal (WebSub subscribes from its module). Each callee self-filters ineligible posts
- * (drafts, feed items, future-dated), so subscribing them unconditionally is
- * safe. Called once from the request bootstrap (src/index.php).
- *
- * @return void
- */
-function register_default_subscribers(): void
-{
-    \Lamb\Hooks\add_unique('post.saving', '\Lamb\Webmention\mark_pending');
-    \Lamb\Hooks\add_unique('post.published', '\Lamb\Webmention\enqueue_for_post');
-    \Lamb\Hooks\add_unique('post.trashing', '\Lamb\Webmention\enqueue_deletion_resends');
-    \Lamb\Hooks\add_unique('post.restoring', '\Lamb\Webmention\reconcile_resends_on_restore');
-}
-
-/**
  * The single funnel every post write goes through.
  *
  * Stores the bean and emits the lifecycle events that used to be a convention
  * spread across the write sites: `post.created` for a new row or `post.updated`
  * for an existing one, and `post.published` when the caller asks for
- * notification (register_default_subscribers() queues webmentions; the websub
- * module pings the hubs). Moving notification onto the
+ * notification (the webmention module queues webmentions; the websub module
+ * pings the hubs). Moving notification onto the
  * funnel's success path makes #685's "never notify a failed write" fix
  * structural rather than a per-site habit.
  *

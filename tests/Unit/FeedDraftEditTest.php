@@ -87,8 +87,8 @@ class FeedDraftEditTest extends TestCase
         require $argv[1];
         define('ROOT_URL', 'http://localhost');
         R::setup('sqlite::memory:');
+        \Lamb\Hooks\load_modules('src/modules');
         \Lamb\Bootstrap\ensure_schema();
-        \Lamb\Post\register_default_subscribers();
 
         $post = R::dispense('post');
         $post->body = $argv[2];

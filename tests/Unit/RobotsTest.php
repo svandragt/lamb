@@ -15,13 +15,24 @@ use function Lamb\Route\register_app_routes;
  */
 class RobotsTest extends TestCase
 {
+    /** @var array<string, array<int, list<callable>>> */
+    private array $hooks = [];
+
     protected function setUp(): void
     {
         // robots.txt is derived from the registered private routes, so register
         // the application's route table exactly as index.php does first.
         $GLOBALS['routes'] = [];
         $GLOBALS['private_routes'] = [];
+        // As index.php does: the webmention module registers the private /mentions.
+        $this->hooks = \hooks_snapshot();
+        \Lamb\Webmention\register_hooks();
         register_app_routes('home', null, null);
+    }
+
+    protected function tearDown(): void
+    {
+        \hooks_restore($this->hooks);
     }
 
     public function testAllowsCrawling(): void

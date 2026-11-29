@@ -9,7 +9,7 @@ use RedBeanPHP\RedException\SQL;
 use function Lamb\get_option;
 use function Lamb\Post\on;
 use function Lamb\Post\populate_bean;
-use function Lamb\Post\register_default_subscribers;
+use function Lamb\Webmention\register_hooks as register_default_subscribers;
 use function Lamb\Post\reset_subscribers;
 use function Lamb\Post\save;
 use function Lamb\set_option;
@@ -420,7 +420,7 @@ class PostSaveTest extends TestCase
         register_default_subscribers();
 
         $this->assertSame(
-            ['\Lamb\Webmention\enqueue_for_post'],
+            ['Lamb\Webmention\enqueue_for_post'],
             \Lamb\Hooks\callbacks('post.published')
         );
     }

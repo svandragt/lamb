@@ -31,3 +31,24 @@ function register_webmention_write_hooks(): void
     \Lamb\Hooks\add_unique('post.trashing', '\Lamb\Webmention\enqueue_deletion_resends');
     \Lamb\Hooks\add_unique('post.restoring', '\Lamb\Webmention\reconcile_resends_on_restore');
 }
+
+/**
+ * A copy of the hook registry, for a test to restore in tearDown().
+ *
+ * @return array<string, array<int, list<callable>>>
+ */
+function hooks_snapshot(): array
+{
+    return \Lamb\Hooks\registry();
+}
+
+/**
+ * Puts back a registry copied by hooks_snapshot().
+ *
+ * @param array<string, array<int, list<callable>>> $snapshot
+ */
+function hooks_restore(array $snapshot): void
+{
+    $registry = &\Lamb\Hooks\registry();
+    $registry = $snapshot;
+}

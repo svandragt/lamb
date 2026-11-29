@@ -6,8 +6,8 @@ use PHPUnit\Framework\TestCase;
 use RedBeanPHP\R;
 
 use function Lamb\Bootstrap\ensure_schema;
-use function Lamb\Response\count_webmentions;
-use function Lamb\Response\respond_mentions;
+use function Lamb\Webmention\count_webmentions;
+use function Lamb\Webmention\respond_mentions;
 
 use const Lamb\Webmention\WEBMENTION_DISPLAY_LIMIT;
 
@@ -17,6 +17,9 @@ use const Lamb\Webmention\WEBMENTION_DISPLAY_LIMIT;
  */
 class MentionsInboxTest extends TestCase
 {
+    /** @var array<string, array<int, list<callable>>> */
+    private array $hooks = [];
+
     protected function setUp(): void
     {
         if (!R::testConnection()) {
@@ -24,12 +27,15 @@ class MentionsInboxTest extends TestCase
         }
         R::freeze(false);
         R::nuke();
+        $this->hooks = \hooks_snapshot();
+        \Lamb\Webmention\register_hooks();
         ensure_schema();
         $_SESSION[SESSION_LOGIN] = true;
     }
 
     protected function tearDown(): void
     {
+        \hooks_restore($this->hooks);
         unset($_SESSION[SESSION_LOGIN]);
     }
 

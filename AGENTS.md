@@ -191,12 +191,12 @@ lamb/
 │   ├── cron.php          # The /_cron run: lock, rate limit, migrations, housekeeping, feed crawl, notification drains
 │   ├── cron/             # README.md only: the design of the /_cron run (cron.php)
 │   ├── http.php          # get_request_uri(); shared HTTP client: fetch(), parse_status_line()
-│   ├── webmention.php    # Webmention receiving + outbound sending queue (via /_cron)
 │   ├── hooks.php         # Hook API (actions, filters, module loader)
 │   ├── modules/          # Optional features, one directory each, loaded via Hooks\load_modules(); see modules/README.md
 │   │   ├── highlight/    # Syntax highlighting of fenced code blocks (Phiki)
 │   │   ├── known/        # Known (RSS export) import source for bin/lamb import
 │   │   ├── micropub/     # Micropub endpoint (taproot/micropub-adapter subclass) + media endpoint
+│   │   ├── webmention/   # Webmention receiving, /mentions, outbound sending queue (via /_cron), its tables
 │   │   ├── network/      # The feed reader: network.php (crawl, hook callbacks), sources.php (config/SimplePie), json_feed.php (JSON Feed), ingest.php (item→post), status.php (feedstatus health bean)
 │   │   ├── wordpress/    # WordPress (WXR) import source for bin/lamb import
 │   │   └── websub/       # WebSub hub pings on publish, hub links in the feeds
@@ -254,12 +254,12 @@ Each file declares a namespace; functions are called with the namespace prefix:
 | `routes.php` | `Lamb\Route` |
 | `security.php` | `Lamb\Security` |
 | `theme.php` + `theme/*.php` | `Lamb\Theme` |
-| `webmention.php` | `Lamb\Webmention` |
 | `hooks.php` | `Lamb\Hooks` |
 | `modules/highlight/*.php` | `Lamb\Highlight` |
 | `modules/known/*.php` | `Lamb\Known` |
 | `modules/micropub/*.php` | `Lamb\Micropub` |
 | `modules/network/*.php` | `Lamb\Network` |
+| `modules/webmention/*.php` | `Lamb\Webmention` |
 | `modules/websub/*.php` | `Lamb\Websub` |
 | `modules/wordpress/*.php` | `Lamb\WordPress` |
 
@@ -559,12 +559,12 @@ Parts you rarely need to override: `edit.php`, `login.php`, `settings.php`, `404
 
 ### Feed Ingestion (Cron)
 
-`GET /_cron` triggers `Cron\process_feeds()` (`src/cron.php`). After it takes the cron lock, and before the rate-limit check, it runs the data migrations when the code has changed (see Data migrations above). It then reads `[feeds]` from config, fetches each RSS/Atom feed via SimplePie, and creates/updates posts. Rate-limited: minimum 1 minute between full runs, 30 minutes per feed. Feed items get a `feeditem_uuid` (md5 of feed name + item ID) for deduplication. Before the crawl, the run queues webmentions for posts still marked `webmentions_pending` (`Webmention\enqueue_pending_posts()`, at most `ENQUEUE_SWEEP_LIMIT` per run). `Webmention\mark_pending()`, a `post.saving` callback inside `Post\save()`'s transaction, writes a random token to the column on a `notify` save of a post that sends webmentions (`is_notifiable()`: not a draft, not a feed item), so it commits with the row. Trash and restore queue or cancel deletion re-sends the same way, through `post.trashing` and `post.restoring` inside `change_post_state()`'s transaction. `enqueue_for_post()` clears it, only while the row still holds the token its bean carries, in the same transaction as the rows it queues (`enqueue_outbound()`'s `$claim` callback, which also makes a call with a stale token write nothing), so a `post.published` queueing that failed (a publish or an edit) is retried and a slow queueing of an earlier save cannot clear a later save's mark. The sweep reads only the ids up front and each post just before queueing it. Imports and checkbox toggles do not notify, so they never set it. The same run also drains the outbound webmention queue via `Webmention\process_outbound()`.
+`GET /_cron` triggers `Cron\process_feeds()` (`src/cron.php`). After it takes the cron lock, and before the rate-limit check, it runs the data migrations when the code has changed (see Data migrations above). It then reads `[feeds]` from config, fetches each RSS/Atom feed via SimplePie, and creates/updates posts. Rate-limited: minimum 1 minute between full runs, 30 minutes per feed. Feed items get a `feeditem_uuid` (md5 of feed name + item ID) for deduplication. The webmention module's first `cron.run` step queues webmentions for posts still marked `webmentions_pending` (`Webmention\enqueue_pending_posts()`, at most `ENQUEUE_SWEEP_LIMIT` per run). `Webmention\mark_pending()`, a `post.saving` callback inside `Post\save()`'s transaction, writes a random token to the column on a `notify` save of a post that sends webmentions (`is_notifiable()`: not a draft, not a feed item), so it commits with the row. Trash and restore queue or cancel deletion re-sends the same way, through `post.trashing` and `post.restoring` inside `change_post_state()`'s transaction. `enqueue_for_post()` clears it, only while the row still holds the token its bean carries, in the same transaction as the rows it queues (`enqueue_outbound()`'s `$claim` callback, which also makes a call with a stale token write nothing), so a `post.published` queueing that failed (a publish or an edit) is retried and a slow queueing of an earlier save cannot clear a later save's mark. The sweep reads only the ids up front and each post just before queueing it. Imports and checkbox toggles do not notify, so they never set it. Its last `cron.run` step, after WebSub's, drains the outbound webmention queue via `Webmention\process_outbound()`.
 
 ### IndieWeb Endpoints
 
 - `/micropub` + `/micropub-media` (`modules/micropub/`; the endpoint code in `micropub.php` loads only on those requests) — Micropub create/update/delete/undelete and media uploads, built on `taproot/micropub-adapter` (`LambMicropubAdapter`); tokens are introspected against the configured `token_endpoint`. Both endpoints choose the token through `request_access_token()` (Bearer header, else the trimmed `access_token` form field; both at once is a `400`), and `/micropub` hands the adapter that token via `with_access_token()` because the adapter's own `getAccessToken()` is looser. No function in `modules/micropub/micropub.php` may exceed 60 lines (`MicropubFunctionLengthGuardTest`): split a handler into named steps rather than raising the limit
-- `/webmention` (`webmention.php`) — receives and verifies inbound webmentions (stored in the `webmention` table, rendered per post by `parts/_webmentions.php`, and across all live posts, newest verified first and bounded by `WEBMENTION_DISPLAY_LIMIT`, by `/mentions` (`respond_mentions()`, login required; `count_webmentions()` feeds the admin toolbar count)); publishing/editing a post enqueues outbound webmentions in `webmentionoutbox`, sent by `/_cron`
+- `/webmention` (`modules/webmention/`) — receives and verifies inbound webmentions (stored in the `webmention` table, rendered per post by `parts/_webmentions.php`, and across all live posts, newest verified first and bounded by `WEBMENTION_DISPLAY_LIMIT`, by `/mentions` (`respond_mentions()`, login required; `count_webmentions()` feeds the admin toolbar count)); publishing/editing a post enqueues outbound webmentions in `webmentionoutbox`, sent by `/_cron`
 - WebSub (`modules/websub/`) — pings the `websub_hubs` configured hubs when a post publishes
 - `index.php` advertises `webmention`, `authorization_endpoint` and `token_endpoint` via `Link` headers, and the micropub module adds `micropub` through the `http.link_headers` filter
 - The theme `html.php` files emit the same endpoints as `<link>` tags (`micropub` through the `theme.head` action, which a custom theme must fire to advertise module links), plus `rel="indieauth-metadata"` from the optional `indieauth_metadata` setting (`the_indieauth_metadata()` in `theme/meta.php`)

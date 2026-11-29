@@ -16,8 +16,8 @@ use function Lamb\Export\build_export_archive;
  */
 class WelcomeDraftTest extends TestCase
 {
-    /** What src/index.php runs for a logged-in request, once the database, subscribers and timezone are set. */
-    private const WEB_REQUEST = '\Lamb\Post\register_default_subscribers(); \Lamb\Bootstrap\seed_welcome_draft();';
+    /** What src/index.php runs for a logged-in request, once the modules, database and timezone are set. */
+    private const WEB_REQUEST = '\Lamb\Bootstrap\seed_welcome_draft();';
 
     /** Makes every insert into `post` fail, which a save cannot recover from. */
     private const REFUSE_POSTS = <<<'PHP'
@@ -56,6 +56,8 @@ class WelcomeDraftTest extends TestCase
         use RedBeanPHP\R;
 
         require $argv[1];
+        // As index.php does: modules (Webmention's tables and hooks) before the database.
+        \Lamb\Hooks\load_modules(dirname($argv[1], 2) . '/src/modules');
         \Lamb\Bootstrap\bootstrap_db($argv[2]);
         $report = [];
         /* STATEMENTS */
@@ -203,7 +205,7 @@ class WelcomeDraftTest extends TestCase
 
         $seed = strpos($index, 'seed_welcome_draft()');
         $this->assertNotFalse($seed, 'src/index.php must seed the welcome draft');
-        foreach (['bootstrap_db(', 'register_default_subscribers()', 'apply_timezone('] as $earlier) {
+        foreach (['bootstrap_db(', 'load_modules(', 'apply_timezone('] as $earlier) {
             $this->assertLessThan($seed, (int) strpos($index, $earlier), "$earlier must run before the seed");
         }
     }
@@ -426,8 +428,8 @@ class WelcomeDraftTest extends TestCase
         use RedBeanPHP\R;
 
         require $argv[1];
+        \Lamb\Hooks\load_modules(dirname($argv[1], 2) . '/src/modules');
         \Lamb\Bootstrap\bootstrap_db($argv[2]);
-        \Lamb\Post\register_default_subscribers();
         R::getDatabaseAdapter()->getDatabase()->setLogger(new class ($argv[3]) implements \RedBeanPHP\Logger {
             public function __construct(private string $file)
             {

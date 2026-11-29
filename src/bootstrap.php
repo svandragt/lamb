@@ -350,7 +350,6 @@ const SCHEMA = [
         'feed_locked' => 'INTEGER',
         'preview_token' => 'TEXT',
         'preview_token_expires' => 'TEXT',
-        'webmentions_pending' => 'INTEGER',
     ],
     'option' => [
         'name' => 'TEXT',
@@ -360,28 +359,6 @@ const SCHEMA = [
     'redirect' => [
         'from_slug' => 'TEXT',
         'to_url' => 'TEXT',
-    ],
-    'webmention' => [
-        'source' => 'TEXT',
-        'target' => 'TEXT',
-        'post_id' => 'INTEGER',
-        'type' => 'TEXT',
-        'author' => 'TEXT',
-        'content' => 'TEXT',
-        'status' => 'TEXT',
-        'created' => 'TEXT',
-        'verified_at' => 'TEXT',
-    ],
-    'webmentionoutbox' => [
-        'post_id' => 'INTEGER',
-        'source' => 'TEXT',
-        'target' => 'TEXT',
-        'endpoint' => 'TEXT',
-        'status' => 'TEXT',
-        'attempts' => 'INTEGER',
-        'created' => 'TEXT',
-        'processed_at' => 'TEXT',
-        'resend' => 'INTEGER',
     ],
 ];
 
@@ -741,7 +718,6 @@ const POST_INDEXES = [
     'idx_post_updated'   => 'updated',
     'idx_post_draft'     => 'draft',
     'idx_post_deleted'   => 'deleted',
-    'idx_post_webmentions_pending' => 'webmentions_pending',
 ];
 
 /**

@@ -147,8 +147,9 @@ cannot be trusted to ignore a query string, and the old release would run a whol
 
 The crawl loop (`Network\crawl_feeds()` in the feed reader module, which `run_feed_cycle()` runs
 through the `cron.fetch` hook) can run for a long time — up to `FEED_FETCH_TIMEOUT` per feed —
-while the notification drains (`Websub\ping_scheduled_publishes()`,
-`Webmention\process_outbound()`) and the rate-limit watermark come after it. If
+while the notification drains (the websub and webmention modules' `cron.run`
+steps: `Websub\ping_scheduled_publishes()`, `Webmention\process_outbound()`) and
+the rate-limit watermark come after it. If
 the crawl is cut short, both are skipped, and because the watermark is unwritten
 the next run walks the same feeds and dies the same way, so outbound webmentions
 never deliver. Four things keep the run finishing:

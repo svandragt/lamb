@@ -844,7 +844,7 @@ class ResponsePostsTest extends TestCase
         // default subscribers wired. Byte-for-byte the pre-funnel behaviour.
         $this->seedNotifyTables();
         \Lamb\Post\reset_subscribers();
-        \Lamb\Post\register_default_subscribers();
+        \Lamb\Webmention\register_hooks();
 
         $post          = R::dispense('post');
         $post->body    = "- [ ] one\n\nsee [elsewhere](https://other.example/a)\n";
