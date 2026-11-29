@@ -1,0 +1,1 @@
+- Custom themes: the `authorization_endpoint`, `token_endpoint` and `indieauth-metadata` links now come from the `theme.head` hook, like the Micropub link. A custom `html.php` that still writes these tags itself shows them twice, so remove those lines from it.

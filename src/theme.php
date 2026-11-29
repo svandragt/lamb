@@ -390,7 +390,8 @@ function syndication_links(OODBBean $bean): string
         return '';
     }
     global $config;
-    $targets = $config['syndicate_to'] ?? [];
+    // The micropub module's section: without it, a stored `syndicate_to = x` stays a string.
+    $targets = is_array($config['syndicate_to'] ?? null) ? $config['syndicate_to'] : [];
     $links = [];
     foreach (preg_split('/\s+/', trim($raw)) ?: [] as $uid) {
         // Same reasoning as link_source() above: escape() doesn't cover URL

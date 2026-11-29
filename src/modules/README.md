@@ -36,8 +36,62 @@ return static function (): void {
 
 The hooks core fires are listed in the `src/hooks.php` docblock.
 
-## Not yet supported
+## Settings
 
-Module settings. A module's settings (for example WebSub's `websub_hubs`) still
-live in core config (`src/config.php`) and the settings form. Letting a module
-declare its own settings, so they move with it, is planned for a later PR.
+A module declares its settings on the `settings.fields` filter, keyed by INI
+key. Core then treats them like its own while the module is loaded:
+
+- the `ini` text joins the default INI (`Config\get_default_ini_text()`), so a
+  first boot seeds it and its values are the defaults `$config` falls back to;
+- the default INI is also the shape schema, so a `section` is always read as
+  `label => value` pairs and a `text` or `checkbox` as one value;
+- the /settings form shows each setting in the fieldset its `group` names
+  (after core's Identity links fieldset), validates it like core's fields
+  (one line for text, `label = value` lines for a section) and saves it.
+
+```php
+Hooks\add_unique('settings.fields', static fn(array $fields): array => [
+    ...$fields,
+    'example_hubs' => [
+        'group' => 'Feeds',              // fieldset legend; default "Modules"
+        'label' => 'Example hubs',
+        'help'  => 'Optional. Separate several with commas.', // HTML
+        'ini'   => ";; Example hubs, comma separated.\n;example_hubs = https://hub.example/",
+    ],
+    'example_draft' => [
+        'type'  => 'checkbox',           // saved as `true` or `false`
+        'group' => 'Feeds',
+        'label' => 'Save as drafts',
+        'ini'   => 'example_draft = true', // the box's default
+    ],
+    'example_links' => [
+        'type'  => 'section',            // a `[example_links]` section
+        'label' => 'Example links',
+        'help'  => 'One per line, written as <code>label = URL</code>.',
+        'ini'   => ';home = https://example.com/', // core writes the header
+    ],
+]);
+```
+
+`type` defaults to `text`. A text field also takes `placeholder` and
+`inputmode`, and a section `rows`. Read the values from `$config` as usual.
+
+The rules:
+
+- Keep the key a plain name (`[a-z][a-z0-9_]*`). Core's own keys, the
+  removed settings, the form's own field names and `theme_*` are refused, and
+  the declaration is skipped and logged.
+- A setting's `ini` may set only its own key. Text that sets anything else, or
+  does not parse, is left out of the default INI (and logged), and the field
+  stays.
+- The filter runs on every config read and settings render, so return the
+  array and do nothing else.
+- Keep the key when you rename a setting: stored INI must keep working.
+
+When a module is deleted, its settings leave the defaults and the form, but
+whatever the author stored stays in the INI. Saving the form carries those
+keys over unchanged, like any key the form does not own, so they apply again
+if the module comes back.
+
+Validation beyond the shape checks above (say, that a value is a URL) is not
+supported yet: read the value defensively, as `Websub\hub_urls()` does.

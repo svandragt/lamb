@@ -2,8 +2,8 @@
 
 /**
  * WebSub: pings the configured hubs when a post is published and advertises
- * them in the Atom and JSON feeds. The `websub_hubs` setting still lives in core
- * config.
+ * them in the Atom and JSON feeds. It declares the `websub_hubs` setting
+ * (settings_fields()).
  */
 
 namespace Lamb\Websub;
@@ -13,6 +13,7 @@ use Lamb\Hooks;
 require_once __DIR__ . '/websub.php';
 
 return static function (): void {
+    Hooks\add_unique('settings.fields', __NAMESPACE__ . '\\settings_fields');
     Hooks\add_action('post.published', __NAMESPACE__ . '\\ping_for_post');
     Hooks\add_filter(
         'feed.hubs',

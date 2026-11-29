@@ -21,6 +21,20 @@ foreach (glob(dirname(__DIR__, 2) . '/src/modules/*/*.php') ?: [] as $module_fil
 }
 
 /**
+ * Registers the modules' `settings.fields` callbacks, as their module.php files
+ * do, so config reads and the /settings form see the settings a real request
+ * sees. The RestoreGlobals extension calls it before every test; a test that
+ * needs a module's settings gone resets the hook itself.
+ */
+function register_module_settings(): void
+{
+    // The same strings module.php registers, so add_unique() never doubles one.
+    \Lamb\Hooks\add_unique('settings.fields', 'Lamb\Network\add_settings_fields');
+    \Lamb\Hooks\add_unique('settings.fields', 'Lamb\Websub\settings_fields');
+    \Lamb\Hooks\add_unique('settings.fields', 'Lamb\Micropub\settings_fields', \Lamb\Micropub\SETTINGS_PRIORITY);
+}
+
+/**
  * Registers the Webmention callbacks that run inside the post save, trash and
  * restore transactions (`post.saving`, `post.trashing`, `post.restoring`), as
  * Webmention\register_hooks() does, without the rest of the module's wiring.

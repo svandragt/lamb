@@ -27,6 +27,30 @@ const SCHEDULED_PUBLISH_WATERMARK = 'websub_last_scheduled_publish';
 const WEBSUB_PING_TIMEOUT = 2;
 
 /**
+ * The `settings.fields` callback: the `websub_hubs` setting.
+ *
+ * @param array<string, array<string, mixed>> $fields The settings declared so far.
+ * @return array<string, array<string, mixed>>
+ */
+function settings_fields(array $fields): array
+{
+    return [
+        ...$fields,
+        'websub_hubs' => [
+            'group' => 'Feeds',
+            'label' => 'WebSub hubs',
+            'help' => 'Optional. Hubs that push new posts to feed subscribers. Separate several with commas.',
+            'ini' => <<<'INI'
+                ;; WebSub hubs used to push new posts to feed subscribers in real time.
+                ;; Hubs are advertised in the Atom and JSON feeds, and pinged when you publish.
+                ;; Separate multiple hubs with commas.
+                ;websub_hubs = https://hub.example.com/
+                INI,
+        ],
+    ];
+}
+
+/**
  * The configured WebSub hub URLs.
  *
  * `websub_hubs` is a comma-separated list; most sites need just one. Entries that

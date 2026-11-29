@@ -41,6 +41,11 @@ class RestoreGlobals extends Extension
      */
     public function snapshot(TestEvent $event): void
     {
+        // Not a global, but state the same way: a test that resets every hook
+        // would otherwise leave the next test without the modules' settings.
+        if (function_exists('register_module_settings')) {
+            \register_module_settings();
+        }
         $this->snapshot = [];
         foreach (self::GLOBALS as $name) {
             if (array_key_exists($name, $GLOBALS)) {

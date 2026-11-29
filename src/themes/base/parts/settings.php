@@ -2,12 +2,15 @@
 
 global $data;
 
+use function Lamb\Config\module_settings;
 use function Lamb\Config\settings_form_prefill;
 use function Lamb\Theme\csrf_token;
 use function Lamb\Theme\escape;
 use function Lamb\Theme\human_time;
 use function Lamb\Theme\resolve_theme;
 
+use const Lamb\Config\SETTING_CHECKBOX;
+use const Lamb\Config\SETTING_SECTION;
 use const Lamb\Config\THEME_SETTINGS_FIELD;
 use const Lamb\Theme\RETIRED_THEMES;
 
@@ -21,6 +24,12 @@ $fields    = $form['fields'];
 $theme     = resolve_theme($fields['theme']);
 $themes    = array_diff(array_map('basename', glob(ROOT_DIR . '/themes/*', GLOB_ONLYDIR) ?: []), array_keys(RETIRED_THEMES));
 $timezones = DateTimeZone::listIdentifiers();
+
+// The loaded modules' settings, one fieldset per group, in the order first declared.
+$module_groups = [];
+foreach (module_settings() as $key => $setting) {
+    $module_groups[$setting['group']][$key] = $setting;
+}
 
 // The active theme's own fields (its settings.php), shown on the Theme tab.
 $theme_fields = $data['theme_settings']['fields'];
@@ -38,7 +47,7 @@ $text_field = static function (
     <div class="settings-form__field">
         <label for="<?= $name ?>"><?= escape($label) ?><?= $required ? ' (required)' : '' ?></label>
         <input type="text" name="<?= $name ?>" id="<?= $name ?>" value="<?= escape($fields[$name]) ?>"
-            <?= $inputmode !== '' ? 'inputmode="' . $inputmode . '"' : '' ?>
+            <?= $inputmode !== '' ? 'inputmode="' . escape($inputmode) . '"' : '' ?>
             <?= $required ? 'required' : '' ?>
             <?= $placeholder !== '' ? 'placeholder="' . escape($placeholder) . '"' : '' ?>
             <?= $help !== '' ? 'aria-describedby="' . $name . '-help"' : '' ?>>
@@ -278,56 +287,23 @@ $list_field = static function (string $name, string $label, string $help, int $r
                 ?>
             </fieldset>
 
-            <fieldset>
-                <legend>Feeds</legend>
-                <?php
-                $list_field(
-                    'feeds',
-                    'Feeds to publish',
-                    'One per line, written as <code>name = feed URL</code>, for example <code>releases = https://example.com/releases.atom</code>.'
-                );
-                ?>
-                <div class="settings-form__field">
-                    <input type="checkbox" name="feeds_draft" id="feeds_draft" value="1"<?= $form['feeds_draft'] ? ' checked' : '' ?>>
-                    <label for="feeds_draft" class="settings-form__check">Save posts from these feeds as drafts for review</label>
-                </div>
-                <?php
-                $text_field('websub_hubs', 'WebSub hubs', 'Optional. Hubs that push new posts to feed subscribers. Separate several with commas.');
-                ?>
-            </fieldset>
-
-            <fieldset>
-                <legend>IndieWeb</legend>
-                <?php
-                $text_field(
-                    'authorization_endpoint',
-                    'Authorization endpoint',
-                    'The IndieAuth server Micropub clients sign in with. Leave empty for the default.',
-                    'url',
-                    false,
-                    'https://indieauth.com/auth'
-                );
-                $text_field(
-                    'token_endpoint',
-                    'Token endpoint',
-                    'The IndieAuth server that verifies Micropub tokens. Leave empty for the default.',
-                    'url',
-                    false,
-                    'https://tokens.indieauth.com/token'
-                );
-                $text_field(
-                    'indieauth_metadata',
-                    'IndieAuth metadata',
-                    'The metadata URL your IndieAuth server gives you, for example IndieKey. Leave empty if your server does not use one.',
-                    'url'
-                );
-                $list_field(
-                    'syndicate_to',
-                    'Syndication targets',
-                    'Shown to Micropub clients. One per line, written as <code>profile URL = name</code>, for example <code>https://mastodon.social/@you = Mastodon</code>.'
-                );
-                ?>
-            </fieldset>
+            <?php foreach ($module_groups as $legend => $group) : ?>
+                <fieldset>
+                    <legend><?= escape($legend) ?></legend>
+                    <?php foreach ($group as $key => $setting) : ?>
+                        <?php if ($setting['type'] === SETTING_CHECKBOX) : ?>
+                            <div class="settings-form__field">
+                                <input type="checkbox" name="<?= $key ?>" id="<?= $key ?>" value="1"<?= $form['checks'][$key] ? ' checked' : '' ?>>
+                                <label for="<?= $key ?>" class="settings-form__check"><?= escape($setting['label']) ?></label>
+                            </div>
+                        <?php elseif ($setting['type'] === SETTING_SECTION) : ?>
+                            <?php $list_field($key, $setting['label'], $setting['help'], $setting['rows']); ?>
+                        <?php else : ?>
+                            <?php $text_field($key, $setting['label'], $setting['help'], $setting['inputmode'], false, $setting['placeholder']); ?>
+                        <?php endif; ?>
+                    <?php endforeach; ?>
+                </fieldset>
+            <?php endforeach; ?>
 
             <fieldset>
                 <legend>Redirections</legend>

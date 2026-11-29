@@ -2,8 +2,8 @@
 
 /**
  * The feed reader: crawls the feeds in the `[feeds]` setting on each /_cron run
- * and turns their items into posts. The `[feeds]` and `feeds_draft` settings
- * still live in core config.
+ * and turns their items into posts. It declares the `[feeds]` and `feeds_draft`
+ * settings (add_settings_fields()).
  */
 
 namespace Lamb\Network;

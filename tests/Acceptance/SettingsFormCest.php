@@ -86,6 +86,31 @@ class SettingsFormCest
         $I->dontSeeCheckboxIsChecked('feeds_draft');
     }
 
+    public function theModulesSettingsShowInTheirFieldsetsAndSave(AcceptanceTester $I): void
+    {
+        $this->login($I);
+        $I->amOnPage('/settings');
+        $I->seeElement('fieldset:has(legend:contains("Feeds")) textarea[name=feeds]');
+        $I->seeElement('fieldset:has(legend:contains("Feeds")) input[name=websub_hubs]');
+        $I->seeElement('fieldset:has(legend:contains("IndieWeb")) input[name=token_endpoint][placeholder="https://tokens.indieauth.com/token"]');
+        $I->fillField('site_title', 'Module settings');
+        $I->fillField('site_url', 'https://example.com');
+        $I->fillField('author_name', 'Ada Lovelace');
+        $I->fillField('feeds', 'releases = https://example.com/releases.atom');
+        $I->fillField('websub_hubs', 'https://hub.example/');
+        $I->fillField('token_endpoint', 'https://tokens.example/token');
+        $I->fillField('syndicate_to', 'https://bsky.app/profile/ada = Bluesky');
+        $I->click('Save settings');
+
+        $I->amOnPage('/settings');
+        $I->seeInField('feeds', 'releases = https://example.com/releases.atom');
+        $I->seeInField('websub_hubs', 'https://hub.example/');
+        $I->seeInField('token_endpoint', 'https://tokens.example/token');
+        $I->seeInField('syndicate_to', 'https://bsky.app/profile/ada = Bluesky');
+        $I->seeCheckboxIsChecked('feeds_draft');
+        $I->seeElement('link[rel="token_endpoint"][href="https://tokens.example/token"]');
+    }
+
     public function anEmptyAuthorNameIsRefusedAndTheOtherTypedValuesStay(AcceptanceTester $I): void
     {
         $this->login($I);

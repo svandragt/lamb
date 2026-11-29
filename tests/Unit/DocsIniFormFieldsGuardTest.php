@@ -4,7 +4,7 @@ namespace Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
 
-use const Lamb\Config\SETTINGS_FORM_SCALARS;
+use function Lamb\Config\settings_form_scalars;
 
 /**
  * Since 0.16 /settings is a form, so docs/ must name a field's label and tab instead of
@@ -24,7 +24,7 @@ class DocsIniFormFieldsGuardTest extends TestCase
             preg_match_all('/^```ini\R(.*?)^```/ms', file_get_contents($file), $blocks);
             foreach ($blocks[1] as $block) {
                 foreach (preg_split('/\R/', $block) as $line) {
-                    if (preg_match('/^\s*([A-Za-z_]+)\s*=/', $line, $m) && in_array($m[1], SETTINGS_FORM_SCALARS, true)) {
+                    if (preg_match('/^\s*([A-Za-z_]+)\s*=/', $line, $m) && in_array($m[1], settings_form_scalars(), true)) {
                         $violations[] = 'docs/' . basename($file) . ': ' . $m[1];
                     }
                 }

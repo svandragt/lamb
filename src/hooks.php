@@ -47,6 +47,12 @@
  *    migration that throws fails the run.
  *  - settings.data (filter, array $data) — the /settings template data; add
  *    keys for a module's panel. Fired safely.
+ *  - settings.fields (filter, array<string, array> $fields) — add your own
+ *    settings, INI key => declaration (`type` text|checkbox|section, `label`,
+ *    `help` HTML, `group` fieldset legend, `ini` default text, `placeholder`,
+ *    `inputmode`, `rows`). They join the default INI, the config shape schema
+ *    and the /settings form; see Config\module_settings() and
+ *    modules/README.md. Fired safely, on every config read: no I/O.
  *  - cron.fetch (action, callable(string): void $output) — the slow part of a
  *    /_cron run (the feed crawl), before the run watermark; fired safely.
  *  - cron.run (action, callable(string): void $output) — work for each /_cron
