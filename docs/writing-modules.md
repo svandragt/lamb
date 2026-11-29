@@ -59,7 +59,7 @@ There are two kinds of hook:
 
 ## Hooks Lamb fires
 
-These are all the hooks Lamb fires. The docblock at the top of [`src/hooks.php`](https://github.com/svandragt/lamb/blob/main/src/hooks.php) is the reference: it gives each hook's arguments and rules, and a test fails when this list and that docblock name different hooks.
+These are all the hooks Lamb fires. The "Hooks fired by core" list in [`src/modules/README.md`](https://github.com/svandragt/lamb/blob/main/src/modules/README.md#hooks-fired-by-core) is the reference: it gives each hook's arguments and rules, and a test fails when this list and that one name different hooks.
 
 | Hook | Kind | Use it to |
 |------|------|-----------|
