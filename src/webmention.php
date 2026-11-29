@@ -1087,30 +1087,19 @@ function send_webmention(string $endpoint, string $source, string $target): int
 }
 
 /**
- * Registers Webmention's routes, discovery links and UI. Called once per request
- * from index.php and bin/lamb until Webmention becomes a module. Calling it again
- * adds nothing.
+ * Registers Webmention's discovery links and UI. Called once per request from
+ * index.php and bin/lamb until Webmention becomes a module. Calling it again adds
+ * nothing. Its /webmention and /mentions routes stay in core's route table until
+ * then, where they keep core-route protection.
  *
  * @return void
  */
 function register_hooks(): void
 {
-    Hooks\add_unique('routes.register', __NAMESPACE__ . '\\register_routes');
     Hooks\add_unique('http.link_headers', __NAMESPACE__ . '\\add_link_header');
     Hooks\add_unique('theme.head', __NAMESPACE__ . '\\print_head_link');
     Hooks\add_unique('theme.after_content', __NAMESPACE__ . '\\print_received_mentions');
     Hooks\add_unique('admin.toolbar_links', __NAMESPACE__ . '\\add_toolbar_link');
-}
-
-/**
- * The `routes.register` callback: the public endpoint and the private /mentions page.
- *
- * @return void
- */
-function register_routes(): void
-{
-    \Lamb\Route\register_route('webmention', __NAMESPACE__ . '\\respond_webmention');
-    \Lamb\Route\register_private_route('mentions', 'Lamb\\Response\\respond_mentions');
 }
 
 /**
@@ -1131,7 +1120,7 @@ function add_link_header(array $links): array
  */
 function print_head_link(): void
 {
-    echo '<link rel="webmention" href="' . ROOT_URL . '/webmention">' . "\n";
+    echo '<link rel="webmention" href="' . \Lamb\Theme\escape(ROOT_URL . '/webmention') . '">' . "\n";
 }
 
 /**

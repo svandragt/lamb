@@ -21,16 +21,7 @@ class RobotsTest extends TestCase
         // the application's route table exactly as index.php does first.
         $GLOBALS['routes'] = [];
         $GLOBALS['private_routes'] = [];
-        // As index.php does: Webmention registers /webmention and the private /mentions.
-        \Lamb\Webmention\register_hooks();
         register_app_routes('home', null, null);
-    }
-
-    protected function tearDown(): void
-    {
-        foreach (['routes.register', 'http.link_headers', 'theme.head', 'theme.after_content', 'admin.toolbar_links'] as $hook) {
-            \Lamb\Hooks\reset($hook);
-        }
     }
 
     public function testAllowsCrawling(): void

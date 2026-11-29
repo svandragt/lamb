@@ -27,8 +27,8 @@
  *  - http.link_headers (filter, list<string> $links) — `Link:` header values.
  *  - theme.head (action) — fired inside each theme's <head> with
  *    do_action_safely(); echo extra tags (the micropub module's discovery link).
- *  - theme.after_content (action) — fired after the main content in each theme,
- *    safely; echo what follows it (Webmention's received mentions).
+ *  - theme.after_content (action) — fired after the main content in each theme
+ *    with render_safely(); echo what follows it (Webmention's received mentions).
  *  - admin.toolbar_links (filter, list<string> $links) — escaped HTML links for
  *    the logged-in admin toolbar.
  *  - feed.hubs (filter, list<string> $hubs, array $config) — WebSub hub URLs
@@ -186,6 +186,30 @@ function do_action_safely(string $hook, mixed ...$args): int
     }
 
     return $failures;
+}
+
+/**
+ * Runs every callback on an action hook that prints HTML, buffering each one: a
+ * callback that throws is logged and whatever it printed is discarded, so it
+ * cannot leave half-written markup in the page.
+ *
+ * @param string $hook    The hook name.
+ * @param mixed  ...$args Passed to each callback.
+ * @return void
+ */
+function render_safely(string $hook, mixed ...$args): void
+{
+    foreach (callbacks($hook) as $callback) {
+        ob_start();
+        try {
+            $callback(...$args);
+        } catch (\Throwable $e) {
+            ob_end_clean();
+            log_failure($hook, $e);
+            continue;
+        }
+        ob_end_flush();
+    }
 }
 
 /**
