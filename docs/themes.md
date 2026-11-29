@@ -40,6 +40,7 @@ Default:
 * The Atom and JSON feeds are rendered by Lamb itself (`Lamb\Response`), not by a theme part, so a theme needs no `feed.php` or `feed_json.php` to have working feeds. Neither file is read any more: a theme that still ships one can delete it.
 * Use the `part($basename)` function to load any other theme includes. This enables a fallback to the base theme's
   files if the file does not exist in the theme. This makes the base theme a requirement for the 2026 theme.
+* Some parts come with an optional feature rather than with a theme, so they are not in `src/themes/base/`. `part()` looks for them after the base theme, in the feature's own directory. To change one, copy it into your theme's `parts/` folder under the same name: your copy wins. See [Changing how mentions look](#changing-how-mentions-look) for the Webmention parts.
 * CSS stylesheets must be saved in a subfolder of the theme called `styles/` and are loaded using `the_styles()`.
 * `the_styles()` takes no arguments and loads `styles/styles.css` from the active theme.
 * `the_scripts()` takes no arguments and loads application scripts from `src/scripts/`, not from the active theme directory.
@@ -88,8 +89,20 @@ $accent = $config['theme_news']['accent_colour'] ?? '#0a7';
 * If `settings.php` throws or has a syntax error, `/settings` hides the Theme tab and names the file in a notice, so you can still switch to another theme.
 * The fields are plain text inputs.
 
+## Changing how mentions look
+
+The [Webmention]({{ site.baseurl }}{% link webmentions.md %}) feature brings its own two parts, in `src/modules/webmention/theme/parts/`:
+
+* `_webmentions.php` lists the mentions a post received, under that post, when you are logged in. It is printed where your `html.php` calls `render_safely('theme.after_content')`.
+* `mentions.php` is the `/mentions` page.
+
+To change either, copy it into your theme's `parts/` folder under the same name and edit the copy. Lamb uses your copy instead of the feature's. Keep the logged-in check at the top of `_webmentions.php`: mentions are a private notification for you, not public comments.
+
+Neither part has styles of its own. They use plain elements and the classes `webmentions`, `mentions` and `webmention-author`, and the built-in themes style them through their general rules. Add rules for those classes to your theme's `styles/styles.css` if you want them to look different.
+
 ## Related
 
 * [Theme Functions]({{ site.baseurl }}{% link theme-functions.md %}): reference for the helper functions theme parts call.
+* [Webmentions]({{ site.baseurl }}{% link webmentions.md %}): the feature whose parts [Changing how mentions look](#changing-how-mentions-look) covers.
 * [Media]({{ site.baseurl }}{% link media.md %}): rendered images carry intrinsic dimensions a theme's CSS has to accommodate.
 * [Site Configuration]({{ site.baseurl }}{% link site-configuration.md %}): Pick a theme in the **Theme** dropdown of the **Site** group on the **Configuration** tab at `/settings` to activate it.

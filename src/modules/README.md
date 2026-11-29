@@ -36,6 +36,31 @@ return static function (): void {
 
 The hooks core fires are listed in the `src/hooks.php` docblock.
 
+## Templates
+
+A module that renders HTML keeps its templates in its own directory, laid out
+like a theme, and adds that directory through the `theme.part_dirs` filter:
+
+```
+src/modules/<name>/theme/parts/<part>.php
+```
+
+```php
+Hooks\add_filter('theme.part_dirs', static fn(array $dirs): array =>
+    [...$dirs, __DIR__ . '/theme']);
+```
+
+`Theme\part('<part>')` then looks in the active theme, the base theme, and
+the module directories, in that order. A theme overrides a module's template by
+shipping `parts/<part>.php` itself. Render the part from a hook the themes
+fire, such as `theme.after_content`, or as the template of a route the module
+registers (`/mentions` renders `parts/mentions.php`), so the core themes never
+name the module. The webmention module is the example.
+
+Keep markup that needs styling to elements and classes a theme already styles,
+or put the rules in the theme's stylesheet only when they are generic: a theme
+cannot load a stylesheet from a module.
+
 ## Settings
 
 A module declares its settings on the `settings.fields` filter, keyed by INI

@@ -327,6 +327,11 @@ function primary_sqlite_result_code(SQL $e): int
  * Column types are advisory — SQLite is dynamically typed regardless of what
  * a column is declared as — and are named for readability, matching what
  * fluid mode would otherwise have inferred from the first value written.
+ *
+ * Modules declare their own columns, also on `post` (the feed reader's
+ * `feed_name` and `feeditem_uuid`). Without the module a new database lacks
+ * them and an existing one keeps them, so code outside the module names them
+ * only when post_columns() lists them (or, for a bean write, schema() does).
  */
 const SCHEMA = [
     'post' => [
@@ -338,8 +343,6 @@ const SCHEMA = [
         'created' => 'TEXT',
         'updated' => 'TEXT',
         'version' => 'INTEGER',
-        'feed_name' => 'TEXT',
-        'feeditem_uuid' => 'TEXT',
         'import_uuid' => 'TEXT',
         'source_url' => 'TEXT',
         'in_reply_to' => 'TEXT',
@@ -669,8 +672,21 @@ function withdraw_welcome_draft(): void
  */
 function migrate_post_table(): void
 {
-    $columns = array_column(R::getAll('PRAGMA table_info(post)'), 'name');
-    ensure_post_indexes($columns);
+    ensure_post_indexes(post_columns());
+}
+
+/**
+ * The columns the database's post table has.
+ *
+ * Read from the table, not schema(): a removed module's columns and rows stay
+ * in an existing database, so a query that keeps those rows out (feed items)
+ * must still name the column when it exists, and must not when it does not.
+ *
+ * @return list<string> Column names.
+ */
+function post_columns(): array
+{
+    return array_column(R::getAll('PRAGMA table_info(post)'), 'name');
 }
 
 /**
@@ -691,21 +707,15 @@ function migrate_post_table(): void
  *                 page render.
  *
  * The webmention module adds `idx_post_webmentions_pending` through
- * `db.post_indexes` (see its add_post_indexes()).
+ * `db.post_indexes` (see its add_post_indexes()). The feed reader adds none
+ * (see its add_schema()).
  *
- * `version` and `feed_name` are deliberately absent, both removed alongside
- * their backfills moving to `bin/lamb migrate` (#811):
- *
- * - `version` existed only to make backfill_post_version()'s probe cheap.
- *   One other SQL predicate names it — upgrade_all_posts() (response.php)
- *   pages through `WHERE version < ?` — but that runs from `bin/lamb migrate`
- *   and `bin/lamb upgrade-posts`, never from a render (#814), so a one-shot
- *   scan there does not justify an index every write has to maintain.
- * - `feed_name` has one live SQL consumer, ping_scheduled_publishes()
- *   (websub.php): `feed_name IS NULL OR feed_name = ''`. That predicate has
- *   near-zero selectivity (almost every post matches it), so SQLite picked a
- *   multi-index OR plan that measured ~2x *slower* than the plain table scan
- *   it replaced (1.775ms → 3.517ms on 20,000 rows) — the index helped nothing.
+ * `version` is deliberately absent, removed alongside its backfill moving to
+ * `bin/lamb migrate` (#811). It existed only to make backfill_post_version()'s
+ * probe cheap. One other SQL predicate names it — upgrade_all_posts()
+ * (response.php) pages through `WHERE version < ?` — but that runs from
+ * `bin/lamb migrate` and `bin/lamb upgrade-posts`, never from a render (#814),
+ * so a one-shot scan there does not justify an index every write has to maintain.
  *
  * `created` is deliberately absent too: it would serve the listings' `ORDER BY
  * created DESC`, but SQLite then also picks it for the search page's `body
@@ -845,6 +855,11 @@ function backfill_post_version(array $columns, bool $dry_run = false): int
  * is still probed before writing, and what the completion marker buys once
  * this has nothing left to migrate.
  *
+ * It stays in core, not in the feed reader's `data.migrate`: it moves rows onto
+ * core's `import_uuid`, and a site that removed the feed reader keeps the
+ * columns and the misattributed rows. It reads the columns only when the table
+ * has them, and writes them in raw SQL, which the frozen schema does not check.
+ *
  * @param list<string> $columns Column names of the post table.
  * @param bool $dry_run When true, report the row count but write nothing.
  * @return int Number of rows moved onto import_uuid (or that dry-run would move).
@@ -923,7 +938,7 @@ const DATA_MIGRATED_FOR_OPTION = 'data_migrated_for';
 function migrate_data(bool $dry_run = false): array
 {
     $prefix = $dry_run ? '[dry-run] ' : '';
-    $columns = array_column(R::getAll('PRAGMA table_info(post)'), 'name');
+    $columns = post_columns();
     $lines = [];
 
     $count = backfill_post_version($columns, $dry_run);

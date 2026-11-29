@@ -1,0 +1,1 @@
+- The templates for received webmentions and the `/mentions` page now come with the Webmention feature instead of the base theme. Pages look the same, and a custom theme still changes them by shipping its own `parts/_webmentions.php` or `parts/mentions.php`.

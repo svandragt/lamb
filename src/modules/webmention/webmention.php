@@ -10,6 +10,7 @@ use RedBeanPHP\OODBBean;
 use RedBeanPHP\R;
 use RedBeanPHP\RedException\SQL;
 
+use function Lamb\Bootstrap\post_columns;
 use function Lamb\Http\fetch_guarded;
 use function Lamb\Http\is_public_http_url;
 use function Lamb\Http\is_valid_http_url;
@@ -17,6 +18,7 @@ use function Lamb\is_deleted;
 use function Lamb\is_draft;
 use function Lamb\is_notifiable;
 use function Lamb\is_scheduled;
+use function Lamb\not_feed_item_clause;
 use function Lamb\permalink;
 use function Lamb\Post\split_reply_targets;
 use function Lamb\visible_clause;
@@ -653,7 +655,7 @@ function pending_posts_query(): array
     return [
         'sql' => 'SELECT id FROM post WHERE webmentions_pending > 0 AND '
             . $visible['sql']
-            . " AND (feed_name IS NULL OR feed_name = '') ORDER BY webmentions_pending, id LIMIT ?",
+            . ' AND ' . not_feed_item_clause() . ' ORDER BY webmentions_pending, id LIMIT ?',
         'params' => [...$visible['params'], ENQUEUE_SWEEP_LIMIT],
     ];
 }
@@ -692,13 +694,13 @@ function enqueue_pending_posts(): int
         return 0;
     }
 
+    // is_notifiable() reads feed_name, which a site without the feed reader lacks.
+    $columns = 'id, slug, transformed, in_reply_to, draft, webmentions_pending'
+        . (in_array('feed_name', post_columns(), true) ? ', feed_name' : '');
     $processed = 0;
     foreach ($ids as $id) {
         try {
-            $rows = R::getAll(
-                'SELECT id, slug, transformed, in_reply_to, feed_name, draft, webmentions_pending FROM post WHERE id = ?',
-                [$id]
-            );
+            $rows = R::getAll("SELECT $columns FROM post WHERE id = ?", [$id]);
             // No row: the post was purged since the ids were read.
             if ($rows !== [] && enqueue_for_post(array_values(R::convertToBeans('post', $rows))[0]) > 0) {
                 $processed++;
@@ -1109,6 +1111,7 @@ function register_hooks(): void
     Hooks\add_unique('db.post_indexes', __NAMESPACE__ . '\\add_post_indexes');
     Hooks\add_unique('http.link_headers', __NAMESPACE__ . '\\add_link_header');
     Hooks\add_unique('theme.head', __NAMESPACE__ . '\\print_head_link');
+    Hooks\add_unique('theme.part_dirs', __NAMESPACE__ . '\\add_part_dir');
     Hooks\add_unique('theme.after_content', __NAMESPACE__ . '\\print_received_mentions');
     Hooks\add_unique('admin.toolbar_links', __NAMESPACE__ . '\\add_toolbar_link');
 }
@@ -1132,6 +1135,19 @@ function add_link_header(array $links): array
 function print_head_link(): void
 {
     echo '<link rel="webmention" href="' . \Lamb\Theme\escape(ROOT_URL . '/webmention') . '">' . "\n";
+}
+
+/**
+ * The `theme.part_dirs` callback: the module's templates, `parts/_webmentions.php`
+ * and `parts/mentions.php`. A theme overrides either by shipping a part of the
+ * same name.
+ *
+ * @param list<string> $dirs The module template directories so far.
+ * @return list<string>
+ */
+function add_part_dir(array $dirs): array
+{
+    return [...$dirs, __DIR__ . '/theme'];
 }
 
 /**

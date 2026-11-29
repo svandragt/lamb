@@ -29,6 +29,10 @@
  *    do_action_safely(); echo extra tags (the micropub module's discovery link).
  *  - theme.after_content (action) — fired after the main content in each theme
  *    with render_safely(); echo what follows it (Webmention's received mentions).
+ *  - theme.part_dirs (filter, list<string> $dirs, called with []) — directories
+ *    laid out like a theme (`<dir>/parts/<name>.php`) that Theme\part() searches
+ *    after the active and base themes, so a module ships its own templates and
+ *    a theme overrides one by shipping a part of the same name. Fired safely.
  *  - admin.toolbar_links (filter, list<string> $links) — escaped HTML links for
  *    the logged-in admin toolbar.
  *  - feed.hubs (filter, list<string> $hubs, array $config) — WebSub hub URLs

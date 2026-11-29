@@ -82,10 +82,9 @@ global $template;
         endif;
         part($template);
         part("_related");
-        // Modules add what follows the content here: received webmentions,
-        // shown only to the logged-in author (a private notification, per
-        // docs/webmentions.md). A theme that omits the call hides them from the
-        // author entirely — this one did, and it is the default theme.
+        // Modules add what follows the content here (see the hook list in
+        // src/hooks.php). A theme that omits the call hides that output
+        // entirely — this one did, and it is the default theme.
         \Lamb\Hooks\render_safely('theme.after_content');
         ?>
     </main>

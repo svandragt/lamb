@@ -976,6 +976,24 @@ function is_notifiable(OODBBean $post): bool
 }
 
 /**
+ * The SQL condition that keeps ingested feed items out of a query, the listing
+ * twin of is_notifiable()'s feed check.
+ *
+ * The feed reader module declares `feed_name`, so a site that never ran it has
+ * no such column, and a frozen schema fails a query that names it. Then there
+ * are no feed items and the condition is `1`. A site that removed the module
+ * keeps the column and its feed items, which stay out.
+ *
+ * @return literal-string An SQL condition, with no bound parameters.
+ */
+function not_feed_item_clause(): string
+{
+    return in_array('feed_name', \Lamb\Bootstrap\post_columns(), true)
+        ? " (feed_name IS NULL OR feed_name = '') "
+        : ' 1 ';
+}
+
+/**
  * Returns true when a post is not yet publicly visible: a draft, or
  * scheduled for the future. Deleted is deliberately not part of this — a
  * trashed post is a separate state from "not published yet".
