@@ -13,6 +13,7 @@ $data_dir = Bootstrap\data_dir();
 // Before the database, so a module's tables (`db.schema`) are created with core's.
 // Modules only register hooks when they load: no database, config or session yet.
 Post\register_default_subscribers();
+Webmention\register_hooks();
 Hooks\load_modules(ROOT_DIR . '/modules');
 Bootstrap\bootstrap_db($data_dir);
 // Before the session, because its cookie follows the configured site URL. On a first
@@ -61,7 +62,6 @@ foreach (Bootstrap\cache_headers(isset($_SESSION[SESSION_LOGIN])) as $cache_head
     header($cache_header);
 }
 $core_link_headers = [
-    '<' . ROOT_URL . '/webmention>; rel="webmention"',
     '<' . $config['authorization_endpoint'] . '>; rel="authorization_endpoint"',
     '<' . $config['token_endpoint'] . '>; rel="token_endpoint"',
 ];

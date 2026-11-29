@@ -72,6 +72,7 @@ require dirname(__DIR__) . '/vendor/autoload.php';
 // count as reserved when an importer pins a slug (Route\is_reserved_route()),
 // and a post.published save reaches every subscriber.
 Post\register_default_subscribers();
+Webmention\register_hooks();
 Hooks\load_modules(ROOT_DIR . '/modules');
 
 Import\register_source([
