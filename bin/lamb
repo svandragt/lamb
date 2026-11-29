@@ -29,9 +29,9 @@
  * at a time, as each post gets viewed (see docs/upgrade-posts.md).
  *
  * migrate runs the one-time data migrations that used to run implicitly on
- * every boot (backfill_post_version(), backfill_imported_post_identity(),
- * migrate_feed_watermarks()), the one-time migrate_feed_drafts() (#924), the
- * one-time drop_experimental_gate_stamp() for the removed gate's option row,
+ * every boot (backfill_post_version(), migrate_feed_watermarks()), the
+ * one-time migrate_feed_drafts() (#924), the one-time
+ * drop_experimental_gate_stamp() for the removed gate's option row,
  * a report of the settings 0.17 removed that the stored settings still hold, plus
  * the same post upgrade as upgrade-posts (#814, reusing
  * Response\upgrade_all_posts() rather than duplicating its

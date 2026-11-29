@@ -13,9 +13,9 @@ use function Lamb\Bootstrap\migrate_post_table;
 /**
  * Covers the marker that lets a completed backfill stop probing forever
  * (issue #811), and that migrate_post_table() — the part of every boot that
- * used to run backfill_post_version() and backfill_imported_post_identity()
- * — no longer does. Both now run only from `bin/lamb migrate`; see
- * tests/Unit/BinLambTest.php for their end-to-end coverage.
+ * used to run backfill_post_version() — no longer does. It now runs only from
+ * `bin/lamb migrate`; see tests/Unit/BinLambTest.php for its end-to-end
+ * coverage.
  */
 class BackfillMarkerTest extends TestCase
 {
@@ -26,10 +26,7 @@ class BackfillMarkerTest extends TestCase
         }
         R::freeze(false);
         R::nuke();
-        R::exec(
-            'CREATE TABLE post (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT,'
-            . ' version INTEGER, feed_name TEXT, feeditem_uuid TEXT, source_url TEXT, import_uuid TEXT)'
-        );
+        R::exec('CREATE TABLE post (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT, version INTEGER)');
     }
 
     private function columns(): array
@@ -39,12 +36,11 @@ class BackfillMarkerTest extends TestCase
 
     public function testBootNoLongerMigratesUnstampedPosts(): void
     {
-        R::exec("INSERT INTO post (body, version, feed_name, feeditem_uuid) VALUES ('a', NULL, 'wordpress', 'uuid-1')");
+        R::exec("INSERT INTO post (body, version) VALUES ('a', NULL)");
 
         migrate_post_table();
 
         $this->assertNull(R::getCell('SELECT version FROM post LIMIT 1'));
-        $this->assertSame('wordpress', R::getCell('SELECT feed_name FROM post LIMIT 1'));
     }
 
     public function testADatabaseStillNeedingTheBackfillGetsIt(): void

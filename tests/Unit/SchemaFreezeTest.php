@@ -204,13 +204,12 @@ class SchemaFreezeTest extends TestCase
                     in_array('feed_name', $columns, true) || in_array('feeditem_uuid', $columns, true),
                     $post['feed_name'],
                     $post['feeditem_uuid'],
-                    \Lamb\Bootstrap\backfill_imported_post_identity($columns),
                 ]);
                 PHP);
         } finally {
             $this->removeDataDir($dir);
         }
 
-        $this->assertSame('[false,null,null,0]', $boot->getOutput(), $boot->getErrorOutput());
+        $this->assertSame('[false,null,null]', $boot->getOutput(), $boot->getErrorOutput());
     }
 }
