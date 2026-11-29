@@ -25,6 +25,8 @@ use const Lamb\HOME_SLUG;
  *        An optional feed item's fields (Network\feed_fields() builds them), for
  *        its dates, ID and permalink. Plain data, so core needs no feed library.
  * @param string|null $feed_name An optional feed name to prefix the slug and associate with the bean.
+ *        Only the feed reader passes one: it writes `feed_name` and `feeditem_uuid`,
+ *        which that module declares (`db.schema`).
  * @param OODBBean|null $bean An optional existing bean to populate. If null, a new 'post' bean is dispensed.
  * @return OODBBean The populated bean instance.
  * @noinspection CallableParameterUseCaseInTypeContextInspection

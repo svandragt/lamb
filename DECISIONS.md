@@ -19,6 +19,17 @@ The templates use plain elements and the classes `webmentions`, `mentions` and `
 
 ---
 
+## 2026-11-29 — The feed reader declares its post columns
+
+**Status:** Accepted
+**Context:** Core's `SCHEMA` declared `feed_name` and `feeditem_uuid`, which only the feed reader (`src/modules/network/`) writes. Webmention had already moved its post column into its module's `db.schema`. Moving these two means a site without the feed reader builds no such columns, while an existing database keeps them and their rows.
+
+**Decision:** The feed reader's `add_schema()` declares both columns, with no post index. Code outside the module treats them as optional. SQL names `feed_name` only when the table has it (`Bootstrap\post_columns()`, read from the table rather than `schema()`, so a site that removed the module still keeps its old feed items out of WebSub and Webmention). A bean write names them only when `schema()` declares them or the table has them, so the Lamb restore still overwrites them on a site that removed the module and drops them on one that never had it. `backfill_imported_post_identity()` stays in core rather than moving to the feed reader's `data.migrate`: it fixes posts the WordPress and Known importers wrote, moves them onto core's `import_uuid`, and must still run on a site that removed the feed reader. It already checks that the columns exist, and its raw SQL is not subject to the frozen schema.
+
+**Consequences:** The export keeps its `feed_name`/`feeditem_uuid` keys, null without the module. Restoring an archive on a site that never had the feed reader loses those two values, and a post's `feed_locked` then protects nothing.
+
+---
+
 ## 2026-11-21 — Data migrations run from /_cron after the code changes
 
 **Status:** Accepted

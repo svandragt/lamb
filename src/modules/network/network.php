@@ -194,22 +194,37 @@ function data_migration_lines(bool $dry_run): array
 }
 
 /**
- * The `db.schema` callback: the per-feed `feedstatus` health table.
+ * The `db.schema` callback: the per-feed `feedstatus` health table, and the
+ * post columns that mark a post as a feed item (`feed_name`) and dedupe it
+ * (`feeditem_uuid`, see README.md).
+ *
+ * `feed_name` gets no post index (`db.post_indexes`). Feed items are a small
+ * share of the posts, so `feed_name IS NULL OR feed_name = ''`, the predicate
+ * that keeps them out of WebSub and Webmention, matches almost every row, and
+ * with an index SQLite picked a multi-index OR plan that measured about 2x
+ * slower than the table scan (3.517 ms against 1.775 ms on 20,000 rows).
+ * `feeditem_uuid` has never had one.
  *
  * @param array<string, array<string, string>> $schema Unused: each callback returns only its own additions.
  * @return array<string, array<string, string>>
  */
 function add_schema(array $schema): array
 {
-    return ['feedstatus' => [
-        'feedkey' => 'TEXT',
-        'name' => 'TEXT',
-        'url' => 'TEXT',
-        'last_success' => 'INTEGER',
-        'last_item_date' => 'INTEGER',
-        'last_attempt' => 'INTEGER',
-        'last_error' => 'INTEGER',
-        'item_count' => 'INTEGER',
-        'error_message' => 'TEXT',
-    ]];
+    return [
+        'post' => [
+            'feed_name' => 'TEXT',
+            'feeditem_uuid' => 'TEXT',
+        ],
+        'feedstatus' => [
+            'feedkey' => 'TEXT',
+            'name' => 'TEXT',
+            'url' => 'TEXT',
+            'last_success' => 'INTEGER',
+            'last_item_date' => 'INTEGER',
+            'last_attempt' => 'INTEGER',
+            'last_error' => 'INTEGER',
+            'item_count' => 'INTEGER',
+            'error_message' => 'TEXT',
+        ],
+    ];
 }

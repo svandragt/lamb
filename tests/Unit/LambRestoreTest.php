@@ -35,8 +35,16 @@ class LambRestoreTest extends TestCase
 {
     private string $tmp_dir;
 
+    /** @var array<string, array<int, list<callable>>> */
+    private array $hooks = [];
+
     protected function setUp(): void
     {
+        // As in production with the feed reader: its module declares feed_name and
+        // feeditem_uuid, which a restore writes only when they are declared.
+        $this->hooks = \hooks_snapshot();
+        \Lamb\Hooks\add_unique('db.schema', '\Lamb\Network\add_schema');
+
         $this->tmp_dir = sys_get_temp_dir() . '/lamb_restore_test_' . bin2hex(random_bytes(6));
         mkdir($this->tmp_dir, 0777, true);
 
@@ -54,6 +62,7 @@ class LambRestoreTest extends TestCase
 
     protected function tearDown(): void
     {
+        \hooks_restore($this->hooks);
         $this->removeTree($this->tmp_dir);
     }
 
@@ -739,6 +748,50 @@ class LambRestoreTest extends TestCase
         $this->assertSame('abc123', (string) $taken_over->feeditem_uuid);
         $this->assertSame(1, (int) $taken_over->feed_locked);
         $this->assertEmpty($hello->feed_locked);
+    }
+
+    public function testWithoutTheNetworkModuleARestoreDropsTheFeedProvenance(): void
+    {
+        \Lamb\Hooks\reset('db.schema');
+        ensure_schema();
+        $archive = $this->buildArchive();
+        // Frozen, as in production: a write naming an undeclared column throws.
+        R::freeze(true);
+        try {
+            $this->importArchive($archive);
+        } finally {
+            R::freeze(false);
+        }
+
+        $this->assertSame(6, R::count('post'));
+        $taken_over = R::findOne('post', ' slug = ? ', ['taken-over']);
+        $this->assertNotNull($taken_over);
+        $this->assertSame('https://example.test/post', $taken_over->source_url);
+        $this->assertNotContains('feeditem_uuid', array_column(R::getAll('PRAGMA table_info(post)'), 'name'));
+    }
+
+    public function testAReplaceWithoutTheNetworkModuleStillOverwritesTheFeedColumnsTheTableHas(): void
+    {
+        // A site that ran the feed reader and then removed it keeps the columns.
+        ensure_schema();
+        $this->importArchive($this->buildArchive());
+        $posts = $this->samplePosts();
+        $posts[5]['feed_name'] = null;
+        $posts[5]['feeditem_uuid'] = null;
+        $archive = $this->buildArchive($posts, name: 'cleared.zip');
+
+        \Lamb\Hooks\reset('db.schema');
+        R::freeze(true);
+        try {
+            $this->importArchive($archive, true);
+        } finally {
+            R::freeze(false);
+        }
+
+        $taken_over = R::findOne('post', ' slug = ? ', ['taken-over']);
+        $this->assertNotNull($taken_over);
+        $this->assertNull($taken_over->feed_name);
+        $this->assertNull($taken_over->feeditem_uuid);
     }
 
     public function testReimportingTheSameArchiveChangesNothing(): void
