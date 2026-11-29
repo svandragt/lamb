@@ -10,6 +10,7 @@ use function Lamb\Export\collect_posts;
 use function Lamb\Export\manifest_post_entry;
 use function Lamb\Hooks\add_action;
 use function Lamb\Hooks\add_filter;
+use function Lamb\Import\run_import;
 use function Lamb\Restore\import_post;
 
 /**
@@ -131,6 +132,68 @@ class ExportRestoreHooksTest extends TestCase
 
         // Before the save: the bean has no id yet, so what the module sets is stored with the row.
         $this->assertSame(["Hello.\n", 'kept', 0], [$seen[0], $seen[1], (int) $seen[2]]);
+    }
+
+    public function testANonFiniteFloatIsSkipped(): void
+    {
+        // json_encode() with JSON_THROW_ON_ERROR cannot write INF or NAN, so one
+        // such field would abort the whole export.
+        $entry = $this->quietly(fn(): array => manifest_post_entry(
+            $this->post(['module_fields' => ['example_inf' => INF, 'example_nan' => NAN, 'example_ok' => 1.5]]),
+            'posts/2026/07/hello.md'
+        ));
+
+        $this->assertArrayNotHasKey('example_inf', $entry);
+        $this->assertArrayNotHasKey('example_nan', $entry);
+        $this->assertSame(1.5, $entry['example_ok']);
+        json_encode($entry, JSON_THROW_ON_ERROR);
+    }
+
+    public function testAModuleFieldCannotTakeAKeyTheRestoreAddsToTheEntry(): void
+    {
+        // manifest_items() sets `damaged` from reading the archive, so a module
+        // field of that name would never reach restore.post.
+        $entry = $this->quietly(fn(): array => manifest_post_entry(
+            $this->post(['module_fields' => ['damaged' => 'x']]),
+            'posts/2026/07/hello.md'
+        ));
+
+        $this->assertArrayNotHasKey('damaged', $entry);
+    }
+
+    public function testAThrowingRestoreCallbackStopsTheRunLikeAFailedSave(): void
+    {
+        // The same as a save that fails: the run stops there, and the posts
+        // before it stay restored.
+        add_action('restore.post', static function (OODBBean $bean, array $item): void {
+            if (($item['import_uuid'] ?? '') === 'u2') {
+                throw new \RuntimeException('module broke');
+            }
+        });
+        $items = [
+            ['body' => "One.\n", 'import_uuid' => 'u1', 'title' => 'one'],
+            ['body' => "Two.\n", 'import_uuid' => 'u2', 'title' => 'two'],
+            ['body' => "Three.\n", 'import_uuid' => 'u3', 'title' => 'three'],
+        ];
+
+        ob_start();
+        try {
+            run_import(
+                $items,
+                static fn(): ?string => null,
+                static fn(array $item): string => (string) $item['import_uuid'],
+                import_post(...),
+                false,
+                static fn(string $uuid): ?OODBBean => R::findOne('post', ' import_uuid = ? ', [$uuid]),
+            );
+            $this->fail('The run should have stopped.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('module broke', $e->getMessage());
+        } finally {
+            ob_end_clean();
+        }
+
+        $this->assertSame(['u1'], array_values(R::getCol('SELECT import_uuid FROM post')));
     }
 
     /**

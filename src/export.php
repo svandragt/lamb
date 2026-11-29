@@ -226,7 +226,7 @@ function asset_source_path(string $assets_root, string $relative): ?string
  * The field list is an explicit allowlist so a future column added to the post
  * bean cannot start appearing in exports (and leaking, in the case of another
  * token-like field) just by existing. A module field goes in only under a safe
- * name core does not use, with a scalar or null value. Module fields sit
+ * name core does not use, with a scalar (not INF or NAN) or null value. Module fields sit
  * between `post_version` and `source_url`, where the feed reader's fields sat
  * when core wrote them, so its exports stay byte for byte the same.
  *
@@ -251,7 +251,9 @@ function manifest_post_entry(array $post, string $path): array
     foreach (is_array($module_fields) ? $module_fields : [] as $name => $value) {
         $safe = !in_array($name, MANIFEST_CORE_KEYS, true)
             && \Lamb\Bootstrap\is_module_identifier($name)
-            && ($value === null || is_scalar($value));
+            && ($value === null || is_scalar($value))
+            // json_encode() cannot write INF or NAN, and would abort the export.
+            && !(is_float($value) && !is_finite($value));
         if (!$safe) {
             error_log(sprintf('export.post_fields: skipped field %s.', var_export($name, true)));
             continue;
@@ -264,11 +266,14 @@ function manifest_post_entry(array $post, string $path): array
 }
 
 /**
- * The keys core writes in a manifest post entry, which a module field cannot take.
+ * The keys core writes in a manifest post entry, plus the ones
+ * Restore\manifest_items() sets on the item before restore.post sees it
+ * (`title`, `body`, `damaged`, `import_uuid`), which a module field cannot take.
  */
 const MANIFEST_CORE_KEYS = [
     'path', 'id', 'slug', 'created', 'updated', 'draft', 'deleted', 'deleted_at',
     'feed_locked', 'post_version', 'source_url', 'import_uuid', 'body', 'title',
+    'damaged',
 ];
 
 /**

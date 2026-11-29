@@ -575,8 +575,9 @@ function apply_manifest_state(OODBBean $bean, array $item): void
     $bean->source_url = $item['source_url'] ?? null;
     $bean->import_uuid = (string) ($item['import_uuid'] ?? '');
 
-    // Not fired safely: a callback that throws fails this post's restore rather
-    // than saving it without the module's state. $item is the untrusted manifest.
+    // Not fired safely: a callback that throws stops the restore run before this
+    // post is saved, as a failed save does, rather than saving it without the
+    // module's state. Posts restored before it stay. $item is the untrusted manifest.
     \Lamb\Hooks\do_action('restore.post', $bean, $item);
 }
 

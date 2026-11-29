@@ -111,4 +111,17 @@ class NetworkExportRestoreTest extends TestCase
         $this->assertNull(R::load('post', $bean->id)->feed_name);
         $this->assertNull(R::load('post', $bean->id)->feeditem_uuid);
     }
+
+    public function testARestoreStoresOnlyStringsAndNullForTheFeedColumns(): void
+    {
+        // The manifest is untrusted: anything but a string or null reads as null.
+        $bean = R::dispense('post');
+        \Lamb\Network\restore_fields($bean, ['feed_name' => ['a'], 'feeditem_uuid' => 42]);
+        $this->assertNull($bean->feed_name);
+        $this->assertNull($bean->feeditem_uuid);
+
+        \Lamb\Network\restore_fields($bean, ['feed_name' => 'example', 'feeditem_uuid' => 'abc123']);
+        $this->assertSame('example', $bean->feed_name);
+        $this->assertSame('abc123', $bean->feeditem_uuid);
+    }
 }
