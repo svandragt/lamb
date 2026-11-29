@@ -6,6 +6,17 @@ Entries marked **[deduced]** were reconstructed from code and history rather tha
 
 ---
 
+## 2026-11-29 — CI deletes each module and runs the suites without it
+
+**Status:** Accepted
+**Context:** `src/modules/README.md` promises that deleting a module's directory removes the feature without touching core, but nothing checked it: a core file could call a module function or a core test could depend on one, and only a hand run would notice. Tests of a module's own feature fail without the module, so they need excluding. Two ways were considered. A test that skips itself when the module directory is absent needs the same check in every such test, and a missing check still runs and fails, while a check on the wrong test silently hides a core failure in every job. A list of test files per module kept in the workflow would go stale as tests move.
+
+**Decision:** A `without-module` job in `ci.yml` lists `src/modules/*/` and, per module, deletes the directory and runs Unit and Acceptance with `--skip-group module-<name>`. A test of the module's feature carries `@group module-<name>` (Codeception reads the docblock for Cests and PHPUnit test cases), on the class or the methods. The Unit bootstrap registers module callbacks only when their functions exist, and core tests that set a module up do so the same way. The job joins the `ci` gate. One PHP version (8.5), no coverage.
+
+**Consequences:** A new module gets its own job without a workflow change. A new module test without the tag fails that module's job, which names the test, so a missing tag is loud rather than silent; a wrong tag only drops a test from one job, and the main `test` job still runs it. A core coupling to a module shows up as a failing untagged test in that module's job. The job does not cover the Functional suite, `bin/lamb` paths without tests, or removing two modules at once.
+
+---
+
 ## 2026-11-29 — Modules declare their settings through a filter
 
 **Status:** Accepted

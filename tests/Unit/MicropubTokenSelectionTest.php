@@ -11,6 +11,8 @@ use Tests\Support\EndpointProbe;
  * Both endpoints must pick the token by the same rule, so each case runs
  * against both and expects the same outcome. The probe sets getallheaders()
  * directly, because `$_SERVER` cannot spell a header name such as AUTHORIZATION.
+ *
+ * @group module-micropub
  */
 class MicropubTokenSelectionTest extends TestCase
 {

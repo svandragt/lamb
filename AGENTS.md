@@ -657,6 +657,14 @@ the external server does not see it. Mark such a test `@group seeds-db`, on the 
 `release-verify.yml` passes `--skip-group seeds-db`, and `SeedsDbGroupGuardTest` fails
 the build when a test that seeds is not in the group.
 
+The `without-module` CI job deletes one module directory at a time (one matrix
+entry per `src/modules/*/`) and runs the Unit and Acceptance suites with
+`--skip-group module-<name>`. A test of a module's own feature, Unit or
+Acceptance, carries `@group module-<name>` on the class or the method; core
+tests stay untagged. If that job fails, either tag the test (it tests the
+module) or fix core (it breaks without the module). `src/modules/README.md`
+("Tests") has the rules and the local command.
+
 Use `#[\Codeception\Attribute\DataProvider('rows')]` or the `@dataProvider`
 annotation for data providers. Codeception ignores PHPUnit's
 `#[PHPUnit\Framework\Attributes\DataProvider]` and runs the test once with

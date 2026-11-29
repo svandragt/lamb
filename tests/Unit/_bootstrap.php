@@ -29,9 +29,19 @@ foreach (glob(dirname(__DIR__, 2) . '/src/modules/*/*.php') ?: [] as $module_fil
 function register_module_settings(): void
 {
     // The same strings module.php registers, so add_unique() never doubles one.
-    \Lamb\Hooks\add_unique('settings.fields', 'Lamb\Network\add_settings_fields');
-    \Lamb\Hooks\add_unique('settings.fields', 'Lamb\Websub\settings_fields');
-    \Lamb\Hooks\add_unique('settings.fields', 'Lamb\Micropub\settings_fields', \Lamb\Micropub\SETTINGS_PRIORITY);
+    // A deleted module's callback is missing (the without-module CI job), so skip it.
+    $callbacks = [
+        'Lamb\Network\add_settings_fields' => \Lamb\Hooks\DEFAULT_PRIORITY,
+        'Lamb\Websub\settings_fields' => \Lamb\Hooks\DEFAULT_PRIORITY,
+        'Lamb\Micropub\settings_fields' => defined('Lamb\Micropub\SETTINGS_PRIORITY')
+            ? \Lamb\Micropub\SETTINGS_PRIORITY
+            : \Lamb\Hooks\DEFAULT_PRIORITY,
+    ];
+    foreach ($callbacks as $callback => $priority) {
+        if (function_exists($callback)) {
+            \Lamb\Hooks\add_unique('settings.fields', $callback, $priority);
+        }
+    }
 }
 
 /**
@@ -41,6 +51,10 @@ function register_module_settings(): void
  */
 function register_webmention_write_hooks(): void
 {
+    // Without the module (the without-module CI job) there is nothing to register.
+    if (!function_exists('Lamb\Webmention\mark_pending')) {
+        return;
+    }
     \Lamb\Hooks\add_unique('post.saving', '\Lamb\Webmention\mark_pending');
     \Lamb\Hooks\add_unique('post.trashing', '\Lamb\Webmention\enqueue_deletion_resends');
     \Lamb\Hooks\add_unique('post.restoring', '\Lamb\Webmention\reconcile_resends_on_restore');

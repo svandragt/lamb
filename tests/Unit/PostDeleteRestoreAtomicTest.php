@@ -120,6 +120,9 @@ class PostDeleteRestoreAtomicTest extends TestCase
         $this->assertEmpty($row->resend);
     }
 
+    /**
+     * @group module-webmention
+     */
     public function testARestoreWhoseResendReconcileFailsLeavesThePostTrashed(): void
     {
         $post = $this->seedPost(true);

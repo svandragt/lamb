@@ -94,6 +94,9 @@ class PostIndexesTest extends TestCase
         $this->assertSame($expected, $this->postIndexes());
     }
 
+    /**
+     * @group module-webmention
+     */
     public function testThePendingWebmentionsSweepIsAnIndexProbe(): void
     {
         // enqueue_pending_posts() runs this predicate on every /_cron run, and almost

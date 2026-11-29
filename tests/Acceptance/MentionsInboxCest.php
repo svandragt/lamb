@@ -7,6 +7,8 @@ use Tests\Support\AcceptanceTester;
 /**
  * Received webmentions are listed at /mentions and counted in the admin toolbar (#863).
  * Receiving one fetches the source page, so these tests store the row directly.
+ *
+ * @group module-webmention
  */
 class MentionsInboxCest
 {

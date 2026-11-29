@@ -24,6 +24,8 @@ use const Lamb\Webmention\ENQUEUE_SWEEP_LIMIT;
  * after its commit. The subscriber clears the mark once the webmentions are
  * queued, but emit() only logs its failure (a locked database), so a failed
  * queueing leaves the mark set and /_cron retries the post.
+ *
+ * @group module-webmention
  */
 class WebmentionSweepTest extends TestCase
 {
@@ -40,7 +42,9 @@ class WebmentionSweepTest extends TestCase
         // The production schema: it has every column the sweep's query names.
         $this->hooks = \hooks_snapshot();
         \Lamb\Webmention\register_hooks();
-        \Lamb\Hooks\add_unique('db.schema', '\Lamb\Network\add_schema');
+        if (function_exists('Lamb\Network\add_schema')) {
+            \Lamb\Hooks\add_unique('db.schema', '\Lamb\Network\add_schema');
+        }
         ensure_schema();
 
         global $config;

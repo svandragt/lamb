@@ -85,6 +85,7 @@ class FeedJsonTemplateTest extends TestCase
     /**
      * @runInSeparateProcess
      * @preserveGlobalState disabled
+     * @group module-websub
      */
     public function testFeedJsonAdvertisesWebSubHubWhenConfigured(): void
     {
@@ -104,6 +105,7 @@ class FeedJsonTemplateTest extends TestCase
     /**
      * @runInSeparateProcess
      * @preserveGlobalState disabled
+     * @group module-websub
      */
     public function testFeedJsonAdvertisesEveryCommaSeparatedHub(): void
     {

@@ -120,3 +120,39 @@ if the module comes back.
 
 Validation beyond the shape checks above (say, that a value is a URL) is not
 supported yet: read the value defensively, as `Websub\hub_urls()` does.
+
+## Tests
+
+The `without-module` CI job (`.github/workflows/ci.yml`) checks the promise
+above: for each directory under `src/modules/` it deletes that one module and
+runs the Unit and Acceptance suites. A test of the module's own feature cannot
+pass without it, so it carries `@group module-<name>` and the job runs with
+`--skip-group module-<name>`:
+
+```php
+/**
+ * @group module-example
+ */
+class ExampleTest extends TestCase
+```
+
+Tag the class when every test in it needs the module, or only the methods that
+do. A test that needs two modules carries both groups. A data-provider row
+cannot be tagged: move it to its own tagged method. Core tests stay untagged,
+so the job proves core still works without the module, and a test that sets
+up a module should do so only when its code is loaded
+(`function_exists('Lamb\Example\register_hooks')`).
+
+When the job fails for one module, decide which side the failing test is on.
+It tests the module's feature: add the group. It tests core and fails, warns
+or fatals because the module is gone: that is a coupling in core to fix, not a
+test to tag. Reproduce one entry locally:
+
+```bash
+mv src/modules/example /tmp/
+vendor/bin/codecept run Unit --skip-group module-example
+vendor/bin/codecept run Acceptance --skip-group module-example
+mv /tmp/example src/modules/
+```
+
+A new module needs no workflow change: the job lists the directories itself.

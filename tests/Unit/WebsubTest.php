@@ -8,6 +8,9 @@ use RedBeanPHP\R;
 use function Lamb\Websub\ping_for_post;
 use function Lamb\Websub\ping_hub;
 
+/**
+ * @group module-websub
+ */
 class WebsubTest extends TestCase
 {
     protected function setUp(): void

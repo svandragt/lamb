@@ -58,6 +58,9 @@ class SettingsFormCest
         Assert::assertMatchesRegularExpression('/a\.button[^{]*\{[^}]*text-decoration: none/', $css);
     }
 
+    /**
+     * @group module-network
+     */
     public function savedValuesAreShownAgainOnReload(AcceptanceTester $I): void
     {
         $this->login($I);
@@ -86,6 +89,11 @@ class SettingsFormCest
         $I->dontSeeCheckboxIsChecked('feeds_draft');
     }
 
+    /**
+     * @group module-network
+     * @group module-websub
+     * @group module-micropub
+     */
     public function theModulesSettingsShowInTheirFieldsetsAndSave(AcceptanceTester $I): void
     {
         $this->login($I);
@@ -206,6 +214,7 @@ class SettingsFormCest
     /**
      * @dataProvider themeProvider
      * @group seeds-db
+     * @group module-micropub
      */
     public function theIndieauthMetadataFieldPublishesItsLinkTagUntilCleared(AcceptanceTester $I, Example $example): void
     {

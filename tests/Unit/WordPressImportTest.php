@@ -40,6 +40,8 @@ use function Lamb\WordPress\wordpress_uuid;
  * idempotent import. Outbound webmentions/WebSub pings are NOT triggered
  * because import_item() calls save() without `notify`, so no post.published
  * event fires.
+ *
+ * @group module-wordpress
  */
 class WordPressImportTest extends TestCase
 {

@@ -59,6 +59,9 @@ class ConfigValidateTest extends TestCase
         $this->assertNotEmpty($ini);
     }
 
+    /**
+     * @group module-network
+     */
     public function testGetDefaultIniTextContainsExpectedSections()
     {
         $ini = get_default_ini_text();

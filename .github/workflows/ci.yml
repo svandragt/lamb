@@ -156,6 +156,70 @@ jobs:
         if: matrix.php-version == '8.5'
         run: viv run coverage
 
+  # Lists the module directories for the without-module matrix below, so a new
+  # module gets its own job without editing this file.
+  modules:
+    runs-on: ubuntu-latest
+    outputs:
+      names: ${{ steps.list.outputs.names }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: List src/modules/*/
+        id: list
+        run: |
+          names=$(find src/modules -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | jq -Rnc '[inputs]')
+          echo "Modules: $names"
+          echo "names=$names" >> "$GITHUB_OUTPUT"
+
+  # Deleting a module's directory must remove the feature without touching
+  # core (src/modules/README.md). Each entry deletes one module and runs the
+  # Unit and Acceptance suites without the tests of that module's own feature,
+  # which carry `@group module-<name>`.
+  without-module:
+    needs: modules
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: ${{ fromJSON(needs.modules.outputs.names) }}
+    name: without-module (${{ matrix.module }})
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.5'
+          coverage: none
+
+      - uses: ./.github/actions/setup-viv
+
+      - name: Cache viv dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: vendor
+          key: viv-dev-${{ hashFiles('composer.lock') }}
+
+      - name: Install dependencies
+        run: viv install --no-progress
+
+      - name: Delete the module
+        env:
+          MODULE: ${{ matrix.module }}
+        run: rm -rf "src/modules/$MODULE"
+
+      - name: Run Codeception tests
+        env:
+          GIT_REF: ${{ github.ref }}
+          MODULE: ${{ matrix.module }}
+        run: |
+          LAMB_WRITE_TEST_PASSWORD=1 php make-password.php "$GIT_REF"
+          status=0
+          vendor/bin/codecept run Unit --skip-group "module-$MODULE" -o "settings: shuffle: true" || status=1
+          vendor/bin/codecept run Acceptance --skip-group "module-$MODULE" || status=1
+          exit $status
+
   # Client-side JavaScript unit tests (node:test + jsdom). Fast and
   # dependency-light, so it always runs and feeds the aggregate `ci` gate.
   js-test:
@@ -251,18 +315,19 @@ jobs:
   # passing — which would let a red PR merge.
   ci:
     runs-on: ubuntu-latest
-    needs: [quality, test, js-test, playwright, changelog]
+    needs: [quality, test, without-module, js-test, playwright, changelog]
     if: always()
     steps:
       - name: Verify required jobs succeeded
         run: |
           echo "quality:    ${{ needs.quality.result }}"
           echo "test:       ${{ needs.test.result }}"
+          echo "without-module: ${{ needs.without-module.result }}"
           echo "js-test:    ${{ needs.js-test.result }}"
           echo "playwright: ${{ needs.playwright.result }}"
           echo "changelog:  ${{ needs.changelog.result }}"
-          if [ "${{ needs.quality.result }}" != "success" ] || [ "${{ needs.test.result }}" != "success" ] || [ "${{ needs.js-test.result }}" != "success" ]; then
-            echo "::error::quality, test or js-test did not succeed"
+          if [ "${{ needs.quality.result }}" != "success" ] || [ "${{ needs.test.result }}" != "success" ] || [ "${{ needs.without-module.result }}" != "success" ] || [ "${{ needs.js-test.result }}" != "success" ]; then
+            echo "::error::quality, test, without-module or js-test did not succeed"
             exit 1
           fi
           # playwright is skipped on PRs that don't touch e2e-relevant paths;

@@ -17,6 +17,10 @@ use Symfony\Component\Process\Process;
  */
 class SchemaFreezeTest extends TestCase
 {
+    /**
+     * @group module-webmention
+     * @group module-network
+     */
     public function testFrozenSchemaAcceptsEveryDeclaredColumnAndRejectsAnUndeclaredOne(): void
     {
         $dir = sys_get_temp_dir() . '/lamb_schema_freeze_test_' . uniqid();
@@ -136,6 +140,9 @@ class SchemaFreezeTest extends TestCase
         @rmdir($dir);
     }
 
+    /**
+     * @group module-network
+     */
     public function testRemovingTheFeedReaderKeepsAnExistingSitesFeedPosts(): void
     {
         $dir = sys_get_temp_dir() . '/lamb_schema_freeze_test_' . uniqid();

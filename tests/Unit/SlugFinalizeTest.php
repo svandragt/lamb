@@ -158,6 +158,9 @@ class SlugFinalizeTest extends TestCase
     // Feed items — same-feed title collisions and explicit-slug stability
     // -------------------------------------------------------------------
 
+    /**
+     * @group module-network
+     */
     public function testSameTitledItemsFromOneFeedGetDistinctSlugs(): void
     {
         $text = "---\ntitle: Hello World\n---\nContent.";
@@ -176,6 +179,9 @@ class SlugFinalizeTest extends TestCase
         $this->assertSame('myfeed-hello-world-' . $second->id, $second->slug);
     }
 
+    /**
+     * @group module-network
+     */
     public function testFinalizedFeedItemSlugSurvivesReparse(): void
     {
         // After finalize the body carries the explicit prefixed slug, so a later

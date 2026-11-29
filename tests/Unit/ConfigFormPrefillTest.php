@@ -58,6 +58,7 @@ class ConfigFormPrefillTest extends TestCase
     /**
      * @dataProvider feedsDraftProvider
      * @param array<string, string> $posted
+     * @group module-network
      */
     public function testPrefillReadsTheFeedsDraftCheckbox(string $ini, array $posted, bool $expected): void
     {
@@ -78,6 +79,9 @@ class ConfigFormPrefillTest extends TestCase
         ];
     }
 
+    /**
+     * @group module-network
+     */
     public function testPrefillWritesSectionsBackAsLabelValueLines(): void
     {
         $form = settings_form_prefill("[menu_items]\nHome = /\nAbout = about\n\n[footer_items]\n\n[me]\nGithub = https://github.com/ada\n");
@@ -104,6 +108,9 @@ class ConfigFormPrefillTest extends TestCase
         $this->assertArrayNotHasKey('preconnect', $form['fields']);
     }
 
+    /**
+     * @group module-network
+     */
     public function testPrefillOfUnreadableIniIsEmptyRatherThanAnError(): void
     {
         $form = settings_form_prefill("[unclosed\n=== not ini ===\n");

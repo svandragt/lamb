@@ -15,6 +15,8 @@ use const Lamb\Config\SETTING_SECTION;
 
 /**
  * The micropub module's wiring: its routes, its Link header and its <head> link.
+ *
+ * @group module-micropub
  */
 class MicropubModuleTest extends TestCase
 {
@@ -76,6 +78,10 @@ class MicropubModuleTest extends TestCase
         );
     }
 
+    /**
+     * @group module-network
+     * @group module-websub
+     */
     public function testDeclaresItsSettingsAfterTheFeedReaders(): void
     {
         // Registered after Micropub's own (setUp), so only the priority puts them first.

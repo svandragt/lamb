@@ -188,6 +188,8 @@ class CronDataMigrationTest extends TestCase
 
     /**
      * A 30-minute feed run must not hold the client of a request that came for the migrations.
+     *
+     * @group module-network
      */
     public function testTheResponseEndsAfterTheMigrationStepBeforeTheFeedTasks(): void
     {
@@ -216,6 +218,8 @@ class CronDataMigrationTest extends TestCase
     /**
      * Only a request that migrated has a reason to end early. An ordinary caller keeps the
      * feed output ("Done", "Too often", errors) it has always received.
+     *
+     * @group module-network
      */
     public function testARequestThatMigratedNothingKeepsTheFeedOutput(): void
     {

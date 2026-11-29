@@ -44,6 +44,9 @@ class FeedFetchWindowTest extends TestCase
         Filesystem::removeDirectory($this->tmp);
     }
 
+    /**
+     * @group module-network
+     */
     public function testCacheDurationDoesNotOutliveTheFetchWindow(): void
     {
         $feed = $this->configuredFeed();
@@ -51,6 +54,9 @@ class FeedFetchWindowTest extends TestCase
         $this->assertLessThanOrEqual(FEED_FETCH_INTERVAL, $feed->cache_duration);
     }
 
+    /**
+     * @group module-network
+     */
     public function testConfigureAppliesTheFetchTimeout(): void
     {
         $feed = $this->configuredFeed();

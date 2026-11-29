@@ -524,6 +524,9 @@ class ResponseHandlersTest extends TestCase
         $this->assertIsString($result['ini_text']);
     }
 
+    /**
+     * @group module-network
+     */
     public function testRespondSettingsHasFeedStatusesKeyFromTheFeedReader(): void
     {
         $_SESSION[SESSION_LOGIN] = true;

@@ -10,6 +10,8 @@ use Tests\Support\AcceptanceTester;
  * upload path would need a stub IndieAuth token-introspection endpoint (it
  * calls out to a real `token_endpoint` over HTTP), so this covers only the
  * bearer-token gate, which every request hits before any network call is made.
+ *
+ * @group module-micropub
  */
 class MicropubMediaCest
 {

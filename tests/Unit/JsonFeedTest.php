@@ -11,6 +11,9 @@ use function Lamb\Network\is_json_feed_url;
 use function Lamb\Network\parse_json_feed;
 use function Lamb\Network\record_json_feed_crawl;
 
+/**
+ * @group module-network
+ */
 class JsonFeedTest extends TestCase
 {
     private function fixture(): string

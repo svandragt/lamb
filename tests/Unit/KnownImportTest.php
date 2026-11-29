@@ -32,6 +32,8 @@ use function Lamb\Theme\link_source;
  * `p-name` detection signals at once), a titled article whose inline hashtag
  * duplicates its <category> tag in a different case, and one non-published
  * item to exercise the skip path.
+ *
+ * @group module-known
  */
 class KnownImportTest extends TestCase
 {

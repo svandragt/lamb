@@ -278,6 +278,7 @@ class FeedTemplateTest extends TestCase
     /**
      * @runInSeparateProcess
      * @preserveGlobalState disabled
+     * @group module-websub
      */
     public function testFeedAdvertisesWebSubHubWhenConfigured(): void
     {
@@ -300,6 +301,7 @@ class FeedTemplateTest extends TestCase
     /**
      * @runInSeparateProcess
      * @preserveGlobalState disabled
+     * @group module-websub
      */
     public function testFeedAdvertisesEveryCommaSeparatedHub(): void
     {

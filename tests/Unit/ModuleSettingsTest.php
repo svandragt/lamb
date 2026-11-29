@@ -45,6 +45,10 @@ class ModuleSettingsTest extends TestCase
     /**
      * The shipped modules' settings, read back from the default INI they seed, are the
      * settings Lamb seeded before they moved out of core.
+     *
+     * @group module-network
+     * @group module-micropub
+     * @group module-websub
      */
     public function testTheShippedModulesSeedTheSameDefaultsAsBefore(): void
     {
@@ -69,6 +73,11 @@ class ModuleSettingsTest extends TestCase
         $this->assertStringContainsString(';indieauth_metadata = ', get_default_ini_text());
     }
 
+    /**
+     * @group module-network
+     * @group module-micropub
+     * @group module-websub
+     */
     public function testEachSettingMovedWithItsModule(): void
     {
         $owners = [];
@@ -224,6 +233,9 @@ class ModuleSettingsTest extends TestCase
         ];
     }
 
+    /**
+     * @group module-websub
+     */
     public function testAThrowingCallbackLeavesTheOthersSettings(): void
     {
         $this->declare(['example' => []]);

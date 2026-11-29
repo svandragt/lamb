@@ -63,6 +63,10 @@ class ConfigFormTest extends TestCase
 
     // form_to_ini: owned fields
 
+    /**
+     * @group module-micropub
+     * @group module-websub
+     */
     public function testFormToIniWritesThePostedSingleValues(): void
     {
         $ini = form_to_ini($this->post([
@@ -113,6 +117,7 @@ class ConfigFormTest extends TestCase
 
     /**
      * @dataProvider feedsDraftProvider
+     * @group module-network
      */
     public function testFormToIniTreatsFeedsDraftAsACheckbox(array $overrides, string $expected): void
     {
@@ -134,6 +139,9 @@ class ConfigFormTest extends TestCase
 
     // form_to_ini: sections
 
+    /**
+     * @group module-micropub
+     */
     public function testFormToIniParsesSectionTextareasIntoOrderedEntries(): void
     {
         $ini = form_to_ini($this->post([

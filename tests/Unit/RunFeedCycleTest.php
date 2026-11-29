@@ -61,6 +61,9 @@ class RunFeedCycleTest extends TestCase
         R::store($status);
     }
 
+    /**
+     * @group module-network
+     */
     public function testAFailingFeedProducesAFailedLine(): void
     {
         $this->due('bad', 'https://example.com/bad');
@@ -75,6 +78,9 @@ class RunFeedCycleTest extends TestCase
         $this->assertStringContainsString('FAILED: bad - boom', implode('', $lines));
     }
 
+    /**
+     * @group module-network
+     */
     public function testAGoodFeedAlongsideAFailingOneStillIngests(): void
     {
         $this->due('bad', 'https://example.com/bad');
@@ -94,6 +100,9 @@ class RunFeedCycleTest extends TestCase
         $this->assertStringContainsString('OK: good - 3 item(s) ingested', $report);
     }
 
+    /**
+     * @group module-network
+     */
     public function testTheRunReachesTheDrainsEvenWhenAFeedFails(): void
     {
         $this->due('bad', 'https://example.com/bad');
@@ -157,6 +166,9 @@ class RunFeedCycleTest extends TestCase
         $this->assertTrue($modulesRan);
     }
 
+    /**
+     * @group module-network
+     */
     public function testAFeedNotYetDueIsSkippedWithoutCallingTheCrawler(): void
     {
         $this->due('recent', 'https://example.com/recent', time());
@@ -254,6 +266,9 @@ class RunFeedCycleTest extends TestCase
         $this->assertContains('Feed fetch failed; see the PHP error log.' . PHP_EOL, $lines);
     }
 
+    /**
+     * @group module-network
+     */
     public function testRegisterHooksWiresTheReaderOnceAndAgainAfterAReset(): void
     {
         global $config;
@@ -288,6 +303,9 @@ class RunFeedCycleTest extends TestCase
         $this->assertSame(2, $again, 'prune and crawl, registered again after the reset');
     }
 
+    /**
+     * @group module-network
+     */
     public function testRegisterHooksRunsThePruneAsItsOwnCallbackBeforeTheCrawl(): void
     {
         try {
@@ -305,6 +323,9 @@ class RunFeedCycleTest extends TestCase
         $this->assertSame(['Lamb\\Network\\prune_step', 'Lamb\\Network\\crawl_feeds'], $callbacks);
     }
 
+    /**
+     * @group module-network
+     */
     public function testAThrowingEarlierFetchCallbackDoesNotStopTheCrawl(): void
     {
         $lines = [];

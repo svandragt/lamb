@@ -56,6 +56,9 @@ class WelcomeDraftCest
         $I->seeResponseCodeIs(404);
     }
 
+    /**
+     * @group module-webmention
+     */
     public function testDeletingTheDraftSendsNothingAndKeepsItGone(AcceptanceTester $I): void
     {
         $this->login($I);
@@ -74,6 +77,9 @@ class WelcomeDraftCest
         $I->seeNoWebmentionQueued();
     }
 
+    /**
+     * @group module-webmention
+     */
     public function testPublishingTheDraftQueuesAWebmentionToTheTargetPost(AcceptanceTester $I): void
     {
         $this->login($I);

@@ -9,6 +9,9 @@ use function Lamb\get_option;
 use function Lamb\set_option;
 use function Lamb\Websub\ping_scheduled_publishes;
 
+/**
+ * @group module-websub
+ */
 class WebsubScheduledTest extends TestCase
 {
     protected function setUp(): void

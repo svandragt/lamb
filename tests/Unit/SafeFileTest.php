@@ -16,6 +16,9 @@ class SafeFileTest extends TestCase
     // exercised indirectly via Http\fetch_guarded()'s own tests, which share
     // the same is_public_http_url() gate.
 
+    /**
+     * @group module-network
+     */
     public function testBlocksLoopbackAddress(): void
     {
         $file = new SafeFile('http://127.0.0.1/secret');
@@ -24,6 +27,9 @@ class SafeFileTest extends TestCase
         $this->assertNotNull($file->error);
     }
 
+    /**
+     * @group module-network
+     */
     public function testBlocksLinkLocalCloudMetadataAddress(): void
     {
         $file = new SafeFile('http://169.254.169.254/latest/meta-data/');
@@ -31,6 +37,9 @@ class SafeFileTest extends TestCase
         $this->assertFalse($file->success);
     }
 
+    /**
+     * @group module-network
+     */
     public function testBlocksPrivateRfc1918Address(): void
     {
         $file = new SafeFile('http://10.0.0.5/');
@@ -38,6 +47,9 @@ class SafeFileTest extends TestCase
         $this->assertFalse($file->success);
     }
 
+    /**
+     * @group module-network
+     */
     public function testBlocksMalformedUrl(): void
     {
         $file = new SafeFile('not a url');
@@ -45,6 +57,9 @@ class SafeFileTest extends TestCase
         $this->assertFalse($file->success);
     }
 
+    /**
+     * @group module-network
+     */
     public function testBlocksNonHttpScheme(): void
     {
         $file = new SafeFile('file:///etc/passwd');
@@ -52,6 +67,9 @@ class SafeFileTest extends TestCase
         $this->assertFalse($file->success);
     }
 
+    /**
+     * @group module-network
+     */
     public function testBlocksForceFsockopenSinceItBypassesPinning(): void
     {
         // force_fsockopen would route the request through fsockopen instead
@@ -67,6 +85,9 @@ class SafeFileTest extends TestCase
     // Pure logic extracted so the CURLOPT_RESOLVE pin can be verified without
     // making a real request (SafeFile's constructor fetches immediately).
 
+    /**
+     * @group module-network
+     */
     public function testBuildPinnedCurlOptionsMergesResolveEntryForLiteralIp(): void
     {
         $options = SafeFile::buildPinnedCurlOptions('http://93.184.216.34/', [], false);
@@ -74,6 +95,9 @@ class SafeFileTest extends TestCase
         $this->assertSame(['93.184.216.34:80:93.184.216.34'], $options[CURLOPT_RESOLVE]);
     }
 
+    /**
+     * @group module-network
+     */
     public function testBuildPinnedCurlOptionsUsesHttpsDefaultPort(): void
     {
         $options = SafeFile::buildPinnedCurlOptions('https://93.184.216.34/', [], false);
@@ -81,6 +105,9 @@ class SafeFileTest extends TestCase
         $this->assertSame(['93.184.216.34:443:93.184.216.34'], $options[CURLOPT_RESOLVE]);
     }
 
+    /**
+     * @group module-network
+     */
     public function testBuildPinnedCurlOptionsUsesInjectedResolverForHostnames(): void
     {
         $resolver = fn (string $host) => ['93.184.216.34'];
@@ -90,6 +117,9 @@ class SafeFileTest extends TestCase
         $this->assertSame(['good.example:80:93.184.216.34'], $options[CURLOPT_RESOLVE]);
     }
 
+    /**
+     * @group module-network
+     */
     public function testBuildPinnedCurlOptionsPreservesExistingCurlOptions(): void
     {
         $options = SafeFile::buildPinnedCurlOptions('http://93.184.216.34/', [CURLOPT_TIMEOUT => 10], false);
@@ -98,6 +128,9 @@ class SafeFileTest extends TestCase
         $this->assertArrayHasKey(CURLOPT_RESOLVE, $options);
     }
 
+    /**
+     * @group module-network
+     */
     public function testBuildPinnedCurlOptionsReturnsFalseForPrivateResolvedIp(): void
     {
         $resolver = fn (string $host) => ['127.0.0.1'];
@@ -105,11 +138,17 @@ class SafeFileTest extends TestCase
         $this->assertFalse(SafeFile::buildPinnedCurlOptions('http://evil.example/', [], false, $resolver));
     }
 
+    /**
+     * @group module-network
+     */
     public function testBuildPinnedCurlOptionsReturnsFalseForMalformedUrl(): void
     {
         $this->assertFalse(SafeFile::buildPinnedCurlOptions('not a url', [], false));
     }
 
+    /**
+     * @group module-network
+     */
     public function testBuildPinnedCurlOptionsReturnsFalseWhenForceFsockopenRequested(): void
     {
         $this->assertFalse(SafeFile::buildPinnedCurlOptions('http://93.184.216.34/', [], true));
@@ -123,6 +162,9 @@ class SafeFileTest extends TestCase
     // this is pure option-building, tested without a request; the constructor's use
     // of it can't be asserted here because SimplePie fetches as it is constructed.
 
+    /**
+     * @group module-network
+     */
     public function testCapBodyCurlOptionsPreservesExistingCurlOptions(): void
     {
         $options = SafeFile::capBodyCurlOptions([CURLOPT_RESOLVE => ['h.example:80:93.184.216.34']], 1024);
@@ -130,6 +172,9 @@ class SafeFileTest extends TestCase
         $this->assertSame(['h.example:80:93.184.216.34'], $options[CURLOPT_RESOLVE]);
     }
 
+    /**
+     * @group module-network
+     */
     public function testCapBodyCurlOptionsRefusesADeclaredOversizeBody(): void
     {
         $options = SafeFile::capBodyCurlOptions([], 1024);
@@ -137,6 +182,9 @@ class SafeFileTest extends TestCase
         $this->assertSame(1024, $options[CURLOPT_MAXFILESIZE]);
     }
 
+    /**
+     * @group module-network
+     */
     public function testCapBodyCurlOptionsAsksForAnUncompressedBody(): void
     {
         // curl's byte counters report on-the-wire bytes, so a cap over a
@@ -149,6 +197,9 @@ class SafeFileTest extends TestCase
         $this->assertSame('identity', $options[CURLOPT_ENCODING]);
     }
 
+    /**
+     * @group module-network
+     */
     public function testCapBodyCurlOptionsEnablesTheProgressCallback(): void
     {
         $options = SafeFile::capBodyCurlOptions([], 1024);
@@ -182,6 +233,7 @@ class SafeFileTest extends TestCase
 
     /**
      * @dataProvider progressProvider
+     * @group module-network
      */
     public function testCapBodyCurlOptionsProgressCallbackAbortsPastTheCap(
         int $declared,
@@ -193,6 +245,9 @@ class SafeFileTest extends TestCase
         $this->assertSame($expected, $progress(null, $declared, $downloaded, 0, 0));
     }
 
+    /**
+     * @group module-network
+     */
     public function testCapBodyCurlOptionsProgressCallbackIgnoresUploadCounters(): void
     {
         // An upload past the cap is not a body being streamed at us; only the

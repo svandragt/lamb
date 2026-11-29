@@ -117,6 +117,9 @@ class PostTransactionHooksTest extends TestCase
         $this->assertEmpty(R::load('post', $bean->id)->deleted);
     }
 
+    /**
+     * @group module-webmention
+     */
     public function testDefaultSubscribersWireWebmentionIntoEveryWriteOnce(): void
     {
         \Lamb\Webmention\register_hooks();
