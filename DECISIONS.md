@@ -6,6 +6,17 @@ Entries marked **[deduced]** were reconstructed from code and history rather tha
 
 ---
 
+## 2026-11-29 — Hooks may change before 1.0, with a breaking changelog entry
+
+**Status:** Accepted
+**Context:** Personal modules (#1057) made the hooks core fires a public API: an author's module, outside the repository, registers callbacks on them, and a renamed hook or a changed argument silently stops it or makes it throw. AGENTS.md already let theme-facing APIs change before 1.0 without a deprecation cycle, provided the change is noted as breaking. The hook API had no rule. Holding hooks to the one-version deprecation cycle was considered: every rename would need the old hook fired alongside the new one for a release, with a runtime notice, while the set of hooks is still being shaped by the first personal modules and their feedback (#1001). The hook list was also only in the `src/hooks.php` docblock, which module authors outside the code do not read, and a copy in the docs would drift.
+
+**Decision:** Before 1.0 the hook API follows the theme-API rule. A hook may be renamed, removed, moved or given different arguments, and the registration functions may change, without a deprecation cycle; each change gets a `changelog.d/` fragment opening with "Breaking for modules:" that says what a module has to change. Adding a hook is not breaking. `docs/writing-modules.md` is the user guide and lists every hook with its kind; the `src/hooks.php` docblock stays the reference for arguments and rules. `DocsHookListGuardTest` fails when the two lists name different hooks or kinds, or when the docblock names a hook no core file mentions. `src/modules/README.md` stays the contributor guide and links the user page.
+
+**Consequences:** The hooks can still be reshaped cheaply before 1.0, and authors learn of each change from the release notes rather than from a broken site. A personal module can break on any `0.y` upgrade, which the guide says. Adding or renaming a hook means editing the docblock and the docs table in the same change. The guard checks names and kinds, not the descriptions, so a changed argument still relies on review to reach the docs. At 1.0 the hook API comes under the normal deprecation rule.
+
+---
+
 ## 2026-11-29 — CI deletes each module and runs the suites without it
 
 **Status:** Accepted
