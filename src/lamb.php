@@ -103,11 +103,8 @@ function parse_tags(string $html): string
         return $html;
     }
 
-    // A hashtag can also be the visible text of a link Markdown already built,
-    // e.g. `[#42](https://…/issues/42)`. TAG_PATTERN matches at the start of a
-    // text segment regardless of what preceded it, so without this the anchor's
-    // own text got hashtag-linked too, nesting an `<a>` inside an `<a>` — HTML5
-    // parsers de-nest that, silently breaking the author's link.
+    // Skip text inside an existing `<a>` (`[#42](…)`): linking it would nest
+    // an `<a>` in an `<a>`, which HTML5 parsers de-nest, breaking the link.
     $anchor_depth = 0;
     foreach ($parts as $i => $part) {
         // Odd indices are the captured tags themselves — never rewritten.
@@ -155,16 +152,9 @@ function sanitize_tag_name(string $tag): string
  * Appends the given tags to a body as trailing hashtags, skipping ones the
  * body already carries. Returns the body unchanged when nothing is missing.
  *
- * Counterpart of get_tags(): used by Micropub category `add` updates, where
- * categories live in the body as hashtags rather than in a column. Each tag
- * is passed through sanitize_tag_name() first, so what get_tags() recovers
- * from the result always matches what was asked for — see that function's
- * docblock for why this is necessary.
- *
- * "Already carries" is case-insensitive, and a tag repeated in $tags is added
- * once: `#PHP` and `#php` are one tag everywhere else (the link parse_tags()
- * writes, the lookup post_ids_by_tag() runs), so appending the other spelling
- * just prints the same tag twice.
+ * Counterpart of get_tags(), for Micropub category `add` updates. Each tag goes
+ * through sanitize_tag_name() so get_tags() recovers exactly what was asked
+ * for. Matching is case-insensitive, as tags are everywhere else.
  *
  * @param string       $body The raw post body.
  * @param list<string> $tags Tag names (without `#`).
@@ -201,13 +191,8 @@ function add_body_tags(string $body, array $tags): string
  */
 function strip_trailing_body_tags(string $body): string
 {
-    // TAG_TERMINATORS, not a third copy of the class: the copy here was missing
-    // `&`, `>`, `"`, `'`, a backtick, `=` and both slashes, so a token like
-    // `#php&more` counted as one long "hashtag" and the whole of it was
-    // stripped — taking `&more`, which is body text, with it. Ending the token
-    // where a tag actually ends means such a run is no longer trailing (there
-    // is text after the tag), so it is left alone, which is what this function
-    // says it does with an inline tag.
+    // TAG_TERMINATORS, so a tag ends where the renderer ends it: `#php&more`
+    // has text after the tag and is not a trailing run.
     return rtrim(preg_replace('/(\s+#[^' . TAG_TERMINATORS . ']+)+$/u', '', $body) ?? $body);
 }
 
@@ -256,20 +241,12 @@ function remove_body_tags(string $body, array $tags): string
 /**
  * Repairs a body that is not valid UTF-8.
  *
- * Everything downstream assumes UTF-8, and the failure is silent rather than
- * loud: htmlspecialchars() (inside Parsedown, and inside escape()) returns an
- * empty string for input it cannot decode, so one stray byte rendered the whole
- * paragraph containing it as `<p></p>` — the text was still in the `body`
- * column, but the post, its description, its feed entry and its search text
- * were blank. Symfony's YAML parser refuses such a block outright, so the front
- * matter went with it.
+ * Invalid UTF-8 fails silently downstream: htmlspecialchars() returns '' for
+ * it, blanking the whole paragraph, and the YAML parser rejects the front matter.
  *
- * A body that is already valid UTF-8 is returned untouched. Otherwise it is
- * read as Windows-1252, which is where a stray byte almost always comes from
- * (a Latin-1 feed, a smart quote pasted from a word processor) and which maps
- * every byte value, so the result is always valid UTF-8. That turns a blank
- * post into a readable one, and a genuinely different encoding into visible
- * mojibake the author can see and fix rather than silent emptiness.
+ * Valid UTF-8 is returned untouched. Otherwise the body is read as
+ * Windows-1252, the usual source of stray bytes, which maps every byte, so the
+ * worst case is visible mojibake rather than a blank post.
  *
  * @param string $text The raw post body.
  * @return string The body as valid UTF-8.
@@ -397,12 +374,9 @@ function permalink(OODBBean $bean): string
 /**
  * Rewrites root-relative src/href attributes in an HTML fragment to absolute URLs.
  *
- * Posts store asset links as root-relative URLs ("/assets/Y/m/hash.webp" via
- * asset_url()) so they survive a domain change and work from the CLI importer.
- * That resolves correctly on-site, but a feed reader or syndication service that
- * re-hosts the content (micro.blog, etc.) resolves "/assets/..." against its own
- * host, leaving a broken image. Feed templates pass content through here so the
- * syndicated copy keeps loading images and following links.
+ * Posts store root-relative asset URLs so they survive a domain change, but a
+ * feed reader resolves them against its own host. Feed templates pass content
+ * through here.
  *
  * Only root-relative values ("/path") are rewritten: already-absolute
  * ("https://...") and protocol-relative ("//host/...") URLs are left untouched.
@@ -625,15 +599,9 @@ function highlight_and_link(string $markdown): string
  * space-separated string, the same storage convention `syndicated_to` uses
  * (the micropub module's syndication links split it back on whitespace).
  *
- * Reads the `in-reply-to` key (parse_matter() has already canonicalised the
- * `in_reply_to` spelling onto it, but deliberately leaves its value alone —
- * see MATTER_TEXT_KEYS) via matter_url_list(), which keeps every entry of a
- * YAML list rather than collapsing to the first: mf2 `u-in-reply-to` may
- * repeat, RFC 4685 allows several `thr:in-reply-to` elements, and a Micropub
- * client legitimately sends multiple targets (#583). A URL never contains a
- * literal space, so joining with one round-trips losslessly. The key is
- * removed from the passed-by-reference front matter so the hyphenated key is
- * never written as an invalid column by the blind copy in apply_frontmatter().
+ * Reads `in-reply-to` through matter_url_list(), keeping every target. A URL
+ * never contains a space, so joining with one round-trips. The key is removed
+ * from $front_matter so apply_frontmatter() does not copy it.
  *
  * @param array<int|string, mixed> $front_matter The parsed front matter, modified in place.
  * @return string The normalised reply target(s), space-separated, or '' when absent.
@@ -675,25 +643,14 @@ function apply_frontmatter(OODBBean $bean, array $front_matter): void
     // Kept in core though the micropub module renders it: see DECISIONS.md (2026-11-29).
     $bean->syndicated_to = matter_string($front_matter['syndicated-to'] ?? null) ?? '';
 
-    // Reset the title to empty when it is absent from front matter, so removing
-    // the `title:` line (or all front matter) on an edit clears a previously
-    // stored title. The additive loop below only ever sets keys that are
-    // present, so without this an old title would survive every save. The key
-    // is consumed here (as in_reply_to is) so the loop cannot put the raw,
-    // uncoerced value back on the bean two lines later.
+    // Absent means empty: the loop below only sets present keys, so removing
+    // `title:` on an edit must clear it here. Consumed so the loop can't reset it.
     $bean->title = matter_string($front_matter['title'] ?? null) ?? '';
     unset($front_matter['title']);
 
     foreach ($front_matter as $key => $value) {
-        // Only the fields front matter is meant to drive. This used to copy any
-        // word-character key onto the bean, which made front matter a way to set
-        // *any* column — including `id`, turning the store that follows into an
-        // UPDATE of whatever row the author named. A Micropub client holding only
-        // `create` scope could reach it, since a create whose content is itself a
-        // front-matter block is parsed as front matter: `id:` overwrote an
-        // arbitrary post and `deleted:` trashed one, both bypassing the scope
-        // checks that correctly refuse update and delete. Unknown keys are also
-        // no longer turned into new columns by RedBean's fluid mode.
+        // Allowlist only: front matter reaches here from a Micropub `create`, and
+        // an `id:` or `deleted:` key would edit or trash another post.
         if (!is_string($key) || !in_array($key, FRONT_MATTER_FIELDS, true)) {
             continue;
         }
@@ -723,10 +680,8 @@ function apply_frontmatter(OODBBean $bean, array $front_matter): void
  * post still publishes rather than staying hidden forever. The resolved date is
  * pinned back into the body so relative phrases don't drift on the next edit.
  *
- * Must run after apply_frontmatter(), which has already blind-copied the raw
- * `created` value onto the bean. The previous (pre-blind-copy) created date is
- * passed in by parse_bean() so the unparseable-date fallback uses the genuine
- * prior value rather than the raw front-matter string now sitting on the bean.
+ * Runs after apply_frontmatter(), which may have overwritten `created`, so the
+ * fallback uses $previous_created from before that.
  *
  * @param OODBBean                 $bean             The bean to mutate.
  * @param array<int|string, mixed> $front_matter     The parsed front matter.
@@ -1133,7 +1088,7 @@ function is_publicly_visible(OODBBean $post): bool
  *
  * Micropub createCallback appends ?preview=<token> to the Location header for
  * draft/scheduled posts so the creating client can show the post it just made
- * without a Lamb session (see issue #285). Tokens are random per-post secrets
+ * without a Lamb session. Tokens are random per-post secrets
  * with an expiry; deleted posts never match.
  *
  * @param OODBBean    $post  The post to inspect.
@@ -1161,7 +1116,7 @@ function preview_token_valid(OODBBean $post, ?string $token): bool
  *
  * Shared by every way a draft can be made — Micropub createCallback and the
  * web editor's create/edit handlers — so all unpublished posts get a working
- * ?preview= link (see issues #285 and #373). The caller stores the bean.
+ * ?preview= link. The caller stores the bean.
  *
  * @param OODBBean $post The post to (maybe) stamp with a token.
  * @return void
