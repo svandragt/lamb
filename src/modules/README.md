@@ -34,7 +34,13 @@ return static function (): void {
 };
 ```
 
-The hooks core fires are listed in the `src/hooks.php` docblock.
+The hooks core fires are listed in the `src/hooks.php` docblock. The user
+guide, `docs/writing-modules.md`, lists them again for module authors:
+`DocsHookListGuardTest` fails when its table and the docblock name different
+hooks or give one a different kind, so a new hook needs both an entry in the
+docblock and a row in that table, with the same kind (action or filter). Before 1.0 a hook may change
+without a deprecation cycle, but each change gets a breaking changelog
+fragment (AGENTS.md, Deprecations).
 
 ## Posts from elsewhere
 
@@ -181,10 +187,33 @@ mv /tmp/websub src/modules/
 
 A new module needs no workflow change: the job lists the directories itself.
 
+The job's extra `all` entry deletes every module at once and skips every
+module's group, so core must also pass with no module at all. Deleting one
+module at a time cannot show that while a core test can lean on whichever
+module is still there. Reproduce it locally from the repository root. The
+subshell stops if the modules cannot be moved aside, and its `EXIT` trap
+moves them back however the run ends:
+
+```bash
+(
+  set -e
+  stash=$(mktemp -d)
+  trap 'mv "$stash"/*/ src/modules/ && rmdir "$stash"' EXIT
+  mv src/modules/*/ "$stash"/
+  skip=(); for d in "$stash"/*/; do skip+=(--skip-group "module-$(basename "$d")"); done
+  status=0
+  vendor/bin/codecept run Unit "${skip[@]}" || status=1
+  vendor/bin/codecept run Acceptance "${skip[@]}" || status=1
+  exit $status
+)
+```
+
+No module may be named `all`; the job that lists the modules fails on one.
+
 ## Personal modules
 
 `.gitignore` ignores every module directory except the shipped ones, so an
 author keeps a personal module in their clone without it showing in
 `git status` (and its tests in `tests/Unit/Personal/`). A module Lamb ships
 needs a `!src/modules/<name>/` line there. `docs/personal-modules.md` is the
-user page.
+user page, and `docs/writing-modules.md` the user guide to writing a module.
