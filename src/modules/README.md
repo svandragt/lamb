@@ -57,7 +57,9 @@ notifications by their `feed_name`. The feed reader is the example
 - keep the post out of Webmention and WebSub through `post.notifiable` and its
   SQL twin `post.notifiable_sql`;
 - react to the author's edit through `post.saving` and the `author_edit`
-  context flag.
+  context flag;
+- carry your columns through a Lamb export with `export.post_fields`, and
+  write them back on a restore with `restore.post`.
 
 ## Templates
 

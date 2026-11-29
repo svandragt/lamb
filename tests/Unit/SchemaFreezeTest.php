@@ -180,14 +180,16 @@ class SchemaFreezeTest extends TestCase
                 // Frozen: storing a row that holds the module's columns still works.
                 $bean->body = 'Edited';
                 R::store($bean);
+                // The row keeps the feed columns, but the export carries a module's
+                // fields only while the module is loaded.
                 $post = \Lamb\Export\collect_posts()[0];
-                echo json_encode([$post['body'], $post['feed_name'], $post['feeditem_uuid']]);
+                echo json_encode([$post['body'], $post['module_fields'], R::load('post', (int) $argv[2])->feeditem_uuid]);
                 PHP, $id);
         } finally {
             $this->removeDataDir($dir);
         }
 
-        $this->assertSame('["Edited","example","abc123"]', $read->getOutput(), $read->getErrorOutput());
+        $this->assertSame('["Edited",[],"abc123"]', $read->getOutput(), $read->getErrorOutput());
     }
 
     public function testANewSiteWithoutTheFeedReaderHasNoFeedColumns(): void
@@ -202,14 +204,13 @@ class SchemaFreezeTest extends TestCase
                 $post = \Lamb\Export\collect_posts()[0];
                 echo json_encode([
                     in_array('feed_name', $columns, true) || in_array('feeditem_uuid', $columns, true),
-                    $post['feed_name'],
-                    $post['feeditem_uuid'],
+                    $post['module_fields'],
                 ]);
                 PHP);
         } finally {
             $this->removeDataDir($dir);
         }
 
-        $this->assertSame('[false,null,null]', $boot->getOutput(), $boot->getErrorOutput());
+        $this->assertSame('[false,[]]', $boot->getOutput(), $boot->getErrorOutput());
     }
 }

@@ -83,6 +83,8 @@ These are all the hooks Lamb fires. The docblock at the top of [`src/hooks.php`]
 | `admin.toolbar_links` | filter | Add links to the toolbar the logged-in author sees. |
 | `feed.hubs` | filter | Add WebSub hubs to the Atom and JSON feeds. |
 | `render.code_block` | filter | Change how a fenced code block in a post renders. |
+| `export.post_fields` | filter | Add the module's own post fields to a Lamb export. |
+| `restore.post` | action | Write the module's post fields back when a Lamb export is restored. |
 | `import.sources` | action | Add a source for `bin/lamb import`. |
 | `db.schema` | filter | Declare the module's tables and post columns. |
 | `db.post_indexes` | filter | Declare indexes on post columns. |
@@ -97,6 +99,7 @@ Most hooks are fired safely: a callback that throws is logged and skipped, and t
 * A callback on `post.saving`, `post.trashing` or `post.restoring` that throws rolls the write back, and the author sees the save fail. These run while the database is locked for writing, so keep them short and never fetch anything over the network in them.
 * A callback on `post.notifiable_sql` that throws stops that cron run's notifications. One on `post.notifiable` stops that post's notifications; the save itself goes ahead.
 * A callback on `data.migrate` that throws fails the whole migration run.
+* A callback on `export.post_fields` that throws fails the export, and one on `restore.post` stops the restore at that post, as a failed save does (the posts before it stay restored), so a backup or a restore never silently drops the module's fields.
 
 ## Settings
 

@@ -75,8 +75,6 @@ class ExportTest extends TestCase
             'deleted_at'    => null,
             'feed_locked'   => false,
             'version'       => 3,
-            'feed_name'     => null,
-            'feeditem_uuid' => null,
             'source_url'    => null,
         ];
     }
@@ -221,7 +219,7 @@ class ExportTest extends TestCase
         // which is the only thing stopping the next crawl overwriting it. An
         // archive that drops it hands the post back to the feed on restore.
         $locked = manifest_post_entry(
-            $this->post(['feeditem_uuid' => 'abc123', 'feed_locked' => true]),
+            $this->post(['module_fields' => ['feeditem_uuid' => 'abc123'], 'feed_locked' => true]),
             'posts/2026/07/hello-world.md'
         );
         $unlocked = manifest_post_entry($this->post(), 'posts/2026/07/hello-world.md');
@@ -230,20 +228,24 @@ class ExportTest extends TestCase
         $this->assertFalse($unlocked['feed_locked']);
     }
 
-    public function testManifestEntryRecordsFeedProvenance(): void
+    public function testManifestEntryRecordsTheSourceUrl(): void
     {
         $entry = manifest_post_entry(
-            $this->post([
-                'feed_name'     => 'example',
-                'feeditem_uuid' => 'abc123',
-                'source_url'    => 'https://example.test/post',
-            ]),
+            $this->post(['source_url' => 'https://example.test/post']),
             'posts/2026/07/hello-world.md'
         );
 
-        $this->assertSame('example', $entry['feed_name']);
-        $this->assertSame('abc123', $entry['feeditem_uuid']);
         $this->assertSame('https://example.test/post', $entry['source_url']);
+    }
+
+    public function testWithoutModuleFieldsTheEntryHasNoFeedKeys(): void
+    {
+        // Core names no module column: the feed reader adds feed_name and
+        // feeditem_uuid through export.post_fields, so without it they are absent.
+        $entry = manifest_post_entry($this->post(), 'posts/2026/07/hello-world.md');
+
+        $this->assertArrayNotHasKey('feed_name', $entry);
+        $this->assertArrayNotHasKey('feeditem_uuid', $entry);
     }
 
     public function testManifestEntryNeverCarriesPreviewTokensOrBody(): void

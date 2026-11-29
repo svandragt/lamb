@@ -146,6 +146,42 @@ function register_hooks(): void
     $add('post.notifiable', __NAMESPACE__ . '\\notifiable');
     $add('post.notifiable_sql', __NAMESPACE__ . '\\notifiable_sql');
     $add('post.saving', __NAMESPACE__ . '\\lock_on_author_edit');
+    $add('export.post_fields', __NAMESPACE__ . '\\export_fields');
+    $add('restore.post', __NAMESPACE__ . '\\restore_fields');
+}
+
+/**
+ * The `export.post_fields` callback: a post's feed provenance, so a Lamb export
+ * carries it. Every post gets both keys, null for the author's own.
+ *
+ * @param array<string, mixed> $fields What earlier callbacks added.
+ * @param OODBBean             $bean   The post.
+ * @return array<string, mixed>
+ */
+function export_fields(array $fields, OODBBean $bean): array
+{
+    return $fields + [
+        'feed_name'     => $bean->feed_name === null ? null : (string) $bean->feed_name,
+        'feeditem_uuid' => $bean->feeditem_uuid === null ? null : (string) $bean->feeditem_uuid,
+    ];
+}
+
+/**
+ * The `restore.post` callback: writes the feed provenance back from the
+ * manifest entry, clearing it when the entry has none, because a restore sets
+ * the post to what the archive says. Core restores `feed_locked`, which pairs
+ * with `feeditem_uuid`: the uuid is what a crawl matches the post on, the lock
+ * what stops it overwriting the author's edits. The entry is untrusted, so a
+ * value that is not a string reads as null rather than being stored.
+ *
+ * @param OODBBean             $bean The post being restored, not yet saved.
+ * @param array<string, mixed> $item The untrusted manifest entry.
+ * @return void
+ */
+function restore_fields(OODBBean $bean, array $item): void
+{
+    $bean->feed_name = is_string($item['feed_name'] ?? null) ? $item['feed_name'] : null;
+    $bean->feeditem_uuid = is_string($item['feeditem_uuid'] ?? null) ? $item['feeditem_uuid'] : null;
 }
 
 /**

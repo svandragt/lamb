@@ -64,6 +64,20 @@
  *    advertised in the Atom and JSON feeds.
  *  - render.code_block (filter, string $html) — one fenced code block of a post
  *    being rendered, as `<pre><code …>…</code></pre>` HTML.
+ *  - export.post_fields (filter, array<string, scalar|null> $fields,
+ *    OODBBean $post, called with []) — a module's own fields for the post's
+ *    entry in a Lamb export manifest (the feed reader's feed_name and
+ *    feeditem_uuid). They sit between `post_version` and `source_url`; a
+ *    field named like a core key, with an unsafe name or a non-scalar, INF or
+ *    NAN value is
+ *    logged and skipped. Not fired safely: a callback that throws fails the
+ *    export.
+ *  - restore.post (action, OODBBean $post, array $item) — a Lamb restore
+ *    (or --replace) applying a manifest entry, after core set its own fields
+ *    and before the save; write your columns from what export.post_fields
+ *    exported, clearing them when $item lacks them. $item is untrusted. Not
+ *    fired safely: a callback that throws stops the restore run before that
+ *    post is saved, as a failed save does; earlier posts stay restored.
  *  - import.sources (action) — fired by bin/lamb only; call
  *    Import\register_source() here to add a `bin/lamb import` source.
  *  - db.schema (filter, called with []) — return only your own tables or columns,
