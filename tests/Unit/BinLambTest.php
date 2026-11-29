@@ -92,6 +92,8 @@ XML;
                 'php',
                 '-r',
                 "define('ROOT_DIR', '$root/src'); require '$root/vendor/autoload.php'; "
+                // As index.php does, so the modules' columns (feed_name) exist.
+                . "\\Lamb\\Hooks\\load_modules('$root/src/modules'); "
                 . "\\Lamb\\Bootstrap\\bootstrap_db(getenv('LAMB_DATA_DIR')); "
                 . "\\Lamb\\Config\\load(); "
                 . "\\Lamb\\Config\\save_ini_text(\"experimental_features = true\\n\");",
@@ -312,6 +314,7 @@ XML;
                 'php',
                 '-r',
                 "define('ROOT_DIR', '$root/src'); require '$root/vendor/autoload.php'; "
+                . "\\Lamb\\Hooks\\load_modules('$root/src/modules'); "
                 . "\\Lamb\\Bootstrap\\bootstrap_db(getenv('LAMB_DATA_DIR')); "
                 . '$bean = \RedBeanPHP\R::dispense("post"); '
                 . '$bean->body = getenv("SEED_BODY"); '
@@ -344,6 +347,7 @@ XML;
                 'php',
                 '-r',
                 "define('ROOT_DIR', '$root/src'); require '$root/vendor/autoload.php'; "
+                . "\\Lamb\\Hooks\\load_modules('$root/src/modules'); "
                 . "\\Lamb\\Bootstrap\\bootstrap_db(getenv('LAMB_DATA_DIR')); "
                 . 'echo (int) \RedBeanPHP\R::load("post", (int) getenv("SEED_ID"))->version;',
             ],
@@ -367,6 +371,7 @@ XML;
                 'php',
                 '-r',
                 "define('ROOT_DIR', '$root/src'); require '$root/vendor/autoload.php'; "
+                . "\\Lamb\\Hooks\\load_modules('$root/src/modules'); "
                 . "\\Lamb\\Bootstrap\\bootstrap_db(getenv('LAMB_DATA_DIR')); "
                 . 'echo \RedBeanPHP\R::load("post", (int) getenv("SEED_ID"))->body;',
             ],
@@ -521,6 +526,7 @@ XML;
                 'php',
                 '-r',
                 "define('ROOT_DIR', '$root/src'); require '$root/vendor/autoload.php'; "
+                . "\\Lamb\\Hooks\\load_modules('$root/src/modules'); "
                 . "\\Lamb\\Bootstrap\\bootstrap_db(getenv('LAMB_DATA_DIR')); " . $code,
             ],
             codecept_root_dir(),

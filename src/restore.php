@@ -568,8 +568,16 @@ function apply_manifest_state(OODBBean $bean, array $item): void
     $bean->deleted_at = ($deleted_at !== null && $deleted_at >= (string) $bean->created)
         ? $deleted_at
         : null;
-    $bean->feed_name = $item['feed_name'] ?? null;
-    $bean->feeditem_uuid = $item['feeditem_uuid'] ?? null;
+    // The feed reader module declares these. A site that removed it keeps the
+    // columns, so they are still overwritten; a site that never ran it has none,
+    // and a frozen write naming them would fail, so its restore drops them.
+    $declared = \Lamb\Bootstrap\schema()['post'];
+    $existing = \Lamb\Bootstrap\post_columns();
+    foreach (['feed_name', 'feeditem_uuid'] as $column) {
+        if (isset($declared[$column]) || in_array($column, $existing, true)) {
+            $bean->$column = $item[$column] ?? null;
+        }
+    }
     $bean->source_url = $item['source_url'] ?? null;
     $bean->import_uuid = (string) ($item['import_uuid'] ?? '');
 }

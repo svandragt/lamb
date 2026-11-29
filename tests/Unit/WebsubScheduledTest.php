@@ -130,4 +130,29 @@ class WebsubScheduledTest extends TestCase
         $this->assertSame(0, $count, 'first run watches from now rather than sweeping history');
         $this->assertEmpty($this->pings);
     }
+
+    public function testPingsWhenThePostTableHasNoFeedColumns(): void
+    {
+        // Without the network module the post table has no feed_name column, and
+        // frozen mode (production) fails a query that names it.
+        \Lamb\Bootstrap\ensure_schema();
+        $this->seedWatermark('2020-01-01 00:00:00');
+        $bean = R::dispense('post');
+        $bean->body = 'x';
+        $bean->draft = 0;
+        $bean->deleted = 0;
+        $bean->created = '2020-06-01 00:00:00';
+        $bean->updated = '2020-05-01 00:00:00';
+        R::store($bean);
+        $this->assertNotContains('feed_name', array_column(R::getAll('PRAGMA table_info(post)'), 'name'));
+
+        R::freeze(true);
+        try {
+            $count = ping_scheduled_publishes($this->config(), $this->sender());
+        } finally {
+            R::freeze(false);
+        }
+
+        $this->assertSame(1, $count);
+    }
 }

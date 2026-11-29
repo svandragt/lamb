@@ -104,4 +104,88 @@ class SchemaFreezeTest extends TestCase
             "stdout:\n" . $boot->getOutput() . "\nstderr:\n" . $boot->getErrorOutput()
         );
     }
+
+    /**
+     * Boots a data directory in a child process, with every module or every one
+     * but the feed reader (network), then runs $body. $argv[2] is $arg.
+     */
+    private function boot(string $dir, bool $with_network, string $body, string $arg = ''): Process
+    {
+        $modules = $with_network
+            ? '\Lamb\Hooks\load_modules("src/modules");'
+            : 'foreach (glob("src/modules/*/module.php") as $file) {
+                if (basename(dirname($file)) !== "network") {
+                    (require $file)();
+                }
+            }';
+        $script = "use RedBeanPHP\\R;\nrequire 'vendor/autoload.php';\n$modules\n\\Lamb\\Bootstrap\\bootstrap_db(\$argv[1]);\n$body";
+        $process = new Process(['php', '-r', $script, $dir, $arg]);
+        $process->run();
+
+        return $process;
+    }
+
+    private function removeDataDir(string $dir): void
+    {
+        foreach (['/lamb.db', '/lamb.db-wal', '/lamb.db-shm'] as $file) {
+            @unlink($dir . $file);
+        }
+        if (is_dir($dir . '/sessions')) {
+            @rmdir($dir . '/sessions');
+        }
+        @rmdir($dir);
+    }
+
+    public function testRemovingTheFeedReaderKeepsAnExistingSitesFeedPosts(): void
+    {
+        $dir = sys_get_temp_dir() . '/lamb_schema_freeze_test_' . uniqid();
+        try {
+            $write = $this->boot($dir, true, <<<'PHP'
+                $bean = R::dispense('post');
+                $bean->body = 'From a feed';
+                $bean->feed_name = 'example';
+                $bean->feeditem_uuid = 'abc123';
+                echo R::store($bean);
+                PHP);
+            $id = trim($write->getOutput());
+            $this->assertMatchesRegularExpression('/^\d+$/', $id, $write->getErrorOutput());
+
+            $read = $this->boot($dir, false, <<<'PHP'
+                $bean = R::load('post', (int) $argv[2]);
+                // Frozen: storing a row that holds the module's columns still works.
+                $bean->body = 'Edited';
+                R::store($bean);
+                $post = \Lamb\Export\collect_posts()[0];
+                echo json_encode([$post['body'], $post['feed_name'], $post['feeditem_uuid']]);
+                PHP, $id);
+        } finally {
+            $this->removeDataDir($dir);
+        }
+
+        $this->assertSame('["Edited","example","abc123"]', $read->getOutput(), $read->getErrorOutput());
+    }
+
+    public function testANewSiteWithoutTheFeedReaderHasNoFeedColumns(): void
+    {
+        $dir = sys_get_temp_dir() . '/lamb_schema_freeze_test_' . uniqid();
+        try {
+            $boot = $this->boot($dir, false, <<<'PHP'
+                $columns = array_column(R::getAll('PRAGMA table_info(post)'), 'name');
+                $bean = R::dispense('post');
+                $bean->body = 'Mine';
+                R::store($bean);
+                $post = \Lamb\Export\collect_posts()[0];
+                echo json_encode([
+                    in_array('feed_name', $columns, true) || in_array('feeditem_uuid', $columns, true),
+                    $post['feed_name'],
+                    $post['feeditem_uuid'],
+                    \Lamb\Bootstrap\backfill_imported_post_identity($columns),
+                ]);
+                PHP);
+        } finally {
+            $this->removeDataDir($dir);
+        }
+
+        $this->assertSame('[false,null,null,0]', $boot->getOutput(), $boot->getErrorOutput());
+    }
 }

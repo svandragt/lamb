@@ -6,7 +6,8 @@ returns, invariants) and point here for the design. For the project-wide
 architecture see [AGENTS.md](../../../AGENTS.md); for the end-user cron setup see
 [docs/cron-scheduled-tasks.md](../../../docs/cron-scheduled-tasks.md). The feed reader
 is a module: `module.php` registers its hooks (`cron.fetch`, `data.migrate`,
-`settings.data`). The `/_cron` run that drives it is core, documented in
+`settings.data`, `db.schema`). Its `db.schema` declares the `feedstatus` table
+and the post columns `feed_name` and `feeditem_uuid`. The `/_cron` run that drives it is core, documented in
 [`../../cron/README.md`](../../cron/README.md).
 
 ## Files

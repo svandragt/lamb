@@ -10,6 +10,7 @@ use RedBeanPHP\R;
 use function Lamb\get_option;
 use function Lamb\is_draft;
 use function Lamb\is_scheduled;
+use function Lamb\not_feed_item_clause;
 use function Lamb\set_option;
 
 use const Lamb\SQL_PUBLISHED;
@@ -156,7 +157,7 @@ function ping_scheduled_publishes(?array $config = null, ?callable $sender = nul
     $posts = R::find(
         'post',
         SQL_PUBLISHED
-        . " AND (feed_name IS NULL OR feed_name = '') "
+        . ' AND ' . not_feed_item_clause()
         . ' AND created > updated AND created > ? AND created <= ? ',
         [$since, $now_str]
     );
