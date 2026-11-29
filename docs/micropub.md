@@ -115,7 +115,9 @@ Each entry is a `profile URL = name` pair. The profile URL identifies the syndic
 
 When your Micropub client sends `mp-syndicate-to` on create, Lamb records the selected targets on the post as `syndicated-to`. The `syndicated-to` field is also visible in the `q=source` response as a `syndication` property.
 
-The status page then shows "Also on: …" links (with `u-syndication` microformat class) for any recorded targets.
+The status page then shows "Also on: …" links (with `u-syndication` microformat class) for any recorded targets. A target listed under **Syndication targets** shows its name, and any other target shows its host name. Custom themes print the links with [`syndication_links()`]({{ site.baseurl }}{% link theme-functions.md %}#posts-and-content).
+
+The links come from the micropub module that ships with Lamb (`src/modules/micropub/`). Without it, posts keep their `syndicated-to` front matter but show no "Also on: …" links, and they show them again when you add the module back.
 
 Actual delivery to silos is handled by [Bridgy](https://brid.gy/) via outbound webmentions — Lamb only configures, records, and surfaces the targets.
 
@@ -129,3 +131,4 @@ Visit [MicroPub Rocks](https://micropub.rocks/) and enter your site. Lamb's impl
 * [Site Configuration]({{ site.baseurl }}{% link site-configuration.md %}): The `[me]`, `authorization_endpoint`, and `token_endpoint` settings, and the optional `indieauth_metadata` setting.
 * [Scheduling]({{ site.baseurl }}{% link scheduling.md %}): Send a future `published` date or `post-status: scheduled` to schedule a post.
 * [Webmentions]({{ site.baseurl }}{% link webmentions.md %}): Receive notifications when other sites link to your posts.
+* [Theme Functions]({{ site.baseurl }}{% link theme-functions.md %}): `syndication_links()` and `the_indieauth_metadata()` for custom themes.

@@ -57,6 +57,12 @@ fire, such as `theme.after_content`, or as the template of a route the module
 registers (`/mentions` renders `parts/mentions.php`), so the core themes never
 name the module. The webmention module is the example.
 
+A fragment that a theme helper prints inside a part, rather than a whole
+part, goes through a filter the helper applies instead: `Theme\syndication_links()`
+returns what the `theme.syndication_links` filter builds (the micropub module
+fills it), and `''` without the module, so a custom theme that calls the
+helper keeps working when the module is deleted.
+
 Keep markup that needs styling to elements and classes a theme already styles,
 or put the rules in the theme's stylesheet only when they are generic: a theme
 cannot load a stylesheet from a module.

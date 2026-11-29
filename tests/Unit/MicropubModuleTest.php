@@ -10,11 +10,14 @@ use function Lamb\Config\module_settings;
 use function Lamb\Hooks\apply_filters;
 use function Lamb\Hooks\do_action;
 use function Lamb\Hooks\reset;
+use function Lamb\Theme\syndication_links;
+use function Lamb\Theme\the_indieauth_metadata;
 
 use const Lamb\Config\SETTING_SECTION;
 
 /**
- * The micropub module's wiring: its routes, its Link header and its <head> link.
+ * The micropub module's wiring: its routes, its Link header, its <head> links
+ * and the syndication links under a post.
  */
 class MicropubModuleTest extends TestCase
 {
@@ -133,5 +136,49 @@ class MicropubModuleTest extends TestCase
         $this->assertSame('https://indieauth.com/auth', $config['authorization_endpoint']);
         $this->assertSame('https://tokens.indieauth.com/token', $config['token_endpoint']);
         $this->assertSame([], $config['syndicate_to']);
+    }
+
+    public function testRendersTheSyndicationLinksCoreThemesPrint(): void
+    {
+        global $config;
+        $config = compose_config("[syndicate_to]\nhttps://bsky.app/profile/me = Bluesky\n", get_default_ini_text());
+        $bean = new \RedBeanPHP\OODBBean();
+        $bean->initializeForDispense('post');
+        $bean->syndicated_to = 'https://bsky.app/profile/me';
+
+        $this->assertSame(
+            '<small>Also on: <a class="u-syndication" href="https://bsky.app/profile/me" rel="syndication">Bluesky</a></small>',
+            syndication_links($bean)
+        );
+    }
+
+    public function testRendersTheIndieauthMetadataLinkCustomThemesPrint(): void
+    {
+        global $config;
+        $config = ['indieauth_metadata' => 'https://auth.example/meta'];
+
+        ob_start();
+        the_indieauth_metadata();
+
+        $this->assertSame('<link rel="indieauth-metadata" href="https://auth.example/meta">' . "\n", ob_get_clean());
+    }
+
+    public function testCoreReadsNoneOfItsSettings(): void
+    {
+        // Deleting the module must leave nothing in core that reads its settings.
+        $root = dirname(__DIR__, 2) . '/src';
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS));
+        $readers = [];
+        foreach ($files as $file) {
+            $path = $file->getPathname();
+            if ($file->getExtension() !== 'php' || str_starts_with($path, $root . '/modules/')) {
+                continue;
+            }
+            if (preg_match('/\[[\'"](syndicate_to|indieauth_metadata|authorization_endpoint|token_endpoint)[\'"]\]/', (string) file_get_contents($path))) {
+                $readers[] = substr($path, strlen($root) + 1);
+            }
+        }
+
+        $this->assertSame([], $readers);
     }
 }

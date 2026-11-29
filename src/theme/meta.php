@@ -248,24 +248,20 @@ function the_meta_description(): void
 }
 
 /**
- * Emits <link rel="indieauth-metadata"> for the `indieauth_metadata` setting.
- * Outputs nothing when it is unset, empty or not an absolute http(s) URL.
+ * Emits <link rel="indieauth-metadata"> for the micropub module's
+ * `indieauth_metadata` setting, as the `theme.indieauth_metadata` filter renders
+ * it. Outputs nothing when the setting is unset or not an absolute http(s) URL,
+ * or when no module renders it.
  *
- * IndieAuth servers such as IndieKey read this link from the home page to
- * confirm the domain belongs to your account there.
+ * A stable theme helper for custom `html.php` files written before the module
+ * printed the link from `theme.head`; a theme that fires `theme.head` does not
+ * need it, and printing both repeats the link.
  *
  * @return void
  */
 function the_indieauth_metadata(): void
 {
-    global $config;
-
-    $url = (string) ($config['indieauth_metadata'] ?? '');
-    if (!\Lamb\Http\is_valid_http_url($url)) {
-        return;
-    }
-
-    printf('<link rel="indieauth-metadata" href="%s">' . PHP_EOL, escape($url));
+    echo \Lamb\Hooks\apply_filters_safely('theme.indieauth_metadata', '', 'is_string');
 }
 
 /**

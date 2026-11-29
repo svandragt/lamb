@@ -13,8 +13,16 @@ use function Lamb\Theme\the_opengraph;
 
 class ThemeMetaTest extends TestCase
 {
+    /** @var array<string, array<int, list<callable>>> */
+    private array $hooks;
+
     protected function setUp(): void
     {
+        // the_indieauth_metadata() prints what the micropub module renders.
+        $this->hooks = \hooks_snapshot();
+        \Lamb\Hooks\reset('theme.indieauth_metadata');
+        \Lamb\Hooks\add_filter('theme.indieauth_metadata', 'Lamb\Micropub\indieauth_metadata_link');
+
         if (!R::testConnection()) {
             R::setup('sqlite::memory:');
         }
@@ -35,6 +43,7 @@ class ThemeMetaTest extends TestCase
 
     protected function tearDown(): void
     {
+        \hooks_restore($this->hooks);
         global $template, $data;
         $template = null;
         $data     = [];
@@ -330,6 +339,18 @@ class ThemeMetaTest extends TestCase
         $output = ob_get_clean();
 
         $this->assertSame('', $output);
+    }
+
+    public function testIndieauthMetadataOutputsNothingWithoutTheMicropubModule(): void
+    {
+        global $config;
+        $config['indieauth_metadata'] = 'https://indiekey.id/.well-known/oauth-authorization-server/s/abc123';
+        \Lamb\Hooks\reset('theme.indieauth_metadata');
+
+        ob_start();
+        the_indieauth_metadata();
+
+        $this->assertSame('', ob_get_clean());
     }
 
     /** @return array<string, array{string}> */

@@ -378,36 +378,19 @@ function link_source(OODBBean $bean): string
 }
 
 /**
- * Returns "Also on: <a u-syndication>" links for posts with syndicated-to targets, or '' when absent.
+ * Returns the "Also on: <a u-syndication>" links for a post's syndicated-to
+ * targets, as the `theme.syndication_links` filter renders them (the micropub
+ * module), or '' when the post records none or no module renders them.
+ *
+ * A stable theme helper: the bundled themes and custom themes copied from them
+ * call it, so it stays in core while a module owns the markup.
  *
  * @param OODBBean $bean The post bean.
- * @return string HTML syndication links, or '' when none are recorded.
+ * @return string HTML syndication links, or ''.
  */
 function syndication_links(OODBBean $bean): string
 {
-    $raw = (string) ($bean->syndicated_to ?? '');
-    if ($raw === '') {
-        return '';
-    }
-    global $config;
-    // The micropub module's section: without it, a stored `syndicate_to = x` stays a string.
-    $targets = is_array($config['syndicate_to'] ?? null) ? $config['syndicate_to'] : [];
-    $links = [];
-    foreach (preg_split('/\s+/', trim($raw)) ?: [] as $uid) {
-        // Same reasoning as link_source() above: escape() doesn't cover URL
-        // schemes, and syndicated_to can be set by a Micropub client holding
-        // just `create` scope. See theme/README.md ("Escaping is per-context").
-        if ($uid === '' || !is_valid_http_url($uid)) {
-            continue;
-        }
-        $name = $targets[$uid] ?? (parse_url($uid, PHP_URL_HOST) ?: $uid);
-        $links[] = '<a class="u-syndication" href="' . escape($uid) . '" rel="syndication">'
-            . escape((string) $name) . '</a>';
-    }
-    if (empty($links)) {
-        return '';
-    }
-    return '<small>Also on: ' . implode(', ', $links) . '</small>';
+    return \Lamb\Hooks\apply_filters_safely('theme.syndication_links', '', 'is_string', $bean);
 }
 
 /**

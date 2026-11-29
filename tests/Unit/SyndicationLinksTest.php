@@ -5,10 +5,19 @@ namespace Tests\Unit;
 use PHPUnit\Framework\TestCase;
 use RedBeanPHP\R;
 
+use function Lamb\Hooks\add_filter;
+use function Lamb\Hooks\reset;
 use function Lamb\Theme\syndication_links;
 
+/**
+ * Theme\syndication_links() prints what the micropub module's
+ * `theme.syndication_links` callback renders, and nothing without it.
+ */
 class SyndicationLinksTest extends TestCase
 {
+    /** @var array<string, array<int, list<callable>>> */
+    private array $hooks;
+
     protected function setUp(): void
     {
         if (!R::testConnection()) {
@@ -18,12 +27,17 @@ class SyndicationLinksTest extends TestCase
 
         global $config;
         $config = $config ?? [];
+
+        $this->hooks = \hooks_snapshot();
+        reset('theme.syndication_links');
+        add_filter('theme.syndication_links', 'Lamb\Micropub\syndication_links');
     }
 
     protected function tearDown(): void
     {
         global $config;
         unset($config['syndicate_to']);
+        \hooks_restore($this->hooks);
     }
 
     private function makeBean(string $syndicatedTo = ''): \RedBeanPHP\OODBBean
@@ -81,6 +95,37 @@ class SyndicationLinksTest extends TestCase
         $bean = $this->makeBean('https://bsky.app/profile/me');
         $html = syndication_links($bean);
         $this->assertStringContainsString('Also on', $html);
+    }
+
+    public function testSyndicationLinksRendersTheSameMarkupAsBeforeTheModuleOwnedIt(): void
+    {
+        global $config;
+        $config['syndicate_to'] = ['https://bsky.app/profile/me' => 'Bluesky'];
+
+        $this->assertSame(
+            '<small>Also on: <a class="u-syndication" href="https://bsky.app/profile/me" rel="syndication">Bluesky</a>, '
+            . '<a class="u-syndication" href="https://mastodon.social/@me" rel="syndication">mastodon.social</a></small>',
+            syndication_links($this->makeBean('https://bsky.app/profile/me https://mastodon.social/@me'))
+        );
+    }
+
+    public function testSyndicationLinksIsEmptyWithoutTheMicropubModule(): void
+    {
+        global $config;
+        $config['syndicate_to'] = ['https://bsky.app/profile/me' => 'Bluesky'];
+        reset('theme.syndication_links');
+
+        $this->assertSame('', syndication_links($this->makeBean('https://bsky.app/profile/me')));
+    }
+
+    public function testSyndicationLinksIsEmptyWhenTheCallbackThrows(): void
+    {
+        reset('theme.syndication_links');
+        add_filter('theme.syndication_links', static function (): string {
+            throw new \RuntimeException('broken module');
+        });
+
+        $this->assertSame('', syndication_links($this->makeBean('https://bsky.app/profile/me')));
     }
 
     /**
