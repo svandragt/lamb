@@ -206,7 +206,9 @@ class WelcomeDraftTest extends TestCase
         $seed = strpos($index, 'seed_welcome_draft()');
         $this->assertNotFalse($seed, 'src/index.php must seed the welcome draft');
         foreach (['bootstrap_db(', 'load_modules(', 'apply_timezone('] as $earlier) {
-            $this->assertLessThan($seed, (int) strpos($index, $earlier), "$earlier must run before the seed");
+            $position = strpos($index, $earlier);
+            $this->assertNotFalse($position, "$earlier must appear in src/index.php");
+            $this->assertLessThan($seed, $position, "$earlier must run before the seed");
         }
     }
 

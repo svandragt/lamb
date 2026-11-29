@@ -67,7 +67,8 @@ function count_line(int $count, string $template): string
 /**
  * Runs the fetch phase (`cron.fetch`: the feed reader crawls its feeds), then
  * advances the run watermark and runs the drain phase (`cron.run`: WebSub's
- * scheduled pings, the webmention module's queueing and sending).
+ * scheduled pings and the webmention module's sending; the webmention module's
+ * queueing is an early `cron.fetch` step).
  *
  * Extracted from process_feeds() so the run's orchestration is unit-testable —
  * process_feeds() itself is not, because it sends a header, takes a file lock
