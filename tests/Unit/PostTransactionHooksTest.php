@@ -98,13 +98,16 @@ class PostTransactionHooksTest extends TestCase
         $bean = populate_bean('A status.');
         save($bean);
         soft_delete_post($bean);
-        $deletedWhenFired = null;
-        add_action('post.restoring', function (int $id) use (&$deletedWhenFired): void {
+        $fired = false;
+        $deletedWhenFired = 'not read';
+        add_action('post.restoring', function (int $id) use (&$fired, &$deletedWhenFired): void {
+            $fired = true;
             $deletedWhenFired = R::getCell('SELECT deleted FROM post WHERE id = ?', [$id]);
         });
 
         restore_post($bean);
 
+        $this->assertTrue($fired);
         $this->assertNull($deletedWhenFired, 'fired after the row is stored, in the same transaction');
         $this->assertEmpty(R::load('post', $bean->id)->deleted);
     }
