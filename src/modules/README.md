@@ -178,3 +178,11 @@ mv /tmp/example src/modules/
 ```
 
 A new module needs no workflow change: the job lists the directories itself.
+
+## Personal modules
+
+`.gitignore` ignores every module directory except the shipped ones, so an
+author keeps a personal module in their clone without it showing in
+`git status` (and its tests in `tests/Unit/Personal/`). A module Lamb ships
+needs a `!src/modules/<name>/` line there. `docs/personal-modules.md` is the
+user page.

@@ -154,4 +154,52 @@ class LatestContentTimestampTest extends TestCase
 
         $this->assertGreaterThan($past, latest_content_timestamp());
     }
+
+    /**
+     * A module whose content lives outside the post table (a fetched feed)
+     * raises the validator through `content.timestamp`, so a change there is
+     * not hidden behind a 304.
+     */
+    public function testContentTimestampFilterCanRaiseTheMark(): void
+    {
+        $this->makePost('2000-01-01 00:00:00');
+        $later = strtotime('2030-06-01 12:00:00');
+        \Lamb\Hooks\add_filter('content.timestamp', static fn(int $ts): int => max($ts, $later));
+
+        try {
+            $this->assertSame($later, latest_content_timestamp());
+        } finally {
+            \Lamb\Hooks\reset('content.timestamp');
+        }
+    }
+
+    /**
+     * A filter cannot pull the validator backwards, and one that throws or
+     * returns a non-integer is skipped.
+     *
+     * @return array<string, array{0: callable}>
+     */
+    public static function badFilterProvider(): array
+    {
+        return [
+            'lowers'  => [static fn(int $ts): int => 0],
+            'throws'  => [static function (int $ts): int {
+                throw new \RuntimeException('broken module');
+            }],
+            'string'  => [static fn(int $ts): string => 'soon'],
+        ];
+    }
+
+    #[\Codeception\Attribute\DataProvider('badFilterProvider')]
+    public function testContentTimestampFilterCannotLowerOrBreakTheMark(callable $filter): void
+    {
+        $this->makePost('2030-06-01 12:00:00');
+        \Lamb\Hooks\add_filter('content.timestamp', $filter);
+
+        try {
+            $this->assertSame(strtotime('2030-06-01 12:00:00'), latest_content_timestamp());
+        } finally {
+            \Lamb\Hooks\reset('content.timestamp');
+        }
+    }
 }
