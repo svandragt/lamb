@@ -568,8 +568,14 @@ function apply_manifest_state(OODBBean $bean, array $item): void
     $bean->deleted_at = ($deleted_at !== null && $deleted_at >= (string) $bean->created)
         ? $deleted_at
         : null;
-    $bean->feed_name = $item['feed_name'] ?? null;
-    $bean->feeditem_uuid = $item['feeditem_uuid'] ?? null;
+    // The feed reader module declares these. Without it the frozen schema
+    // refuses a write naming them, so the feed provenance is not restored.
+    $declared = \Lamb\Bootstrap\schema()['post'];
+    foreach (['feed_name', 'feeditem_uuid'] as $column) {
+        if (isset($declared[$column])) {
+            $bean->$column = $item[$column] ?? null;
+        }
+    }
     $bean->source_url = $item['source_url'] ?? null;
     $bean->import_uuid = (string) ($item['import_uuid'] ?? '');
 }

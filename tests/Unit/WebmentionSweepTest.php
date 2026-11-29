@@ -40,6 +40,7 @@ class WebmentionSweepTest extends TestCase
         // The production schema: it has every column the sweep's query names.
         $this->hooks = \hooks_snapshot();
         \Lamb\Webmention\register_hooks();
+        \Lamb\Hooks\add_unique('db.schema', '\Lamb\Network\add_schema');
         ensure_schema();
 
         global $config;
@@ -272,7 +273,7 @@ class WebmentionSweepTest extends TestCase
         // A locked database fails the sweep's own query, before any post is read. /_cron
         // still has to reach the feed crawl and the drains, so the sweep must not throw.
         $this->flaggedPost();
-        R::exec('ALTER TABLE post DROP COLUMN feed_name');
+        R::exec('ALTER TABLE post DROP COLUMN created');
         // Frozen, as in production: fluid mode answers a query on a missing column with no rows.
         R::freeze(true);
 
@@ -283,12 +284,30 @@ class WebmentionSweepTest extends TestCase
             $logged = (string) file_get_contents($log);
         } finally {
             R::freeze(false);
-            R::exec('ALTER TABLE post ADD COLUMN feed_name TEXT');
+            R::exec('ALTER TABLE post ADD COLUMN created TEXT');
             ini_set('error_log', (string) $previous_log);
             unlink($log);
         }
 
         $this->assertStringContainsString('Webmention sweep', $logged);
+    }
+
+    public function testTheSweepQueuesAPostWhenThePostTableHasNoFeedColumns(): void
+    {
+        // Without the network module the post table has no feed_name column, and
+        // frozen mode (production) fails a query that names it.
+        $post = $this->flaggedPost();
+        R::exec('ALTER TABLE post DROP COLUMN feed_name');
+        R::exec('ALTER TABLE post DROP COLUMN feeditem_uuid');
+        R::freeze(true);
+        try {
+            $processed = enqueue_pending_posts();
+        } finally {
+            R::freeze(false);
+        }
+
+        $this->assertSame(1, $processed);
+        $this->assertSame(1, $this->queued($post));
     }
 
     public function testTheSweepCountsAPostWhoseFailedRowWasRevived(): void

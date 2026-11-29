@@ -44,10 +44,11 @@ function export_basename(string $date): string
  * that grant access to an unpublished post, and an export is a file the author
  * hands around. They must never travel with the content.
  *
- * Properties are read off the bean rather than named in SQL because RedBean's
- * fluid mode only creates a column once something has been written to it — a
- * site that has never ingested a feed has no `feed_name` column at all, and
- * naming it in a SELECT would error.
+ * Properties are read off the bean rather than named in SQL because a column
+ * may be missing: the feed reader module declares `feed_name` and
+ * `feeditem_uuid`, so a site that has never run it has neither, and naming
+ * them in a SELECT would error. A missing column reads as null, so the entry
+ * keeps its keys either way.
  *
  * @return list<array<string, mixed>> Posts oldest-first.
  */

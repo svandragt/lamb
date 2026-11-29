@@ -53,6 +53,18 @@ class SchemaHookTest extends TestCase
         $this->assertSame(POST_INDEXES, post_indexes());
     }
 
+    public function testTheFeedColumnsComeWithTheNetworkModule(): void
+    {
+        $this->assertArrayNotHasKey('feed_name', SCHEMA['post']);
+        $this->assertArrayNotHasKey('feeditem_uuid', SCHEMA['post']);
+
+        add_filter('db.schema', '\Lamb\Network\add_schema');
+        $post = schema()['post'];
+
+        $this->assertSame('TEXT', $post['feed_name']);
+        $this->assertSame('TEXT', $post['feeditem_uuid']);
+    }
+
     public function testAModuleAddsATableAndAColumnButCannotChangeCore(): void
     {
         add_filter('db.schema', fn(): array => [
