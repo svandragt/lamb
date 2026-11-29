@@ -195,7 +195,7 @@ lamb/
 │   ├── modules/          # Optional features, one directory each, loaded via Hooks\load_modules(); see modules/README.md
 │   │   ├── highlight/    # Syntax highlighting of fenced code blocks (Phiki)
 │   │   ├── known/        # Known (RSS export) import source for bin/lamb import
-│   │   ├── micropub/     # Micropub endpoint (taproot/micropub-adapter subclass) + media endpoint; indieauth.php: its settings and IndieAuth discovery links
+│   │   ├── micropub/     # Micropub endpoint (taproot/micropub-adapter subclass) + media endpoint; indieauth.php: its settings and IndieAuth discovery links; syndication.php: the "Also on" links
 │   │   ├── webmention/   # Webmention receiving, /mentions, outbound sending queue (via /_cron), its tables, its templates (theme/parts/)
 │   │   ├── network/      # The feed reader: network.php (crawl, hook callbacks), sources.php (config/SimplePie), json_feed.php (JSON Feed), ingest.php (item→post), status.php (feedstatus health bean)
 │   │   ├── wordpress/    # WordPress (WXR) import source for bin/lamb import
@@ -272,7 +272,7 @@ Each file declares a namespace; functions are called with the namespace prefix:
 RedBeanPHP on SQLite. Production freezes the schema at the end of `bootstrap_db()` (`R::freeze(true)`), so a write naming a column that `Bootstrap\schema()` does not list throws instead of adding the column. `schema()` is core's `SCHEMA` (in `src/bootstrap.php`) plus what modules add through the `db.schema` filter (table => column => `TEXT`/`INTEGER`/`REAL`; core's columns win, unsafe names are skipped), and post indexes come from `POST_INDEXES` plus `db.post_indexes`. `index.php` and `bin/lamb` load modules before `bootstrap_db()`, so a module must not touch the database when it loads. Unit tests run fluid unless a test freezes the schema. Beans are dispensed/loaded with `R::dispense`, `R::load`, `R::findOne`, `R::find`, `R::findAll`.
 
 **Tables used:**
-- `post` — blog posts; columns include `body`, `slug`, `title`, `description`, `transformed`, `created`, `updated`, `version`, `import_uuid`, `source_url`, plus module columns: `feed_name` and `feeditem_uuid` from the feed reader (`modules/network/`, through `db.schema`) and `webmentions_pending` from the webmention module. Without a module a new database lacks its columns and an existing one keeps them and their data, so code outside the module names one only when `Bootstrap\post_columns()` lists it or, for a bean write, `Bootstrap\schema()` declares it. What a feed item means outside the feed reader (its "Via" line, no notifications, the edit lock) goes through the `post.attribution`, `post.notifiable`/`post.notifiable_sql` and `post.saving` hooks (`src/modules/network/README.md`), so core's only mention of `feed_name` is `Lamb\THIRD_PARTY_MARKER_COLUMNS`, which keeps a removed feed reader's items out of Webmention and WebSub. The Lamb restore writes the feed columns when either holds, and drops them on a site that never had them. Reading a missing column off a bean gives null, so the export keeps its `feed_name`/`feeditem_uuid` keys either way.
+- `post` — blog posts; columns include `body`, `slug`, `title`, `description`, `transformed`, `created`, `updated`, `version`, `import_uuid`, `source_url`, `in_reply_to`, `syndicated_to` (core keeps it from the `syndicated-to` front matter, though the micropub module renders it from `theme.after_entry_content`, which each theme's post list fires after a post's `e-content`), plus module columns: `feed_name` and `feeditem_uuid` from the feed reader (`modules/network/`, through `db.schema`) and `webmentions_pending` from the webmention module. Without a module a new database lacks its columns and an existing one keeps them and their data, so code outside the module names one only when `Bootstrap\post_columns()` lists it or, for a bean write, `Bootstrap\schema()` declares it. What a feed item means outside the feed reader (its "Via" line, no notifications, the edit lock) goes through the `post.attribution`, `post.notifiable`/`post.notifiable_sql` and `post.saving` hooks (`src/modules/network/README.md`), so core's only mention of `feed_name` is `Lamb\THIRD_PARTY_MARKER_COLUMNS`, which keeps a removed feed reader's items out of Webmention and WebSub. The Lamb restore writes the feed columns when either holds, and drops them on a site that never had them. Reading a missing column off a bean gives null, so the export keeps its `feed_name`/`feeditem_uuid` keys either way.
 - `option` — key/value store (e.g. `site_config_ini`, `last_processed_date`, `login_fail_*` throttle counters, `welcome_draft_pending`)
 - `redirect` — automatic 301 redirects created when a post slug changes; columns: `from_slug`, `to_url`
 - `webmention` — received (inbound) webmentions, added by the webmention module (`modules/webmention/`, through `db.schema`, with `webmentionoutbox` and the `post.webmentions_pending` column); columns: `source`, `target`, `post_id`, `type`, `author`, `content`, `status`, `created`, `verified_at`
@@ -571,7 +571,7 @@ Parts you rarely need to override: `edit.php`, `login.php`, `settings.php`, `404
 - `/webmention` (`modules/webmention/`) — receives and verifies inbound webmentions (stored in the `webmention` table, rendered per post by the module's `parts/_webmentions.php`, and across all live posts, newest verified first and bounded by `WEBMENTION_DISPLAY_LIMIT`, by `/mentions` (`respond_mentions()`, login required; `count_webmentions()` feeds the admin toolbar count)); publishing/editing a post enqueues outbound webmentions in `webmentionoutbox`, sent by `/_cron`
 - WebSub (`modules/websub/`) — pings the `websub_hubs` configured hubs when a post publishes
 - `Link` headers come from the `http.link_headers` filter: the micropub module adds `authorization_endpoint`, `token_endpoint` and `micropub`, the webmention module `webmention`
-- The theme `html.php` files fire the `theme.head` action, where the micropub module emits the same endpoints as `<link>` tags, plus `rel="indieauth-metadata"` from the optional `indieauth_metadata` setting (`the_indieauth_metadata()` in `theme/meta.php`, kept in core for custom themes that call it). A custom theme must fire `theme.head` to advertise module links
+- The theme `html.php` files fire the `theme.head` action, where the micropub module emits the same endpoints as `<link>` tags, plus `rel="indieauth-metadata"` from the optional `indieauth_metadata` setting. A custom theme must fire `theme.head` to advertise module links
 
 ### Pagination
 
@@ -774,6 +774,11 @@ project holds to.
 One published version of grace, then it goes. Deliberately short: Lamb is
 pre-1.0 with few users, all of whom can be assumed to be on the most recent
 published version.
+
+Before 1.0, theme-facing APIs — theme helper functions, parts, and the hooks
+themes fire — may change without a deprecation cycle. Such a change is still
+breaking: note it in a `changelog.d/` fragment that tells custom-theme authors
+what to change.
 
 When adding a deprecation:
 

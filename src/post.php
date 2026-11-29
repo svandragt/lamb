@@ -300,7 +300,7 @@ function matter_url_list(mixed $value): array
  * targets.
  *
  * `in_reply_to` and `syndicated_to` both store one or more targets as a
- * space-separated string in a single column (see Theme\syndication_links()):
+ * space-separated string in a single column:
  * a URL never contains a literal space, so joining with one and splitting on
  * runs of whitespace round-trips losslessly. Every consumer of a possibly
  * multi-target `in_reply_to` — the reply-context markup, both feed renderers,
