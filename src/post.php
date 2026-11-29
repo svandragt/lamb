@@ -833,8 +833,8 @@ function reset_subscribers(): void
  * Stores the bean and emits the lifecycle events that used to be a convention
  * spread across the write sites: `post.created` for a new row or `post.updated`
  * for an existing one, and `post.published` when the caller asks for
- * notification (the webmention module queues webmentions; the websub module
- * pings the hubs). Moving notification onto the
+ * notification (modules send webmentions and WebSub pings from it). Moving
+ * notification onto the
  * funnel's success path makes #685's "never notify a failed write" fix
  * structural rather than a per-site habit.
  *
@@ -842,16 +842,13 @@ function reset_subscribers(): void
  * call:
  *  - `finalize_slug` — reserve/suffix a colliding or reserved slug and pin it
  *    into the front matter (the step every create path runs after its first store).
- *  - `notify` — emit `post.published` after a successful store. The context is
- *    also passed to `post.saving`, where Webmention\mark_pending() writes, for a
- *    post that sends webmentions (\Lamb\is_notifiable()), a random token to
- *    the row's `webmentions_pending` column in the same transaction. The webmention
- *    subscriber clears it after queueing, only while the row still holds the
- *    token; a failed queueing leaves it set for /_cron to retry
- *    (Webmention\enqueue_pending_posts()).
+ *  - `notify` — emit `post.published` after a successful store. `post.saving`
+ *    sees it too, so a module can mark the row in the same transaction and
+ *    retry from /_cron when its `post.published` work fails (the webmention
+ *    module does).
  *  - `author_edit` — the author changed the post through the edit form. Core
- *    does nothing with it; `post.saving` sees it, where the feed reader marks a
- *    feed item author-owned (`feed_locked`) so later crawls leave it alone.
+ *    does nothing with it; a module sees it on `post.saving` (the feed reader
+ *    stops re-syncing the post).
  *  - `redirect_on_slug_change` / `old_slug` — when the bean's slug ends up
  *    different from `old_slug`, record a 301 from `old_slug` to the new one
  *    (the edit form's store_slug_change_redirect() call). The funnel has no
@@ -891,8 +888,8 @@ function save(OODBBean $bean, array $context = []): void
     try {
         with_write_transaction(function () use ($bean, $context): void {
             // Inside the transaction, before the store and not fired safely: a
-            // callback sets fields written with the row (Webmention's pending
-            // token), and one that throws rolls the whole save back.
+            // callback sets fields written with the row, and one that throws rolls
+            // the whole save back.
             fire_write_hook('post.saving', $bean, $context);
             R::store($bean);
             // finalize_slug() needs the minted id for any dedup suffix, so it runs after

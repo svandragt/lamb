@@ -253,9 +253,9 @@ function redirect_restored(mixed $args): void
 /**
  * Soft-delete a post by setting its deleted flag and recording the deletion timestamp.
  *
- * The store, the `post.trashing` writes (the webmention module's re-sends) and the content mark commit together, so
- * a failure in a later step leaves the post live instead of trashed with its
- * receivers never told.
+ * The store, the `post.trashing` writes (a module telling others the post is
+ * gone) and the content mark commit together, so a failure in a later step
+ * leaves the post live instead of trashed with its receivers never told.
  *
  * @param OODBBean $post
  * @return void
@@ -264,8 +264,6 @@ function redirect_restored(mixed $args): void
  */
 function soft_delete_post(OODBBean $post): void
 {
-    // Re-send any webmentions this post previously sent so receivers re-fetch
-    // the now-gone source and drop the displayed mention (#331).
     change_post_state(
         $post,
         ['deleted' => 1, 'deleted_at' => \Lamb\now()],
@@ -276,9 +274,9 @@ function soft_delete_post(OODBBean $post): void
 /**
  * Restore a soft-deleted post by clearing its deleted flags.
  *
- * The store, the `post.restoring` writes (the webmention module's re-send
- * reconciliation) and the content mark commit
- * together, so a failure in a later step leaves the post in the trash.
+ * The store, the `post.restoring` writes (a module undoing what it did on
+ * `post.trashing`) and the content mark commit together, so a failure in a
+ * later step leaves the post in the trash.
  *
  * @param OODBBean $post
  * @return void
@@ -287,9 +285,6 @@ function soft_delete_post(OODBBean $post): void
  */
 function restore_post(OODBBean $post): void
 {
-    // The post is back: abandon deletion re-sends /_cron has not yet drained,
-    // and re-queue any it already delivered so receivers re-display the mention
-    // (#331).
     change_post_state(
         $post,
         ['deleted' => null, 'deleted_at' => null],
@@ -394,8 +389,8 @@ function redirect_edited(): void
         // pinned into the body's front matter so the edit form shows it —
         // same as redirect_created(), so a reserved-route slug is suffixed
         // rather than silently discarding the edit.
-        // author_edit: the post is now the author's own, so the feed reader
-        // stops re-syncing a feed item over it.
+        // author_edit: the post is now the author's own, so a module that
+        // re-syncs posts from elsewhere stops (post.saving sees the flag).
         // redirect_on_slug_change/old_slug: records the 301 from the pre-edit
         // slug once the store succeeds.
         save($bean, [
