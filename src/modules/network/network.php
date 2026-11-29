@@ -136,6 +136,43 @@ function register_hooks(): void
     $add('data.migrate', __NAMESPACE__ . '\\add_data_migration_lines');
     $add('settings.data', __NAMESPACE__ . '\\add_settings_data');
     $add('db.schema', __NAMESPACE__ . '\\add_schema');
+    $add('settings.fields', __NAMESPACE__ . '\\add_settings_fields');
+}
+
+/**
+ * The `settings.fields` callback: the feed reader's `[feeds]` section and `feeds_draft` checkbox.
+ *
+ * @param array<string, array<string, mixed>> $fields The settings declared so far.
+ * @return array<string, array<string, mixed>>
+ */
+function add_settings_fields(array $fields): array
+{
+    return [
+        ...$fields,
+        'feeds' => [
+            'type' => \Lamb\Config\SETTING_SECTION,
+            'group' => 'Feeds',
+            'label' => 'Feeds to publish',
+            'help' => 'One per line, written as <code>name = feed URL</code>, for example <code>releases = https://example.com/releases.atom</code>.',
+            'ini' => <<<'INI'
+                ;; Add feeds whose content gets published into the blog.
+                ;; Each item is in the format of <name>=<url>  where URL is a link to an RSS or Atom feed.
+                ;; Feeds can be tested for compatibility here: https://simplepie.org/demo/
+                ;lamb-releases=https://github.com/svandragt/lamb/releases.atom
+                INI,
+        ],
+        'feeds_draft' => [
+            'type' => \Lamb\Config\SETTING_CHECKBOX,
+            'group' => 'Feeds',
+            'label' => 'Save posts from these feeds as drafts for review',
+            // Post\populate_bean() reads it with the same default when the key is absent.
+            'ini' => <<<'INI'
+                ;; Feed-ingested posts are saved as drafts by default for editorial review before
+                ;; publishing. Set to false to publish feed items directly without review.
+                feeds_draft = true
+                INI,
+        ],
+    ];
 }
 
 /**

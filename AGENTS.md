@@ -195,7 +195,7 @@ lamb/
 │   ├── modules/          # Optional features, one directory each, loaded via Hooks\load_modules(); see modules/README.md
 │   │   ├── highlight/    # Syntax highlighting of fenced code blocks (Phiki)
 │   │   ├── known/        # Known (RSS export) import source for bin/lamb import
-│   │   ├── micropub/     # Micropub endpoint (taproot/micropub-adapter subclass) + media endpoint
+│   │   ├── micropub/     # Micropub endpoint (taproot/micropub-adapter subclass) + media endpoint; indieauth.php: its settings and IndieAuth discovery links
 │   │   ├── webmention/   # Webmention receiving, /mentions, outbound sending queue (via /_cron), its tables, its templates (theme/parts/)
 │   │   ├── network/      # The feed reader: network.php (crawl, hook callbacks), sources.php (config/SimplePie), json_feed.php (JSON Feed), ingest.php (item→post), status.php (feedstatus health bean)
 │   │   ├── wordpress/    # WordPress (WXR) import source for bin/lamb import
@@ -289,7 +289,7 @@ RedBeanPHP on SQLite. Production freezes the schema at the end of `bootstrap_db(
 
 Config is stored as raw INI text in the `option` table under key `site_config_ini`. On first run it bootstraps from built-in defaults. Edit it at `/settings` (login required).
 
-Config keys: `author_email`, `author_name`, `site_title`, `theme`, `[menu_items]`, `[feeds]`, `feeds_draft`, `[redirections]`.
+Core config keys: `author_email`, `author_name`, `site_title`, `site_url`, `site_description`, `timezone`, `theme`, `following_url`, `[menu_items]`, `[footer_items]`, `[me]`, `[redirections]`. Modules declare their own through the `settings.fields` filter (`Config\module_settings()`; see `src/modules/README.md`): the feed reader `[feeds]` and `feeds_draft`, WebSub `websub_hubs`, Micropub `authorization_endpoint`, `token_endpoint`, `indieauth_metadata` and `[syndicate_to]`. A module's settings join the default INI (so they seed a first boot and are the defaults and shape schema) and the /settings form only while it is loaded; stored values outlive it.
 
 ### Post Content Format
 
@@ -570,8 +570,8 @@ Parts you rarely need to override: `edit.php`, `login.php`, `settings.php`, `404
 - `/micropub` + `/micropub-media` (`modules/micropub/`; the endpoint code in `micropub.php` loads only on those requests) — Micropub create/update/delete/undelete and media uploads, built on `taproot/micropub-adapter` (`LambMicropubAdapter`); tokens are introspected against the configured `token_endpoint`. Both endpoints choose the token through `request_access_token()` (Bearer header, else the trimmed `access_token` form field; both at once is a `400`), and `/micropub` hands the adapter that token via `with_access_token()` because the adapter's own `getAccessToken()` is looser. No function in `modules/micropub/micropub.php` may exceed 60 lines (`MicropubFunctionLengthGuardTest`): split a handler into named steps rather than raising the limit
 - `/webmention` (`modules/webmention/`) — receives and verifies inbound webmentions (stored in the `webmention` table, rendered per post by the module's `parts/_webmentions.php`, and across all live posts, newest verified first and bounded by `WEBMENTION_DISPLAY_LIMIT`, by `/mentions` (`respond_mentions()`, login required; `count_webmentions()` feeds the admin toolbar count)); publishing/editing a post enqueues outbound webmentions in `webmentionoutbox`, sent by `/_cron`
 - WebSub (`modules/websub/`) — pings the `websub_hubs` configured hubs when a post publishes
-- `index.php` advertises `webmention`, `authorization_endpoint` and `token_endpoint` via `Link` headers, and the micropub module adds `micropub` through the `http.link_headers` filter
-- The theme `html.php` files emit the same endpoints as `<link>` tags (`micropub` through the `theme.head` action, which a custom theme must fire to advertise module links), plus `rel="indieauth-metadata"` from the optional `indieauth_metadata` setting (`the_indieauth_metadata()` in `theme/meta.php`)
+- `Link` headers come from the `http.link_headers` filter: the micropub module adds `authorization_endpoint`, `token_endpoint` and `micropub`, the webmention module `webmention`
+- The theme `html.php` files fire the `theme.head` action, where the micropub module emits the same endpoints as `<link>` tags, plus `rel="indieauth-metadata"` from the optional `indieauth_metadata` setting (`the_indieauth_metadata()` in `theme/meta.php`, kept in core for custom themes that call it). A custom theme must fire `theme.head` to advertise module links
 
 ### Pagination
 

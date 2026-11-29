@@ -8,13 +8,36 @@ use function Lamb\get_option;
 use function Lamb\set_option;
 
 /**
- * Returns the default INI configuration text.
+ * Returns the default INI configuration text: core's settings, then each module's
+ * (see module_settings()), then core's sections, then each module's.
+ *
+ * A first boot stores this text, and compose_config() parses it as both the
+ * defaults and the shape schema, so a module's settings default and parse the
+ * same way core's do while the module is installed.
  *
  * @return string The default INI configuration text.
  */
 function get_default_ini_text(): string
 {
-    return <<<INI
+    $settings = [DEFAULT_INI_SETTINGS];
+    $sections = [DEFAULT_INI_SECTIONS];
+    foreach (module_settings() as $key => $setting) {
+        if ($setting['type'] === SETTING_SECTION) {
+            // Always written, even with no entries: an empty `[header]` is what
+            // makes the key a section in the shape schema (is_config_section()).
+            $sections[] = rtrim("[{$key}]\n" . $setting['ini']);
+        } elseif ($setting['ini'] !== '') {
+            $settings[] = $setting['ini'];
+        }
+    }
+
+    return implode("\n\n", [...$settings, ...$sections]);
+}
+
+/**
+ * Core's single-value settings in the default INI, written before every section.
+ */
+const DEFAULT_INI_SETTINGS = <<<'INI'
 ;; Theme used to render the site. Bundled themes: 2026 (default, "Notes"), base.
 ;; Custom themes live in src/themes/<name>/ and only need to override the parts they change.
 theme = 2026
@@ -43,28 +66,16 @@ site_title = My Microblog
 ;; Use a name from https://www.php.net/manual/en/timezones.php.
 timezone = UTC
 
-;; Feed-ingested posts are saved as drafts by default for editorial review before
-;; publishing. Set to false to publish feed items directly without review.
-feeds_draft = true
-
-;; IndieAuth endpoints used for Micropub discovery. Override to use your own server.
-authorization_endpoint = https://indieauth.com/auth
-token_endpoint = https://tokens.indieauth.com/token
-
-;; The metadata URL your IndieAuth server gives you, for servers that use one
-;; (IndieKey does). Lamb publishes it as a <link rel="indieauth-metadata"> tag.
-;indieauth_metadata = https://indiekey.id/.well-known/oauth-authorization-server/s/SITE_ID
-
-;; WebSub hubs used to push new posts to feed subscribers in real time.
-;; Hubs are advertised in the Atom and JSON feeds, and pinged when you publish.
-;; Separate multiple hubs with commas.
-;websub_hubs = https://hub.example.com/
-
 ;; A public OPML list of the feeds you follow, e.g. the one your feed reader publishes.
 ;; Lamb copies it during scheduled tasks (/_cron) and serves the copy at
 ;; /.well-known/following.opml for SocialSpec apps (https://followspec.org/).
 ;following_url = https://reader.example/following/your-token.opml
+INI;
 
+/**
+ * Core's sections in the default INI, written after every single-value setting.
+ */
+const DEFAULT_INI_SECTIONS = <<<'INI'
 [menu_items]
 ;; Add <label>=<url> entries here where URL is either:
 ;;   - Slugs of an existing post, which is then hidden in the feed and the timeline (
@@ -81,12 +92,6 @@ Feed = /feed
 ;; Useful for secondary navigation: privacy policy, colophon, social links, etc.
 ;Privacy = /privacy
 
-[feeds]
-;; Add feeds whose content gets published into the blog.
-;; Each item is in the format of <name>=<url>  where URL is a link to an RSS or Atom feed.
-;; Feeds can be tested for compatibility here: https://simplepie.org/demo/
-;lamb-releases=https://github.com/svandragt/lamb/releases.atom
-
 [me]
 ;; Add rel="me" identity links for IndieAuth verification.
 ;; Each entry is <label>=<url>. Links appear as <link rel="me"> in the HTML head.
@@ -98,14 +103,7 @@ Feed = /feed
 ;; Format: <old-slug> = <destination>
 ;; Destination can be a root-relative URL, a bare slug, or a full external URL.
 ;old-post = /new-post
-
-[syndicate_to]
-;; Add POSSE syndication targets shown to Micropub clients (e.g. Quill).
-;; Format: <uid>=<name>  where uid is the profile URL of the target silo.
-;https://bsky.app/profile/yourusername = Bluesky
-;https://mastodon.social/@yourusername = Mastodon
 INI;
-}
 
 /**
  * Parses INI text with warnings suppressed, returning [] when unparseable.
@@ -136,8 +134,8 @@ function load(): array
  * Merges stored config over the seeded defaults to produce the effective config.
  *
  * The seeded INI (`get_default_ini_text()`) is the single source of truth for the
- * real defaults (timezone, feeds_draft, IndieAuth endpoints), so they no longer
- * live in a parallel hardcoded array. Precedence (lowest to highest): seeded
+ * real defaults (timezone, and the modules' feeds_draft and IndieAuth endpoints),
+ * so they no longer live in a parallel hardcoded array. Precedence (lowest to highest): seeded
  * defaults → stored config. An unset author_name or author_email is an empty
  * string rather than a placeholder, and author_name is trimmed, so themes can
  * read both keys directly.
@@ -169,13 +167,17 @@ function compose_config(string $stored_ini, string $default_ini): array
  * false`) must not be fetched or linked as a feed. Shared by the feed reader
  * and the "Via" attribution, so both agree on each feed's URL.
  *
+ * `[feeds]` is the feed reader's setting, so without that module a stored
+ * `feeds = <url>` line is not coerced to a section and is ignored here.
+ *
  * @param array<string, mixed> $config The effective configuration.
  * @return array<string, string> Feed name => URL.
  */
 function feed_urls(array $config): array
 {
     $feeds = [];
-    foreach ($config['feeds'] ?? [] as $name => $url) {
+    $section = $config['feeds'] ?? [];
+    foreach (is_array($section) ? $section : [] as $name => $url) {
         if (is_string($url) && \Lamb\Http\is_valid_http_url($url)) {
             $feeds[(string) $name] = $url;
         }
@@ -264,7 +266,7 @@ function is_config_section(string $key, array $defaults): bool
  */
 function is_scalar_setting(string $key, array $defaults): bool
 {
-    return in_array($key, SETTINGS_FORM_SCALARS, true)
+    return in_array($key, settings_form_scalars(), true)
         || (isset($defaults[$key]) && !is_array($defaults[$key]));
 }
 
@@ -675,10 +677,8 @@ function site_url_warning(string $site_url): ?string
 }
 
 /**
- * The single-value settings the /settings form owns, in the order they are written.
- *
- * `feeds_draft` is also form-owned but is a checkbox, so form_to_ini() handles
- * it apart from these text fields.
+ * Core's single-value settings the /settings form owns, in the order they are written.
+ * Modules add theirs through `settings.fields`; settings_form_fields() lists both.
  */
 const SETTINGS_FORM_FIELDS = [
     'site_title',
@@ -689,19 +689,11 @@ const SETTINGS_FORM_FIELDS = [
     'author_name',
     'author_email',
     'following_url',
-    'authorization_endpoint',
-    'token_endpoint',
-    'indieauth_metadata',
-    'websub_hubs',
 ];
 
 /**
- * Every single-value setting the /settings form owns: its text fields and the `feeds_draft` checkbox.
- */
-const SETTINGS_FORM_SCALARS = [...SETTINGS_FORM_FIELDS, 'feeds_draft'];
-
-/**
- * The sections the /settings form owns, each posted as one textarea of `label = value` lines.
+ * Core's sections the /settings form owns, each posted as one textarea of `label = value` lines.
+ * Modules add theirs through `settings.fields`; settings_form_sections() lists both.
  *
  * Every other section in the stored INI (an author's own) is carried over
  * untouched by form_to_ini().
@@ -709,10 +701,8 @@ const SETTINGS_FORM_SCALARS = [...SETTINGS_FORM_FIELDS, 'feeds_draft'];
 const SETTINGS_FORM_SECTIONS = [
     'menu_items',
     'footer_items',
-    'feeds',
     'me',
     'redirections',
-    'syndicate_to',
 ];
 
 /**
@@ -724,6 +714,187 @@ const THEME_SETTINGS_FIELD = 'theme_settings';
  * What theme_settings() returns for a theme that declares no fields.
  */
 const NO_THEME_SETTINGS = ['section' => '', 'fields' => [], 'error' => ''];
+
+/** A module setting shown as a one-line text field. */
+const SETTING_TEXT = 'text';
+
+/** A module setting shown as a checkbox, stored as `true` or `false`. */
+const SETTING_CHECKBOX = 'checkbox';
+
+/** A module section, shown as a textarea of `label = value` lines. */
+const SETTING_SECTION = 'section';
+
+/**
+ * Names the settings form posts for itself, which no module setting may take.
+ */
+const SETTINGS_FORM_RESERVED = ['settings_form', 'action', 'csrf', THEME_SETTINGS_FIELD];
+
+/**
+ * Returns the settings modules declare through the `settings.fields` filter, by key, in the order declared.
+ *
+ * A module's settings exist only while the module is loaded: its `ini` text joins the default INI
+ * (get_default_ini_text()), so it seeds a first boot and is the default and shape schema, and the
+ * /settings form shows, validates and saves it like core's own. Stored values of a module that is
+ * gone are kept, as an author's own keys are (form_to_ini()), so they return with the module.
+ *
+ * A declaration is skipped, and logged, when its key is not lower-case letters, digits and
+ * underscores starting with a letter, when core owns the key (see is_core_setting()), or when its
+ * type is unknown. A declaration whose `ini` text could not be merged safely keeps its field but
+ * seeds nothing (see module_ini_fits()). The filter is fired safely, so a callback that throws or
+ * returns a non-array is skipped.
+ *
+ * @return array<string, array{type: string, label: string, help: string, group: string, ini: string, placeholder: string, inputmode: string, rows: int}>
+ *     Each setting: its type (SETTING_TEXT, SETTING_CHECKBOX or SETTING_SECTION), form label, help
+ *     HTML, the /settings fieldset legend it shows under, its default INI text, and the text field's
+ *     placeholder and inputmode or the textarea's rows.
+ */
+function module_settings(): array
+{
+    $declared = \Lamb\Hooks\apply_filters_safely('settings.fields', [], 'is_array');
+    $settings = [];
+    foreach ($declared as $key => $field) {
+        $setting = is_array($field) ? module_setting((string) $key, $field) : null;
+        if ($setting === null) {
+            error_log(sprintf('settings.fields: the declaration of `%s` was skipped.', $key));
+            continue;
+        }
+        $settings[(string) $key] = $setting;
+    }
+
+    return $settings;
+}
+
+/**
+ * Shapes one `settings.fields` declaration, as module_settings() describes.
+ *
+ * @param string               $key   The setting's INI key.
+ * @param array<mixed, mixed>  $field The declaration.
+ * @return array{type: string, label: string, help: string, group: string, ini: string, placeholder: string, inputmode: string, rows: int}|null
+ *     The setting, or null when it cannot be used.
+ */
+function module_setting(string $key, array $field): ?array
+{
+    $type = $field['type'] ?? SETTING_TEXT;
+    $usable = preg_match('/^[a-z][a-z0-9_]*$/', $key) === 1
+        && !is_core_setting($key)
+        && in_array($type, [SETTING_TEXT, SETTING_CHECKBOX, SETTING_SECTION], true);
+    if (!$usable) {
+        return null;
+    }
+
+    $text = static fn(string $name): string => is_scalar($field[$name] ?? null) ? (string) $field[$name] : '';
+    $ini = trim($text('ini'), "\r\n");
+    if (!module_ini_fits($key, $type, $ini)) {
+        error_log(sprintf('settings.fields: the default INI of `%s` sets something else, so it was left out.', $key));
+        $ini = '';
+    }
+
+    return [
+        'type' => $type,
+        'label' => $text('label') !== '' ? $text('label') : $key,
+        'help' => $text('help'),
+        'group' => $text('group') !== '' ? $text('group') : 'Modules',
+        'ini' => $ini,
+        'placeholder' => $text('placeholder'),
+        'inputmode' => $text('inputmode'),
+        'rows' => is_int($field['rows'] ?? null) ? max(1, $field['rows']) : 3,
+    ];
+}
+
+/**
+ * Whether core owns a settings key, so no module may declare it: core's form fields and sections,
+ * the form's own posted names, the removed settings, and the `theme_` prefix of theme sections.
+ *
+ * @param string $key The setting's INI key.
+ * @return bool
+ */
+function is_core_setting(string $key): bool
+{
+    return in_array($key, [...SETTINGS_FORM_FIELDS, ...SETTINGS_FORM_SECTIONS, ...SETTINGS_FORM_RESERVED], true)
+        || isset(REMOVED_SETTINGS[$key])
+        || str_starts_with($key, 'theme_');
+}
+
+/**
+ * Whether a module setting's default INI text can join the default INI without changing anything
+ * else in it: it parses, and sets only its own key (a single value for a text field or checkbox,
+ * plain `label = value` entries for a section, whose `[key]` header core writes).
+ *
+ * @param string $key  The setting's INI key.
+ * @param string $type SETTING_TEXT, SETTING_CHECKBOX or SETTING_SECTION.
+ * @param string $ini  The declared INI text.
+ * @return bool
+ */
+function module_ini_fits(string $key, string $type, string $ini): bool
+{
+    if ($type === SETTING_SECTION) {
+        $parsed = @parse_ini_string("[{$key}]\n{$ini}", true, INI_SCANNER_RAW);
+
+        return is_array($parsed) && array_keys($parsed) === [$key] && array_filter($parsed[$key], 'is_array') === [];
+    }
+
+    $parsed = @parse_ini_string($ini, true, INI_SCANNER_RAW);
+
+    return is_array($parsed) && array_diff_key($parsed, [$key => true]) === [] && !is_array($parsed[$key] ?? null);
+}
+
+/**
+ * The keys of the module settings of one type, in the order declared.
+ *
+ * @param string $type SETTING_TEXT, SETTING_CHECKBOX or SETTING_SECTION.
+ * @return list<string>
+ */
+function module_setting_keys(string $type): array
+{
+    $keys = [];
+    foreach (module_settings() as $key => $setting) {
+        if ($setting['type'] === $type) {
+            $keys[] = (string) $key;
+        }
+    }
+
+    return $keys;
+}
+
+/**
+ * The single-value text settings the /settings form owns: core's, then the modules'.
+ *
+ * @return list<string>
+ */
+function settings_form_fields(): array
+{
+    return [...SETTINGS_FORM_FIELDS, ...module_setting_keys(SETTING_TEXT)];
+}
+
+/**
+ * The checkbox settings the /settings form owns. Only modules declare them.
+ *
+ * @return list<string>
+ */
+function settings_form_checkboxes(): array
+{
+    return module_setting_keys(SETTING_CHECKBOX);
+}
+
+/**
+ * Every single-value setting the /settings form owns: its text fields and its checkboxes.
+ *
+ * @return list<string>
+ */
+function settings_form_scalars(): array
+{
+    return [...settings_form_fields(), ...settings_form_checkboxes()];
+}
+
+/**
+ * The sections the /settings form owns: core's, then the modules'.
+ *
+ * @return list<string>
+ */
+function settings_form_sections(): array
+{
+    return [...SETTINGS_FORM_SECTIONS, ...module_setting_keys(SETTING_SECTION)];
+}
 
 /**
  * Returns the settings fields a theme declares in its `settings.php`.
@@ -810,9 +981,11 @@ function posted_theme_values(array $post): array
  * Builds the stored INI text from the settings form fields.
  *
  * Storage stays one INI blob, so existing installs need no migration. The form
- * owns the keys in SETTINGS_FORM_FIELDS, `feeds_draft` and SETTINGS_FORM_SECTIONS:
- * they are rebuilt from the post. Every other key and section in the current
- * INI (an author's own keys) is carried over unchanged, so
+ * owns the keys in settings_form_scalars() and settings_form_sections(), core's
+ * and the loaded modules': they are rebuilt from the post, and a checkbox is
+ * written `true` or `false`. Every other key and section in the current INI
+ * (an author's own keys, and those of a module that is not loaded) is carried
+ * over unchanged, so
  * saving the form cannot drop a setting it does not show, except the
  * REMOVED_SETTINGS, which nothing reads any more. Comments in the
  * current INI are not kept. An empty text field is left out so the default
@@ -835,20 +1008,22 @@ function posted_theme_values(array $post): array
 function form_to_ini(array $post, string $current_ini, array $theme_settings = NO_THEME_SETTINGS): string
 {
     $values = [];
-    foreach (SETTINGS_FORM_FIELDS as $key) {
+    foreach (settings_form_fields() as $key) {
         $value = settings_form_value($post, $key);
         if ($value !== '') {
             $values[$key] = $value;
         }
     }
-    $values['feeds_draft'] = array_key_exists('feeds_draft', $post) ? 'true' : 'false';
+    foreach (settings_form_checkboxes() as $key) {
+        $values[$key] = array_key_exists($key, $post) ? 'true' : 'false';
+    }
 
     $sections = [];
-    foreach (SETTINGS_FORM_SECTIONS as $name) {
+    foreach (settings_form_sections() as $name) {
         $sections[$name] = parse_section_text(settings_form_value($post, $name, false))['entries'];
     }
 
-    $owned = [...SETTINGS_FORM_SCALARS, ...SETTINGS_FORM_SECTIONS];
+    $owned = [...settings_form_scalars(), ...array_keys($sections)];
     foreach (parse_ini_safe($current_ini) as $key => $value) {
         if (in_array((string) $key, $owned, true) || isset(REMOVED_SETTINGS[$key])) {
             continue;
@@ -921,13 +1096,13 @@ function settings_form_errors(array $post, string $current_ini = '', array $them
         $errors[] = 'Site URL must be a full web address, such as https://example.com.';
     }
 
-    foreach (SETTINGS_FORM_FIELDS as $key) {
+    foreach (settings_form_fields() as $key) {
         if (preg_match('/[\r\n\0]/', settings_form_value($post, $key)) === 1) {
             $errors[] = "`{$key}` must fit on one line.";
         }
     }
 
-    foreach (SETTINGS_FORM_SECTIONS as $name) {
+    foreach (settings_form_sections() as $name) {
         foreach (parse_section_text(settings_form_value($post, $name, false))['errors'] as $error) {
             $errors[] = "`[{$name}]` {$error}";
         }
@@ -949,13 +1124,13 @@ function settings_form_errors(array $post, string $current_ini = '', array $them
  * They come from the stored INI, not from load(): the effective config also
  * holds the seeded defaults, and a form prefilled with those would save them as
  * the author's own. A field the stored INI lacks is
- * empty, except `timezone` (UTC, as apply_timezone() falls back to) and the
- * `feeds_draft` checkbox (on, as its reader defaults to). `theme` is returned as
- * stored: the template resolves an unset one to the theme in use. Keys the form
- * does not own are not offered.
+ * empty, except `timezone` (UTC, as apply_timezone() falls back to) and a
+ * module's checkbox, which takes its value in the default INI (`feeds_draft`
+ * is on). `theme` is returned as stored: the template resolves an unset one to
+ * the theme in use. Keys the form does not own are not offered.
  *
  * Fields in $posted, a refused submission (see respond_settings()), replace the
- * stored ones, even when posted empty. A submission without `feeds_draft` means
+ * stored ones, even when posted empty. A submission without a checkbox means
  * the box was unchecked.
  *
  * The active theme's fields follow the same rule, from its `[theme_<name>]` section: one that was
@@ -966,16 +1141,16 @@ function settings_form_errors(array $post, string $current_ini = '', array $them
  * @param array<string, mixed> $posted         The refused submission, or [] to show the stored settings.
  * @param array{section: string, fields: array<string, array{label: string, default: string}>} $theme_settings
  *     What theme_settings() returned for the active theme.
- * @return array{fields: array<string, string>, feeds_draft: bool, theme: array<string, string>} The text of
- *     every field and section textarea (one `label = value` line per entry), whether the checkbox is
- *     checked, and the text of every field the active theme declares.
+ * @return array{fields: array<string, string>, checks: array<string, bool>, theme: array<string, string>} The
+ *     text of every field and section textarea (one `label = value` line per entry), whether each checkbox
+ *     is checked, and the text of every field the active theme declares.
  */
 function settings_form_prefill(string $stored_ini, array $posted = [], array $theme_settings = NO_THEME_SETTINGS): array
 {
     $stored = parse_ini_safe($stored_ini);
     $fields = [];
 
-    foreach (SETTINGS_FORM_FIELDS as $key) {
+    foreach (settings_form_fields() as $key) {
         $fields[$key] = array_key_exists($key, $posted)
             ? settings_form_value($posted, $key)
             : (is_scalar($stored[$key] ?? null) ? trim((string) $stored[$key]) : '');
@@ -984,7 +1159,7 @@ function settings_form_prefill(string $stored_ini, array $posted = [], array $th
         $fields['timezone'] = 'UTC';
     }
 
-    foreach (SETTINGS_FORM_SECTIONS as $name) {
+    foreach (settings_form_sections() as $name) {
         if (array_key_exists($name, $posted)) {
             $fields[$name] = settings_form_value($posted, $name, false);
             continue;
@@ -1005,13 +1180,19 @@ function settings_form_prefill(string $stored_ini, array $posted = [], array $th
             : trim($theme_stored[$key] ?? '');
     }
 
-    $feeds_draft = is_scalar($stored['feeds_draft'] ?? null) ? $stored['feeds_draft'] : true;
+    $checks = [];
+    $checkboxes = settings_form_checkboxes();
+    $defaults = $checkboxes === [] ? [] : parse_ini_safe(get_default_ini_text());
+    foreach ($checkboxes as $key) {
+        $value = is_scalar($stored[$key] ?? null) ? $stored[$key] : ($defaults[$key] ?? false);
+        $checks[$key] = $posted === []
+            ? is_scalar($value) && filter_var($value, FILTER_VALIDATE_BOOLEAN)
+            : array_key_exists($key, $posted);
+    }
 
     return [
         'fields' => $fields,
-        'feeds_draft' => $posted === []
-            ? filter_var($feeds_draft, FILTER_VALIDATE_BOOLEAN)
-            : array_key_exists('feeds_draft', $posted),
+        'checks' => $checks,
         'theme' => $theme,
     ];
 }

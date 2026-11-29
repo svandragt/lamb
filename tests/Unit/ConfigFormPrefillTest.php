@@ -61,7 +61,7 @@ class ConfigFormPrefillTest extends TestCase
      */
     public function testPrefillReadsTheFeedsDraftCheckbox(string $ini, array $posted, bool $expected): void
     {
-        $this->assertSame($expected, settings_form_prefill($ini, $posted)['feeds_draft']);
+        $this->assertSame($expected, settings_form_prefill($ini, $posted)['checks']['feeds_draft']);
     }
 
     /**
@@ -110,7 +110,7 @@ class ConfigFormPrefillTest extends TestCase
 
         $this->assertSame('', $form['fields']['site_title']);
         $this->assertSame('UTC', $form['fields']['timezone']);
-        $this->assertTrue($form['feeds_draft']);
+        $this->assertTrue($form['checks']['feeds_draft']);
     }
 
     public function testPostedFieldsWinOverStoredOnesEvenWhenTheyAreEmpty(): void
@@ -139,7 +139,7 @@ class ConfigFormPrefillTest extends TestCase
             . "[menu_items]\nHome = /\nSearch = /search?q=a=b\n\n[syndicate_to]\nhttps://bsky.app/profile/ada = Bluesky\n";
 
         $form = settings_form_prefill($stored);
-        $post = $form['fields'] + ($form['feeds_draft'] ? ['feeds_draft' => '1'] : []);
+        $post = $form['fields'] + array_map(static fn(): string => '1', array_filter($form['checks']));
         $saved = parse_ini_safe(form_to_ini($post, $stored));
 
         $this->assertEquals(parse_ini_safe($stored), array_intersect_key($saved, parse_ini_safe($stored)));

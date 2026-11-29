@@ -5,7 +5,6 @@ use function Lamb\Theme\li_footer_items;
 use function Lamb\Theme\li_menu_items;
 use function Lamb\Theme\page_title;
 use function Lamb\Theme\part;
-use function Lamb\Theme\the_indieauth_metadata;
 use function Lamb\Theme\the_meta_description;
 use function Lamb\Theme\the_opengraph;
 use function Lamb\Theme\the_preconnect;
@@ -35,9 +34,6 @@ global $template;
     <?php foreach ($config['me'] ?? [] as $url) : ?>
     <link rel="me" href="<?= escape($url) ?>">
     <?php endforeach; ?>
-    <link rel="authorization_endpoint" href="<?= escape($config['authorization_endpoint']) ?>">
-    <link rel="token_endpoint" href="<?= escape($config['token_endpoint']) ?>">
-    <?php the_indieauth_metadata(); ?>
     <?php \Lamb\Hooks\do_action_safely('theme.head'); ?>
     <?php if (!empty($data['feed_url']) && $data['feed_url'] !== ROOT_URL . '/feed') : ?>
     <link rel="alternate" type="application/atom+xml" href="<?= escape($data['feed_url']) ?>"

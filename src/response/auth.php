@@ -602,7 +602,7 @@ function respond_settings(): array
         // Typed content, kept when the save is refused.
         $form_values = array_intersect_key(
             $_POST,
-            array_flip([...Config\SETTINGS_FORM_SCALARS, ...Config\SETTINGS_FORM_SECTIONS, Config\THEME_SETTINGS_FIELD])
+            array_flip([...Config\settings_form_scalars(), ...Config\settings_form_sections(), Config\THEME_SETTINGS_FIELD])
         );
 
         $form_errors = Config\settings_form_errors($_POST, $stored_ini, $theme_settings);
