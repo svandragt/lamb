@@ -61,6 +61,23 @@ function register_webmention_write_hooks(): void
 }
 
 /**
+ * Registers the feed reader's post hooks (`post.attribution`, `post.notifiable`,
+ * `post.notifiable_sql`, `post.saving`), as Network\register_hooks() does,
+ * without its cron, settings and schema wiring.
+ */
+function register_network_post_hooks(): void
+{
+    // Without the module (the without-module CI job) there is nothing to register.
+    if (!function_exists('Lamb\Network\attribution')) {
+        return;
+    }
+    \Lamb\Hooks\add_unique('post.attribution', 'Lamb\Network\attribution');
+    \Lamb\Hooks\add_unique('post.notifiable', 'Lamb\Network\notifiable');
+    \Lamb\Hooks\add_unique('post.notifiable_sql', 'Lamb\Network\notifiable_sql');
+    \Lamb\Hooks\add_unique('post.saving', 'Lamb\Network\lock_on_author_edit');
+}
+
+/**
  * A copy of the hook registry, for a test to restore in tearDown().
  *
  * @return array<string, array<int, list<callable>>>

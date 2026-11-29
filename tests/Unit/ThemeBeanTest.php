@@ -10,7 +10,7 @@ use function Lamb\Theme\action_edit;
 use function Lamb\Theme\csrf_token;
 use function Lamb\Theme\date_created;
 use function Lamb\Theme\li_menu_items;
-use function Lamb\Theme\link_source;
+use function Lamb\Theme\attribution;
 use function Lamb\Theme\title_link;
 
 class ThemeBeanTest extends TestCase
@@ -367,59 +367,11 @@ class ThemeBeanTest extends TestCase
         $this->assertSame('', $result);
     }
 
-    // link_source
+    // attribution
 
-    public function testLinkSourceReturnsEmptyWhenNoFeedName(): void
+    public function testAttributionReturnsEmptyWhenNoFeedName(): void
     {
         $bean = R::dispense('post');
-        $this->assertSame('', link_source($bean));
-    }
-
-    public function testLinkSourceUsesSourceUrlWhenAvailable(): void
-    {
-        global $config;
-        $original = $config;
-        $config['feeds'] = ['TestFeed' => 'https://example.com/feed.rss'];
-
-        $bean = R::dispense('post');
-        $bean->feed_name = 'TestFeed';
-        $bean->source_url = 'https://example.com/original-article';
-
-        $result = link_source($bean);
-        $config = $original;
-
-        $this->assertStringContainsString('https://example.com/original-article', $result);
-        $this->assertStringContainsString('TestFeed', $result);
-    }
-
-    public function testLinkSourceFallsBackToFeedUrlWhenNoSourceUrl(): void
-    {
-        global $config;
-        $original = $config;
-        $config['feeds'] = ['TestFeed' => 'https://example.com/feed.rss'];
-
-        $bean = R::dispense('post');
-        $bean->feed_name = 'TestFeed';
-
-        $result = link_source($bean);
-        $config = $original;
-
-        $this->assertStringContainsString('https://example.com/feed.rss', $result);
-    }
-
-    public function testLinkSourceRejectsJavascriptSchemeSourceUrl(): void
-    {
-        // Defense-in-depth: even if a non-http(s) source_url reaches this
-        // point (e.g. an old row from before populate_bean() validated it),
-        // link_source() must not emit it as an href.
-        $bean = R::dispense('post');
-        $bean->feed_name = 'TestFeed';
-        $bean->source_url = 'javascript:alert(document.cookie)';
-
-        $result = link_source($bean);
-
-        $this->assertStringNotContainsString('javascript:', $result);
-        $this->assertStringNotContainsString('<a ', $result);
-        $this->assertStringContainsString('TestFeed', $result);
+        $this->assertSame('', attribution($bean));
     }
 }

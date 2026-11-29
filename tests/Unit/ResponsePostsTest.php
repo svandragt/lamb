@@ -8,7 +8,6 @@ use RedBeanPHP\R;
 use function Lamb\Bootstrap\ensure_schema;
 use function Lamb\Response\apply_checkbox_toggle;
 use function Lamb\Response\delete_return_path;
-use function Lamb\Response\lock_if_feed_sourced;
 use function Lamb\Response\redirect_created;
 use function Lamb\Response\redirect_edited;
 use function Lamb\Response\respond_edit;
@@ -864,29 +863,5 @@ class ResponsePostsTest extends TestCase
         $this->assertCount(0, R::findAll('webmentionoutbox'));
 
         \Lamb\Post\reset_subscribers();
-    }
-
-    // -------------------------------------------------------------------------
-    // lock_if_feed_sourced
-    // -------------------------------------------------------------------------
-
-    public function testLockIfFeedSourcedLocksFeedPost(): void
-    {
-        $bean = R::dispense('post');
-        $bean->feeditem_uuid = md5('Feed' . 'item-id');
-
-        lock_if_feed_sourced($bean);
-
-        $this->assertSame(1, (int) $bean->feed_locked);
-    }
-
-    public function testLockIfFeedSourcedLeavesNonFeedPostUntouched(): void
-    {
-        $bean = R::dispense('post');
-        $bean->feeditem_uuid = '';
-
-        lock_if_feed_sourced($bean);
-
-        $this->assertEmpty($bean->feed_locked);
     }
 }

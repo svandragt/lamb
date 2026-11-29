@@ -11,13 +11,35 @@ use function Lamb\Http\resolve_validated_ip;
 // FEED_FETCH_TIMEOUT and FEED_FETCH_MAX_BYTES are defined in constants.php
 
 /**
- * @return array<string, string> Configured feed URLs keyed by feed name (see Config\feed_urls()).
+ * @return array<string, string> Configured feed URLs keyed by feed name (see feed_urls()).
  */
 function get_feeds(): array
 {
     global $config;
 
-    return \Lamb\Config\feed_urls($config ?? []);
+    return feed_urls($config ?? []);
+}
+
+/**
+ * The followed feeds from the `[feeds]` section, name => URL, keeping only
+ * http(s) URLs: a setting placed under [feeds] by mistake (`feeds_draft =
+ * false`) must not be fetched or linked as a feed. Shared by the crawl and the
+ * "Via" attribution (attribution()), so both agree on each feed's URL.
+ *
+ * @param array<string, mixed> $config The effective configuration.
+ * @return array<string, string> Feed name => URL.
+ */
+function feed_urls(array $config): array
+{
+    $feeds = [];
+    $section = $config['feeds'] ?? [];
+    foreach (is_array($section) ? $section : [] as $name => $url) {
+        if (is_string($url) && is_valid_http_url($url)) {
+            $feeds[(string) $name] = $url;
+        }
+    }
+
+    return $feeds;
 }
 
 /**

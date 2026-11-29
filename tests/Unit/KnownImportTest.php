@@ -17,7 +17,7 @@ use function Lamb\Known\should_import;
 use function Lamb\Known\skip_reason;
 use function Lamb\Known\strip_structural_hashtags;
 use function Lamb\Post\split_frontmatter;
-use function Lamb\Theme\link_source;
+use function Lamb\Theme\attribution;
 
 /**
  * Covers parsing, Known-specific DOM normalisation, body assembly and
@@ -437,7 +437,7 @@ XML;
         // permanently barred from webmentions and WebSub.
         $this->assertEmpty($bean->feed_name);
         $this->assertEmpty($bean->feeditem_uuid);
-        $this->assertSame('', link_source($bean));
+        $this->assertSame('', attribution($bean));
         $this->assertSame('2020-05-26 12:48:16', $bean->created);
     }
 

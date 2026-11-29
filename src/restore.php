@@ -501,7 +501,7 @@ function import_post(array $item, callable $_downloader, bool $dry_run = false, 
         return $bean ?? \RedBeanPHP\R::dispense('post');
     }
 
-    $bean = Post\populate_bean((string) ($item['body'] ?? ''), null, null, $bean);
+    $bean = Post\populate_bean((string) ($item['body'] ?? ''), $bean);
     apply_manifest_state($bean, $item);
     Post\save($bean, ['finalize_slug' => true]);
 

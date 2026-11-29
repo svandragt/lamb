@@ -104,7 +104,7 @@ function record_json_feed_crawl(string $name, string $url): array
 /**
  * Adapts a JSON Feed (jsonfeed.org) item to the subset of the SimplePie\Item
  * interface the ingest pipeline relies on, so JSON Feed items flow through
- * ingest_item()/create_item()/populate_bean() unchanged.
+ * ingest_item()/create_item()/populate_feed_bean() unchanged.
  *
  * Dates absent from the item return null (as SimplePie does for dateless
  * entries), so an item with no `date_published` is not ingested — matching the

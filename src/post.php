@@ -9,7 +9,6 @@ use RedBeanPHP\RedException\SQL;
 use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
 
-use function Lamb\Http\is_valid_http_url;
 use function Lamb\normalize_utf8;
 use function Lamb\parse_bean;
 use function Lamb\Route\is_reserved_route;
@@ -18,90 +17,37 @@ use function Lamb\with_write_transaction;
 use const Lamb\HOME_SLUG;
 
 /**
- * Populates and returns an OODBBean instance with the given text and optional feed information.
+ * Populates and returns a post bean from its text.
+ *
+ * A module that brings posts in from elsewhere calls this and then sets its own
+ * fields (the feed reader's Network\populate_feed_bean()), so core needs neither
+ * its library nor its columns.
  *
  * @param string $text The text content to be set in the bean.
- * @param array{id: string, created: ?string, updated: ?string, permalink: ?string}|null $feed_item
- *        An optional feed item's fields (Network\feed_fields() builds them), for
- *        its dates, ID and permalink. Plain data, so core needs no feed library.
- * @param string|null $feed_name An optional feed name to prefix the slug and associate with the bean.
- *        Only the feed reader passes one: it writes `feed_name` and `feeditem_uuid`,
- *        which that module declares (`db.schema`).
  * @param OODBBean|null $bean An optional existing bean to populate. If null, a new 'post' bean is dispensed.
  * @return OODBBean The populated bean instance.
- * @noinspection CallableParameterUseCaseInTypeContextInspection
  */
-function populate_bean(string $text, ?array $feed_item = null, ?string $feed_name = null, ?OODBBean $bean = null): OODBBean
+function populate_bean(string $text, ?OODBBean $bean = null): OODBBean
 {
-    global $config;
-
     $text = normalize_frontmatter_fence($text);
-    $matter = parse_matter($text);
 
     if ($bean === null) {
         $bean = R::dispense('post');
     }
     $bean->body = $text;
-    $bean->slug = $matter['slug'] ?? '';
+    $bean->slug = parse_matter($text)['slug'] ?? '';
     // Stamp `created` only when the row is new. A re-sync (feed cron update, or a
-    // manual edit) keeps the stored date, so an upstream entry being renamed —
-    // which bumps its feed date and trips update_item() — no longer re-dates the
-    // post to now and reorders created-sorted listings. `updated` always tracks
-    // the current write. Front matter can still override created via apply_scheduling().
-    $is_new = empty($bean->id);
-    if ($is_new) {
+    // manual edit) keeps the stored date, so an upstream entry being renamed no
+    // longer re-dates the post to now and reorders created-sorted listings.
+    // `updated` always tracks the current write. Front matter can still override
+    // created via apply_scheduling().
+    if (empty($bean->id)) {
         $bean->created = \Lamb\now();
     }
     $bean->updated = \Lamb\now();
-    if ($feed_item) {
-        if ($is_new) {
-            $bean->created = $feed_item['created'];
-        }
-        $bean->updated = $feed_item['updated'];
-        if ($feed_name) {
-            $bean->feeditem_uuid = md5($feed_name . $feed_item['id']);
-            $bean->feed_name = $feed_name;
-        }
-        // A feed item's permalink is attacker-influenced (any feed the site
-        // subscribes to can supply it) and is later rendered into an <a href>
-        // by Theme\link_source() — reject anything that isn't a well-formed
-        // http(s) URL so a `javascript:`/other-scheme permalink can't reach
-        // that attribute unescaped for scheme.
-        $permalink = (string) $feed_item['permalink'];
-        $bean->source_url = is_valid_http_url($permalink) ? $permalink : null;
-    }
 
-    // parse_bean() derives draft from the body's front matter, which a feed body
-    // never carries, so a re-sync would publish a stored draft. Keep what is stored.
-    $stored_draft = $bean->draft;
     parse_bean($bean);
-    // Prefix a title-derived feed-item slug with the feed name so same-titled
-    // posts from different feeds don't collide. Applied after parse_bean(),
-    // whose front-matter loop re-derives the slug from the title and would
-    // otherwise clobber the prefix (issue #332). An explicit front-matter slug
-    // (pinned by finalize_slug() on first save) is authoritative and must not
-    // be prefixed again on cron updates.
-    $derived = isset($matter['title']) && $bean->slug === slugify((string) $matter['title']);
-    if ($feed_item && $feed_name && $bean->slug && $derived) {
-        $bean->slug = slugify("$feed_name-" . $bean->slug);
-    }
     $bean->version = POST_VERSION;
-
-    // Applied after parse_bean so frontmatter-driven draft:false cannot
-    // inadvertently publish a feed item. A new item is drafted when feeds_draft
-    // is enabled; a re-synced one keeps the draft value it had.
-    if ($feed_item && !$is_new) {
-        $bean->draft = (int) $stored_draft;
-    } elseif ($feed_item && filter_var($config['feeds_draft'] ?? true, FILTER_VALIDATE_BOOLEAN)) {
-        $bean->draft = 1;
-    }
-
-    // The edit form posts the body back, and parse_bean() reads the draft state
-    // from its front matter, so a feed draft without the line is published by its
-    // first edit (#924).
-    if ($feed_item && $bean->draft) {
-        $bean->body = set_frontmatter_key($bean->body, 'draft', true);
-    }
 
     return $bean;
 }
@@ -898,13 +844,14 @@ function reset_subscribers(): void
  *    into the front matter (the step every create path runs after its first store).
  *  - `notify` — emit `post.published` after a successful store. The context is
  *    also passed to `post.saving`, where Webmention\mark_pending() writes, for a
- *    post that sends webmentions (not a draft or a feed item), a random token to
+ *    post that sends webmentions (\Lamb\is_notifiable()), a random token to
  *    the row's `webmentions_pending` column in the same transaction. The webmention
  *    subscriber clears it after queueing, only while the row still holds the
  *    token; a failed queueing leaves it set for /_cron to retry
  *    (Webmention\enqueue_pending_posts()).
- *  - `lock_if_feed_sourced` — mark a feed-sourced post author-owned so later
- *    crawls leave it alone (the edit form's lock_if_feed_sourced()).
+ *  - `author_edit` — the author changed the post through the edit form. Core
+ *    does nothing with it; `post.saving` sees it, where the feed reader marks a
+ *    feed item author-owned (`feed_locked`) so later crawls leave it alone.
  *  - `redirect_on_slug_change` / `old_slug` — when the bean's slug ends up
  *    different from `old_slug`, record a 301 from `old_slug` to the new one
  *    (the edit form's store_slug_change_redirect() call). The funnel has no
@@ -922,7 +869,7 @@ function reset_subscribers(): void
  * to be saved again. The events run after the commit.
  *
  * @param OODBBean $bean A populated post bean.
- * @param array{finalize_slug?: bool, notify?: bool, lock_if_feed_sourced?: bool, redirect_on_slug_change?: bool, old_slug?: string, extra_writes?: ?callable(OODBBean): void} $context
+ * @param array{finalize_slug?: bool, notify?: bool, author_edit?: bool, redirect_on_slug_change?: bool, old_slug?: string, extra_writes?: ?callable(OODBBean): void} $context
  * @return void
  * @throws SQL When a write in the transaction fails, the transaction did not begin or it ended before the commit.
  * @throws \LogicException When a transaction is already open.
@@ -932,7 +879,7 @@ function save(OODBBean $bean, array $context = []): void
     $context += [
         'finalize_slug'           => false,
         'notify'                  => false,
-        'lock_if_feed_sourced'    => false,
+        'author_edit'             => false,
         'redirect_on_slug_change' => false,
         'old_slug'                => '',
         'extra_writes'            => null,
@@ -940,11 +887,6 @@ function save(OODBBean $bean, array $context = []): void
 
     $is_new = empty($bean->id);
     $before = $bean->export();
-
-    // Before the store: feed_locked is a column on the row being written.
-    if ($context['lock_if_feed_sourced'] && !empty($bean->feeditem_uuid)) {
-        $bean->feed_locked = 1;
-    }
 
     try {
         with_write_transaction(function () use ($bean, $context): void {
@@ -974,7 +916,8 @@ function save(OODBBean $bean, array $context = []): void
         });
     } catch (\Throwable $e) {
         // The rollback restored the row, not the bean: put back what save() changed
-        // (feed_locked, the finalised slug and body, a new bean's minted id, which
+        // (fields a post.saving callback set, the finalised slug and body, a new
+        // bean's minted id, which
         // makes a retry insert instead of updating nothing).
         foreach (array_keys(array_diff_key($bean->export(), $before)) as $name) {
             unset($bean->$name);

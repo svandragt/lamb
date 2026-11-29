@@ -7,12 +7,15 @@ use RedBeanPHP\R;
 use RedBeanPHP\RedException\SQL;
 use SimplePie\Item as SimplePieItem;
 
+use function Lamb\Http\is_valid_http_url;
 use function Lamb\Post\build_matter;
 use function Lamb\Post\finalize_slug;
+use function Lamb\Post\normalize_frontmatter_fence;
 use function Lamb\Post\parse_matter;
 use function Lamb\Post\populate_bean;
 use function Lamb\Post\save;
 use function Lamb\Post\set_frontmatter_key;
+use function Lamb\Post\slugify;
 
 /**
  * Decides whether a single feed item is created, updated, or skipped, keyed on
@@ -128,7 +131,74 @@ function prepare_item(SimplePieItem|JsonFeedItem $item, string $name, ?OODBBean 
 {
     $contents = get_structured_content($item, $name);
 
-    return populate_bean($contents, feed_fields($item), $name, $bean);
+    return populate_feed_bean($contents, feed_fields($item), $name, $bean);
+}
+
+/**
+ * Populates a post bean for a feed item: Post\populate_bean() with the text,
+ * then the feed's dates, identity, permalink, slug prefix and draft state.
+ *
+ * @param string   $text The post text (get_structured_content()).
+ * @param array{id: string, created: ?string, updated: ?string, permalink: ?string} $fields
+ *        The item's fields (feed_fields()).
+ * @param string   $name Feed name from config.
+ * @param OODBBean|null $bean The stored post when re-syncing, or null for a new one.
+ * @return OODBBean The populated bean.
+ */
+function populate_feed_bean(string $text, array $fields, string $name, ?OODBBean $bean = null): OODBBean
+{
+    global $config;
+
+    $is_new = $bean === null || empty($bean->id);
+    // parse_bean() derives draft from the body's front matter, which a feed body
+    // never carries, so a re-sync would publish a stored draft. Keep what is stored.
+    $stored_draft = $bean?->draft;
+    // The title as the feed sent it: parse_bean() may promote a leading heading
+    // into front matter, and a title it made must not get the feed prefix.
+    $matter = parse_matter(normalize_frontmatter_fence($text));
+
+    $bean = populate_bean($text, $bean);
+    // Stamp `created` only when the row is new, so a renamed upstream entry
+    // (which bumps its feed date and trips update_item()) keeps its place.
+    if ($is_new) {
+        $bean->created = $fields['created'];
+    }
+    $bean->updated = $fields['updated'];
+    $bean->feeditem_uuid = md5($name . $fields['id']);
+    $bean->feed_name = $name;
+    // A feed item's permalink is attacker-influenced (any feed the site
+    // subscribes to can supply it) and is later rendered into an <a href> by
+    // attribution(): reject anything that isn't a well-formed http(s) URL.
+    $permalink = (string) $fields['permalink'];
+    $bean->source_url = is_valid_http_url($permalink) ? $permalink : null;
+
+    // Prefix a title-derived slug with the feed name so same-titled posts from
+    // different feeds don't collide. After parse_bean(), whose front-matter loop
+    // re-derives the slug from the title and would clobber the prefix (#332).
+    // An explicit front-matter slug (pinned by finalize_slug() on first save) is
+    // authoritative and must not be prefixed again on cron updates.
+    $derived = isset($matter['title']) && $bean->slug === slugify((string) $matter['title']);
+    if ($bean->slug && $derived) {
+        $bean->slug = slugify("$name-" . $bean->slug);
+    }
+
+    // After parse_bean() so a front-matter `draft: false` cannot publish a feed
+    // item. A new item is drafted when feeds_draft is on; a re-synced one keeps
+    // the draft value it had.
+    if (!$is_new) {
+        $bean->draft = (int) $stored_draft;
+    } elseif (filter_var($config['feeds_draft'] ?? true, FILTER_VALIDATE_BOOLEAN)) {
+        $bean->draft = 1;
+    }
+
+    // The edit form posts the body back, and parse_bean() reads the draft state
+    // from its front matter, so a feed draft without the line is published by its
+    // first edit (#924).
+    if ($bean->draft) {
+        $bean->body = set_frontmatter_key($bean->body, 'draft', true);
+    }
+
+    return $bean;
 }
 
 /**
@@ -137,8 +207,7 @@ function prepare_item(SimplePieItem|JsonFeedItem $item, string $name, ?OODBBean 
  */
 function create_item(SimplePieItem|JsonFeedItem $item, string $name): bool
 {
-    $contents = get_structured_content($item, $name);
-    $bean = populate_bean($contents, feed_fields($item), $name);
+    $bean = prepare_item($item, $name);
 
     try {
         // Reserved-route and duplicate slugs (e.g. two same-titled items in
@@ -258,8 +327,8 @@ function attributed_content(SimplePieItem|JsonFeedItem $item, string $name): str
 }
 
 /**
- * The fields of a feed item that Post\populate_bean() stores, as plain data, so
- * core needs neither SimplePie nor the JSON Feed adapter.
+ * The fields of a feed item that populate_feed_bean() stores, as plain data, so
+ * it takes either item type.
  *
  * @param SimplePieItem|JsonFeedItem $item The feed item.
  * @return array{id: string, created: ?string, updated: ?string, permalink: ?string}

@@ -6,9 +6,28 @@ returns, invariants) and point here for the design. For the project-wide
 architecture see [AGENTS.md](../../../AGENTS.md); for the end-user cron setup see
 [docs/cron-scheduled-tasks.md](../../../docs/cron-scheduled-tasks.md). The feed reader
 is a module: `module.php` registers its hooks (`cron.fetch`, `data.migrate`,
-`settings.data`, `db.schema`). Its `db.schema` declares the `feedstatus` table
+`settings.data`, `settings.fields`, `db.schema` and the post hooks below). Its `db.schema` declares the `feedstatus` table
 and the post columns `feed_name` and `feeditem_uuid`. The `/_cron` run that drives it is core, documented in
 [`../../cron/README.md`](../../cron/README.md).
+
+## What a feed item means to the rest of Lamb
+
+Core reads no feed column for these rules (its one fallback is below). Everything that treats a feed item differently from
+the author's own post lives here, behind hooks core fires:
+
+| Hook | Callback | Effect |
+|------|----------|--------|
+| — | `populate_feed_bean()` | Calls `Post\populate_bean()`, then sets the item's dates, `feed_name`, `feeditem_uuid`, `source_url`, the feed-prefixed slug and the draft state |
+| `post.attribution` | `attribution()` | "Via <feed>" under the post, linking the item, or the feed URL from `[feeds]` |
+| `post.notifiable`, `post.notifiable_sql` | `notifiable()`, `notifiable_sql()` | A feed item sends no webmentions and pings no WebSub hub |
+| `post.saving` | `lock_on_author_edit()` | A save with `author_edit` (the edit form) sets `feed_locked`, so crawls stop re-syncing it |
+
+Without the module, feed items left in the table are ordinary posts: no "Via"
+line (the body still opens with "Originally written on …"), and an edit no
+longer locks anything, since no crawl runs. Core still keeps them out of
+Webmention and WebSub through `Lamb\THIRD_PARTY_MARKER_COLUMNS`, which names
+`feed_name` and applies only while no loaded module declares that column
+(DECISIONS.md, 2026-11-29).
 
 ## Files
 
@@ -85,7 +104,7 @@ The two paths deliberately **share** `begin_crawl()`, `record_crawl_success()`,
 watermark they read or how they record health — the exact divergence this shape
 is prone to. `JsonFeedItem` (in `json_feed.php`) adapts a JSON Feed item to the
 subset of SimplePie's `snake_case` `Item` API that the ingest pipeline uses, so a
-JSON item flows through `ingest_item()` / `create_item()` / `populate_bean()`
+JSON item flows through `ingest_item()` / `create_item()` / `populate_feed_bean()`
 unchanged. Dateless items return `null` (as SimplePie does) and are not ingested —
 we match RSS/Atom rather than invent a date.
 
@@ -135,7 +154,7 @@ such item. Dumping always quotes the scalar back to text.
 A draft is stored twice: in the `draft` column and as `draft: true` in the
 body's front matter. The edit form posts the body back and `parse_bean()` reads
 the draft state from that front matter, so a feed draft whose body lacked the
-line was published by its first edit (#924). `populate_bean()` therefore writes
+line was published by its first edit (#924). `populate_feed_bean()` therefore writes
 the line whenever a feed item ends up a draft, new or re-synced, through
 `set_frontmatter_key()` (a YAML bool, not the quoted string `'true'`). Drafts
 stored before that get it from `migrate_feed_drafts()`, run by `bin/lamb migrate`.
