@@ -78,11 +78,50 @@ class MicropubModuleTest extends TestCase
 
     public function testDeclaresItsSettingsAfterTheFeedReaders(): void
     {
+        // Registered after Micropub's own (setUp), so only the priority puts them first.
+        \Lamb\Hooks\add_unique('settings.fields', 'Lamb\Network\add_settings_fields');
+        \Lamb\Hooks\add_unique('settings.fields', 'Lamb\Websub\settings_fields');
+
         $settings = module_settings();
 
         $this->assertSame('IndieWeb', $settings['authorization_endpoint']['group']);
         $this->assertSame(SETTING_SECTION, $settings['syndicate_to']['type']);
-        $this->assertSame(['authorization_endpoint', 'token_endpoint', 'indieauth_metadata', 'syndicate_to'], array_keys($settings));
+        $this->assertSame(
+            ['feeds', 'feeds_draft', 'websub_hubs', 'authorization_endpoint', 'token_endpoint', 'indieauth_metadata', 'syndicate_to'],
+            array_keys($settings)
+        );
+    }
+
+    /**
+     * @dataProvider unusableEndpointProvider
+     */
+    public function testAnEndpointThatIsNotAnHttpUrlFallsBackToTheDefault(string $value): void
+    {
+        global $config;
+        $config = ['authorization_endpoint' => $value, 'token_endpoint' => $value];
+
+        $headers = apply_filters('http.link_headers', []);
+        ob_start();
+        do_action('theme.head');
+        $head = (string) ob_get_clean();
+
+        $this->assertContains('<https://indieauth.com/auth>; rel="authorization_endpoint"', $headers);
+        $this->assertContains('<https://tokens.indieauth.com/token>; rel="token_endpoint"', $headers);
+        $this->assertStringContainsString('<link rel="authorization_endpoint" href="https://indieauth.com/auth">', $head);
+        $this->assertStringNotContainsString('javascript', $head . implode('', $headers));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function unusableEndpointProvider(): array
+    {
+        return [
+            'javascript' => ['javascript:alert(1)'],
+            'relative' => ['/auth'],
+            'empty' => [''],
+            'breaks out of the Link header' => ['https://a.example/>; rel="javascript"'],
+        ];
     }
 
     public function testDefaultsTheEndpointsWhileLoaded(): void

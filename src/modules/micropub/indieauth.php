@@ -88,7 +88,9 @@ function settings_fields(array $fields): array
 }
 
 /**
- * The configured IndieAuth endpoints, falling back to the defaults.
+ * The configured IndieAuth endpoints, falling back to the defaults for a value
+ * that is not an absolute http(s) URL: it reaches a `Link` header and an href,
+ * where a `javascript:` URL or a stray `>` would do harm.
  *
  * @param array<string, mixed> $config The effective configuration.
  * @return array{authorization_endpoint: string, token_endpoint: string}
@@ -96,7 +98,9 @@ function settings_fields(array $fields): array
 function indieauth_endpoints(array $config): array
 {
     $configured = static fn(string $key, string $default): string =>
-        is_string($config[$key] ?? null) && $config[$key] !== '' ? $config[$key] : $default;
+        is_string($config[$key] ?? null)
+        && \Lamb\Http\is_valid_http_url($config[$key])
+        && strpbrk($config[$key], "<> \t\"") === false ? $config[$key] : $default;
 
     return [
         'authorization_endpoint' => $configured('authorization_endpoint', DEFAULT_AUTHORIZATION_ENDPOINT),
