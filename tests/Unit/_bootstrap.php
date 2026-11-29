@@ -23,11 +23,32 @@ foreach (glob(dirname(__DIR__, 2) . '/src/modules/*/*.php') ?: [] as $module_fil
 /**
  * Registers the Webmention callbacks that run inside the post save, trash and
  * restore transactions (`post.saving`, `post.trashing`, `post.restoring`), as
- * Post\register_default_subscribers() does, without the after-commit queueing.
+ * Webmention\register_hooks() does, without the rest of the module's wiring.
  */
 function register_webmention_write_hooks(): void
 {
     \Lamb\Hooks\add_unique('post.saving', '\Lamb\Webmention\mark_pending');
     \Lamb\Hooks\add_unique('post.trashing', '\Lamb\Webmention\enqueue_deletion_resends');
     \Lamb\Hooks\add_unique('post.restoring', '\Lamb\Webmention\reconcile_resends_on_restore');
+}
+
+/**
+ * A copy of the hook registry, for a test to restore in tearDown().
+ *
+ * @return array<string, array<int, list<callable>>>
+ */
+function hooks_snapshot(): array
+{
+    return \Lamb\Hooks\registry();
+}
+
+/**
+ * Puts back a registry copied by hooks_snapshot().
+ *
+ * @param array<string, array<int, list<callable>>> $snapshot
+ */
+function hooks_restore(array $snapshot): void
+{
+    $registry = &\Lamb\Hooks\registry();
+    $registry = $snapshot;
 }

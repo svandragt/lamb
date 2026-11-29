@@ -9,7 +9,7 @@ use RedBeanPHP\R;
 use function Lamb\Bootstrap\ensure_schema;
 use function Lamb\parse_bean;
 use function Lamb\Post\populate_bean;
-use function Lamb\Post\register_default_subscribers;
+use function Lamb\Webmention\register_hooks as register_webmention_hooks;
 use function Lamb\Post\reset_subscribers;
 use function Lamb\Post\save;
 use function Lamb\Response\apply_checkbox_toggle;
@@ -27,6 +27,9 @@ use const Lamb\Webmention\ENQUEUE_SWEEP_LIMIT;
  */
 class WebmentionSweepTest extends TestCase
 {
+    /** @var array<string, array<int, list<callable>>> */
+    private array $hooks = [];
+
     protected function setUp(): void
     {
         if (!R::testConnection()) {
@@ -35,6 +38,8 @@ class WebmentionSweepTest extends TestCase
         R::freeze(false);
         R::nuke();
         // The production schema: it has every column the sweep's query names.
+        $this->hooks = \hooks_snapshot();
+        \Lamb\Webmention\register_hooks();
         ensure_schema();
 
         global $config;
@@ -48,6 +53,7 @@ class WebmentionSweepTest extends TestCase
 
     protected function tearDown(): void
     {
+        \hooks_restore($this->hooks);
         reset_subscribers();
     }
 
@@ -102,7 +108,7 @@ class WebmentionSweepTest extends TestCase
 
     public function testAPublishWhoseQueueingFailedIsQueuedByTheNextSweep(): void
     {
-        register_default_subscribers();
+        register_webmention_hooks();
         $bean = populate_bean('See [a](https://other.example/a).');
         $this->whileQueueingFails(static fn() => save($bean, ['notify' => true]));
 
@@ -118,7 +124,7 @@ class WebmentionSweepTest extends TestCase
 
     public function testASuccessfulPublishClearsTheMark(): void
     {
-        register_default_subscribers();
+        register_webmention_hooks();
         $bean = populate_bean('See [a](https://other.example/a).');
 
         save($bean, ['notify' => true]);
@@ -130,7 +136,7 @@ class WebmentionSweepTest extends TestCase
 
     public function testAnEditThatAddsALinkToAPostWithRowsIsRetried(): void
     {
-        register_default_subscribers();
+        register_webmention_hooks();
         $bean = populate_bean('See [a](https://other.example/a).');
         save($bean, ['notify' => true]);
         $this->assertSame(1, $this->queued($bean));
@@ -150,7 +156,7 @@ class WebmentionSweepTest extends TestCase
 
     public function testACheckboxToggleSetsNoMarkAndQueuesNothing(): void
     {
-        register_default_subscribers();
+        register_webmention_hooks();
         // A published post with a link and no outbox rows, as an old or imported post has.
         $bean = populate_bean("- [ ] read [a](https://other.example/a)\n");
         R::store($bean);
@@ -170,7 +176,7 @@ class WebmentionSweepTest extends TestCase
         save($bean, ['notify' => true]);
         $snapshot = R::load('post', $bean->id);
 
-        register_default_subscribers();
+        register_webmention_hooks();
         $bean->body = 'See [a](https://other.example/a) and [b](https://other.example/b).';
         parse_bean($bean);
         save($bean, ['notify' => true]);
@@ -190,7 +196,7 @@ class WebmentionSweepTest extends TestCase
         save($bean, ['notify' => true]);
         $first_subscriber_bean = R::load('post', $bean->id);
 
-        register_default_subscribers();
+        register_webmention_hooks();
         $bean->body = 'See [a](https://other.example/a) and [b](https://other.example/b).';
         parse_bean($bean);
         $this->whileQueueingFails(static fn() => save($bean, ['notify' => true]));
@@ -223,7 +229,7 @@ class WebmentionSweepTest extends TestCase
     public function testNotifyingForAPostThatSendsNothingLeavesNoMark(array $fields): void
     {
         // The edit form and Micropub always notify, so a mark set here would stay forever.
-        register_default_subscribers();
+        register_webmention_hooks();
         $bean = populate_bean('Secret [a](https://other.example/a).');
         foreach ($fields as $name => $value) {
             $bean->$name = $value;
@@ -239,7 +245,7 @@ class WebmentionSweepTest extends TestCase
     {
         // The bean from save() still carries its token. Once the queueing has cleared
         // the row, storing the bean again must not write the old token back.
-        register_default_subscribers();
+        register_webmention_hooks();
         $bean = populate_bean('See [a](https://other.example/a).');
         save($bean, ['notify' => true]);
         $this->assertSame(0, $this->pending($bean));

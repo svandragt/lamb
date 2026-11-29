@@ -14,7 +14,7 @@ use function Lamb\Cron\cron_run_due;
 use function Lamb\Cron\feed_fetch_due;
 use function Lamb\Network\get_structured_content;
 use function Lamb\Cron\purge_deleted_posts;
-use function Lamb\Cron\webmention_line;
+use function Lamb\Webmention\webmention_line;
 use function Lamb\Post\parse_matter;
 
 class NetworkTest extends TestCase

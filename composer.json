@@ -66,8 +66,7 @@
             "src/theme.php",
             "src/theme/assets.php",
             "src/theme/formatting.php",
-            "src/theme/meta.php",
-            "src/webmention.php"
+            "src/theme/meta.php"
         ]
     },
     "autoload-dev": {

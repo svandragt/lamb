@@ -674,8 +674,8 @@ function pending_posts_query(): array
  * Each post is read just before it is queued, not up front: a run over many posts
  * would otherwise queue from content an edit has since replaced. Only the columns
  * enqueue_for_post() reads are loaded. A post that fails is logged and the sweep
- * carries on, so one bad post cannot stop the feed crawl and the drain that
- * follow; the next run tries it again.
+ * carries on, so one bad post cannot stop the feed crawl and the drain steps that
+ * follow in the /_cron run; the next run tries it again.
  *
  * @return int Number of posts whose queue changed: rows created, reset to pending or cancelled.
  */
@@ -1087,15 +1087,26 @@ function send_webmention(string $endpoint, string $source, string $target): int
 }
 
 /**
- * Registers Webmention's discovery links and UI. Called once per request from
- * index.php and bin/lamb until Webmention becomes a module. Calling it again adds
- * nothing. Its /webmention and /mentions routes stay in core's route table until
- * then, where they keep core-route protection.
+ * Registers all of Webmention's hooks, from module.php: its writes inside the post
+ * transactions, its /_cron steps, routes, tables, discovery links and UI.
+ * Calling it again adds nothing.
  *
  * @return void
  */
 function register_hooks(): void
 {
+    // Inside the post write transactions (Post\fire_write_hook()): a failure rolls the write back.
+    Hooks\add_unique('post.saving', __NAMESPACE__ . '\\mark_pending');
+    Hooks\add_unique('post.trashing', __NAMESPACE__ . '\\enqueue_deletion_resends');
+    Hooks\add_unique('post.restoring', __NAMESPACE__ . '\\reconcile_resends_on_restore');
+    Hooks\add_unique('post.published', __NAMESPACE__ . '\\enqueue_for_post');
+    // /_cron: queue the posts still marked before the feed crawl (so a crawl that
+    // dies cannot hold them back), then send the queue last, after WebSub.
+    Hooks\add_unique('cron.fetch', __NAMESPACE__ . '\\cron_enqueue_step', Hooks\DEFAULT_PRIORITY - 5);
+    Hooks\add_unique('cron.run', __NAMESPACE__ . '\\cron_send_step', Hooks\DEFAULT_PRIORITY + 10);
+    Hooks\add_unique('routes.register', __NAMESPACE__ . '\\register_routes');
+    Hooks\add_unique('db.schema', __NAMESPACE__ . '\\add_schema');
+    Hooks\add_unique('db.post_indexes', __NAMESPACE__ . '\\add_post_indexes');
     Hooks\add_unique('http.link_headers', __NAMESPACE__ . '\\add_link_header');
     Hooks\add_unique('theme.head', __NAMESPACE__ . '\\print_head_link');
     Hooks\add_unique('theme.after_content', __NAMESPACE__ . '\\print_received_mentions');
@@ -1142,10 +1153,159 @@ function print_received_mentions(): void
  */
 function add_toolbar_link(array $links): array
 {
-    $count = \Lamb\Response\count_webmentions();
+    $count = count_webmentions();
     if ($count === 0) {
         return $links;
     }
 
     return [...$links, '<a href="/mentions">' . \Lamb\Theme\escape("Mentions ($count)") . '</a>'];
+}
+
+// The list and the count share this filter, so the toolbar number matches what /mentions shows.
+// Only the list is capped, at WEBMENTION_DISPLAY_LIMIT; the count is not.
+const MENTION_LISTED = ' verified_at IS NOT NULL AND post_id IN (SELECT id FROM post WHERE ' . \Lamb\SQL_NOT_DELETED . ') ';
+
+/**
+ * Responds with the mentions page listing received webmentions across all posts (login required).
+ *
+ * Newest verified first, bounded to WEBMENTION_DISPLAY_LIMIT. Mentions of a
+ * trashed or purged post are left out, so each entry carries its post.
+ *
+ * @return array{title: string, mentions: list<array{mention: \RedBeanPHP\OODBBean, post: \RedBeanPHP\OODBBean}>}
+ */
+function respond_mentions(): array
+{
+    \Lamb\Security\require_login();
+
+    $rows = array_values(R::find(
+        'webmention',
+        MENTION_LISTED . ' ORDER BY verified_at DESC, id DESC LIMIT ? ',
+        [WEBMENTION_DISPLAY_LIMIT]
+    ));
+    $posts = R::batch('post', array_unique(array_map(static fn($row) => (int) $row->post_id, $rows)));
+
+    $mentions = [];
+    foreach ($rows as $row) {
+        $mentions[] = ['mention' => $row, 'post' => $posts[(int) $row->post_id]];
+    }
+
+    return ['title' => 'Mentions', 'mentions' => $mentions];
+}
+
+/**
+ * Returns the count of received (inbound) webmentions.
+ *
+ * Outbound ones live in the separate webmentionoutbox table, so every webmention
+ * row is a received one. Counts the rows respond_mentions() lists: verified, and
+ * on a post that is neither trashed nor purged.
+ *
+ * @return int
+ */
+function count_webmentions(): int
+{
+    return R::count('webmention', MENTION_LISTED);
+}
+
+/**
+ * The outbound-webmention summary line, or '' when the queue was idle.
+ *
+ * @param array{sent: int, failed: int, skipped: int, cancelled: int} $sent As returned by process_outbound().
+ * @return string The line including its newline, or ''.
+ */
+function webmention_line(array $sent): string
+{
+    if (!$sent['sent'] && !$sent['failed'] && !$sent['skipped'] && !$sent['cancelled']) {
+        return '';
+    }
+
+    return sprintf(
+        'Webmentions sent: %d, failed: %d, skipped: %d, cancelled: %d' . PHP_EOL,
+        $sent['sent'],
+        $sent['failed'],
+        $sent['skipped'],
+        $sent['cancelled']
+    );
+}
+
+/**
+ * The `routes.register` callback: the public endpoint and the private /mentions page.
+ *
+ * @return void
+ */
+function register_routes(): void
+{
+    \Lamb\Route\register_route('webmention', __NAMESPACE__ . '\\respond_webmention');
+    \Lamb\Route\register_private_route('mentions', __NAMESPACE__ . '\\respond_mentions');
+}
+
+/**
+ * The first /_cron step (`cron.fetch`, before the feed reader): queue webmentions
+ * for posts still marked `webmentions_pending`, so the send step below delivers
+ * them this run.
+ *
+ * @param callable(string): void $output Output sink.
+ * @return void
+ */
+function cron_enqueue_step(callable $output): void
+{
+    $output(\Lamb\Cron\count_line(enqueue_pending_posts(), 'Queued webmentions for %d post(s).'));
+}
+
+/**
+ * The last /_cron step (`cron.run`, late): send the outbound queue.
+ *
+ * @param callable(string): void $output Output sink.
+ * @return void
+ */
+function cron_send_step(callable $output): void
+{
+    $output(webmention_line(process_outbound()));
+}
+
+/**
+ * The `db.schema` callback: the received and outbound tables, and the post
+ * column that marks a save still to be queued.
+ *
+ * @param array<string, array<string, string>> $schema Unused: return only your own additions.
+ * @return array<string, array<string, string>>
+ */
+function add_schema(array $schema): array
+{
+    return [
+        'post' => ['webmentions_pending' => 'INTEGER'],
+        'webmention' => [
+            'source' => 'TEXT',
+            'target' => 'TEXT',
+            'post_id' => 'INTEGER',
+            'type' => 'TEXT',
+            'author' => 'TEXT',
+            'content' => 'TEXT',
+            'status' => 'TEXT',
+            'created' => 'TEXT',
+            'verified_at' => 'TEXT',
+        ],
+        'webmentionoutbox' => [
+            'post_id' => 'INTEGER',
+            'source' => 'TEXT',
+            'target' => 'TEXT',
+            'endpoint' => 'TEXT',
+            'status' => 'TEXT',
+            'attempts' => 'INTEGER',
+            'created' => 'TEXT',
+            'processed_at' => 'TEXT',
+            'resend' => 'INTEGER',
+        ],
+    ];
+}
+
+/**
+ * The `db.post_indexes` callback: enqueue_pending_posts() asks for the marked
+ * rows on every /_cron run, and almost every post is unmarked.
+ *
+ * @param array<string, string> $indexes Unused: return only your own additions.
+ * @return array<string, string>
+ */
+function add_post_indexes(array $indexes): array
+{
+    return ['idx_post_webmentions_pending' => 'webmentions_pending'];
 }

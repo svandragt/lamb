@@ -19,8 +19,12 @@ use function Lamb\Response\soft_delete_post;
  */
 class PostTransactionHooksTest extends TestCase
 {
+    /** @var array<string, array<int, list<callable>>> */
+    private array $hookSnapshot = [];
+
     protected function setUp(): void
     {
+        $this->hookSnapshot = \hooks_snapshot();
         if (!R::testConnection()) {
             R::setup('sqlite::memory:');
         }
@@ -31,6 +35,7 @@ class PostTransactionHooksTest extends TestCase
 
     protected function tearDown(): void
     {
+        \hooks_restore($this->hookSnapshot);
         reset_subscribers();
     }
 
@@ -114,12 +119,12 @@ class PostTransactionHooksTest extends TestCase
 
     public function testDefaultSubscribersWireWebmentionIntoEveryWriteOnce(): void
     {
-        \Lamb\Post\register_default_subscribers();
-        \Lamb\Post\register_default_subscribers();
+        \Lamb\Webmention\register_hooks();
+        \Lamb\Webmention\register_hooks();
 
-        $this->assertSame(['\\Lamb\\Webmention\\mark_pending'], \Lamb\Hooks\callbacks('post.saving'));
-        $this->assertSame(['\\Lamb\\Webmention\\enqueue_deletion_resends'], \Lamb\Hooks\callbacks('post.trashing'));
-        $this->assertSame(['\\Lamb\\Webmention\\reconcile_resends_on_restore'], \Lamb\Hooks\callbacks('post.restoring'));
-        $this->assertSame(['\\Lamb\\Webmention\\enqueue_for_post'], \Lamb\Hooks\callbacks('post.published'));
+        $this->assertSame(['Lamb\\Webmention\\mark_pending'], \Lamb\Hooks\callbacks('post.saving'));
+        $this->assertSame(['Lamb\\Webmention\\enqueue_deletion_resends'], \Lamb\Hooks\callbacks('post.trashing'));
+        $this->assertSame(['Lamb\\Webmention\\reconcile_resends_on_restore'], \Lamb\Hooks\callbacks('post.restoring'));
+        $this->assertSame(['Lamb\\Webmention\\enqueue_for_post'], \Lamb\Hooks\callbacks('post.published'));
     }
 }

@@ -15,6 +15,9 @@ use function Lamb\Webmention\process_outbound;
 
 class WebmentionSendTest extends TestCase
 {
+    /** @var array<string, array<int, list<callable>>> */
+    private array $hooks = [];
+
     private int $postId;
 
     protected function setUp(): void
@@ -24,6 +27,8 @@ class WebmentionSendTest extends TestCase
         }
         R::freeze(false);
         // enqueue_for_post() clears the post's `webmentions_pending` column, so the post table needs it.
+        $this->hooks = \hooks_snapshot();
+        \Lamb\Webmention\register_hooks();
         ensure_schema();
 
         R::exec('DELETE FROM webmentionoutbox WHERE 1');
@@ -35,6 +40,11 @@ class WebmentionSendTest extends TestCase
         $post->updated = '2026-01-01 00:00:00';
         $post->version = 1;
         $this->postId = (int) R::store($post);
+    }
+
+    protected function tearDown(): void
+    {
+        \hooks_restore($this->hooks);
     }
 
     // extract_outbound_links ------------------------------------------------

@@ -20,12 +20,23 @@ use function Lamb\Theme\the_robots;
  */
 class NoIndexTest extends TestCase
 {
+    /** @var array<string, array<int, list<callable>>> */
+    private array $hooks = [];
+
     protected function setUp(): void
     {
         $GLOBALS['routes'] = [];
         $GLOBALS['private_routes'] = [];
         $GLOBALS['noindex'] = false;
+        // As index.php does: the webmention module registers the private /mentions.
+        $this->hooks = \hooks_snapshot();
+        \Lamb\Webmention\register_hooks();
         register_app_routes('home', null, null);
+    }
+
+    protected function tearDown(): void
+    {
+        \hooks_restore($this->hooks);
     }
 
     public function testPrivateRoutesAreRecognised(): void

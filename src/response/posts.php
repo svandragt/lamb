@@ -253,8 +253,7 @@ function redirect_restored(mixed $args): void
 /**
  * Soft-delete a post by setting its deleted flag and recording the deletion timestamp.
  *
- * The store, the `post.trashing` writes (Webmention's re-sends, registered by
- * Post\register_default_subscribers()) and the content mark commit together, so
+ * The store, the `post.trashing` writes (the webmention module's re-sends) and the content mark commit together, so
  * a failure in a later step leaves the post live instead of trashed with its
  * receivers never told.
  *
@@ -277,8 +276,8 @@ function soft_delete_post(OODBBean $post): void
 /**
  * Restore a soft-deleted post by clearing its deleted flags.
  *
- * The store, the `post.restoring` writes (Webmention's re-send reconciliation,
- * registered by Post\register_default_subscribers()) and the content mark commit
+ * The store, the `post.restoring` writes (the webmention module's re-send
+ * reconciliation) and the content mark commit
  * together, so a failure in a later step leaves the post in the trash.
  *
  * @param OODBBean $post

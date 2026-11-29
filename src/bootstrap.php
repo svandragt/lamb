@@ -350,7 +350,6 @@ const SCHEMA = [
         'feed_locked' => 'INTEGER',
         'preview_token' => 'TEXT',
         'preview_token_expires' => 'TEXT',
-        'webmentions_pending' => 'INTEGER',
     ],
     'option' => [
         'name' => 'TEXT',
@@ -360,28 +359,6 @@ const SCHEMA = [
     'redirect' => [
         'from_slug' => 'TEXT',
         'to_url' => 'TEXT',
-    ],
-    'webmention' => [
-        'source' => 'TEXT',
-        'target' => 'TEXT',
-        'post_id' => 'INTEGER',
-        'type' => 'TEXT',
-        'author' => 'TEXT',
-        'content' => 'TEXT',
-        'status' => 'TEXT',
-        'created' => 'TEXT',
-        'verified_at' => 'TEXT',
-    ],
-    'webmentionoutbox' => [
-        'post_id' => 'INTEGER',
-        'source' => 'TEXT',
-        'target' => 'TEXT',
-        'endpoint' => 'TEXT',
-        'status' => 'TEXT',
-        'attempts' => 'INTEGER',
-        'created' => 'TEXT',
-        'processed_at' => 'TEXT',
-        'resend' => 'INTEGER',
     ],
 ];
 
@@ -712,9 +689,9 @@ function migrate_post_table(): void
  * - `draft`,
  *   `deleted`   — the admin toolbar's drafts/trash counts, on every logged-in
  *                 page render.
- * - `webmentions_pending` — enqueue_pending_posts() asks for the marked rows on
- *                 every /_cron run. Almost every post is unmarked, so without
- *                 the index each run would scan the whole table for none.
+ *
+ * The webmention module adds `idx_post_webmentions_pending` through
+ * `db.post_indexes` (see its add_post_indexes()).
  *
  * `version` and `feed_name` are deliberately absent, both removed alongside
  * their backfills moving to `bin/lamb migrate` (#811):
@@ -741,7 +718,6 @@ const POST_INDEXES = [
     'idx_post_updated'   => 'updated',
     'idx_post_draft'     => 'draft',
     'idx_post_deleted'   => 'deleted',
-    'idx_post_webmentions_pending' => 'webmentions_pending',
 ];
 
 /**

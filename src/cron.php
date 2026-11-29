@@ -65,30 +65,10 @@ function count_line(int $count, string $template): string
 }
 
 /**
- * The outbound-webmention summary line, or '' when the queue was idle.
- *
- * @param array{sent: int, failed: int, skipped: int, cancelled: int} $sent As returned by process_outbound().
- * @return string The line including its newline, or ''.
- */
-function webmention_line(array $sent): string
-{
-    if (!$sent['sent'] && !$sent['failed'] && !$sent['skipped'] && !$sent['cancelled']) {
-        return '';
-    }
-
-    return sprintf(
-        'Webmentions sent: %d, failed: %d, skipped: %d, cancelled: %d' . PHP_EOL,
-        $sent['sent'],
-        $sent['failed'],
-        $sent['skipped'],
-        $sent['cancelled']
-    );
-}
-
-/**
  * Runs the fetch phase (`cron.fetch`: the feed reader crawls its feeds), then
- * advances the run watermark and runs the drain phase (`cron.run` and the
- * outbound webmentions).
+ * advances the run watermark and runs the drain phase (`cron.run`: WebSub's
+ * scheduled pings and the webmention module's sending; the webmention module's
+ * queueing is an early `cron.fetch` step).
  *
  * Extracted from process_feeds() so the run's orchestration is unit-testable —
  * process_feeds() itself is not, because it sends a header, takes a file lock
@@ -97,18 +77,16 @@ function webmention_line(array $sent): string
  * production collaborators from the defaults. The feed crawl's own due checks
  * use Network\crawl_feeds()'s clock, not this one.
  *
- * The watermark advance and both drains run in a `finally`, so a feed that fails
- * — or the fetch phase throwing outright — can never starve webmention/WebSub
- * delivery. The watermark is advanced after the fetch phase and before draining,
- * so a partial run still rate-limits the next one even if a drain throws; the
- * drains then retry on the next run.
+ * The watermark advance and the drain phase run in a `finally`, so a feed that
+ * fails — or the fetch phase throwing outright — can never starve webmention or
+ * WebSub delivery. The watermark is advanced after the fetch phase and before
+ * draining, so a partial run still rate-limits the next one even if a drain step
+ * throws; the drains then retry on the next run.
  *
  * @param callable(callable(string): void): void|null $fetch Runs the fetch
  *        phase, handed the output sink (default fires `cron.fetch` safely).
  * @param callable(callable(string): void): void|null $module_drain Runs the
  *        modules' cron work, handed the output sink (default fires `cron.run`).
- * @param callable(): array{sent: int, failed: int, skipped: int, cancelled: int}|null $webmention_drain
- *        Outbound-webmention drain (default process_outbound()).
  * @param callable(int): void|null $advance_watermark Persists the run timestamp
  *        (default writes the last_processed_date option).
  * @param callable(string): void|null $output Output sink (default echo).
@@ -118,7 +96,6 @@ function webmention_line(array $sent): string
 function run_feed_cycle(
     ?callable $fetch = null,
     ?callable $module_drain = null,
-    ?callable $webmention_drain = null,
     ?callable $advance_watermark = null,
     ?callable $output = null,
     ?callable $clock = null
@@ -131,7 +108,6 @@ function run_feed_cycle(
         }
     };
     $module_drain ??= static fn(callable $output) => run_cron_hooks($output);
-    $webmention_drain ??= static fn(): array => \Lamb\Webmention\process_outbound();
     $output ??= static function (string $line): void {
         echo $line;
     };
@@ -146,7 +122,6 @@ function run_feed_cycle(
         $advance_watermark($clock());
 
         $module_drain($output);
-        $output(webmention_line($webmention_drain()));
     }
 }
 
@@ -154,7 +129,8 @@ function run_feed_cycle(
  * Runs each module's `cron.run` callback with the output sink.
  *
  * A callback that throws is logged and the rest still run, so one module cannot
- * stop the webmention drain that follows, or hide an exception from the crawl.
+ * stop the others (the webmention module's send step runs last), or hide an
+ * exception from the crawl.
  *
  * @param callable(string): void $output Output sink.
  * @return void
@@ -235,8 +211,6 @@ function run_cron_hooks(callable $output): void
 
     echo count_line(purge_deleted_posts(), 'Purged %d deleted post(s).');
     echo count_line(\Lamb\flatten_redirects(), 'Flattened %d redirect(s).');
-    // Before the drain in run_feed_cycle(), so a post queued here is sent in this run.
-    echo count_line(\Lamb\Webmention\enqueue_pending_posts(), 'Queued webmentions for %d post(s).');
 
     // Reuse the option bean already fetched for the rate-limit check rather than
     // re-reading it, and keep date('U') as the run timestamp (== time()).

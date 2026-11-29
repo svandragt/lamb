@@ -97,9 +97,16 @@ class PostIndexesTest extends TestCase
     public function testThePendingWebmentionsSweepIsAnIndexProbe(): void
     {
         // enqueue_pending_posts() runs this predicate on every /_cron run, and almost
-        // every post is unmarked, so it must not scan the table.
-        ensure_schema();
-        migrate_post_table();
+        // every post is unmarked, so it must not scan the table. The index and the
+        // column come from the webmention module.
+        $hooks = \hooks_snapshot();
+        \Lamb\Webmention\register_hooks();
+        try {
+            ensure_schema();
+            migrate_post_table();
+        } finally {
+            \hooks_restore($hooks);
+        }
 
         // The statement the sweep runs, with its ORDER BY and visibility predicates: an
         // ORDER BY id alone makes SQLite walk the table in id order instead of probing.
