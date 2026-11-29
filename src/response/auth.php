@@ -6,7 +6,6 @@ namespace Lamb\Response;
 
 use JetBrains\PhpStorm\NoReturn;
 use Lamb\Config;
-use Lamb\Network;
 use Lamb\Security;
 use Random\RandomException;
 use RedBeanPHP\R;
@@ -576,9 +575,11 @@ function respond_settings(): array
         'title' => 'Settings',
         'ini_text' => Config\get_ini_text(),
         'theme_settings' => $theme_settings,
-        'feed_statuses' => Network\get_feed_statuses(),
         'redirects' => \Lamb\get_all_redirects(),
     ];
+    // Modules add their own panels' data (the feed reader's feed health). `+`
+    // keeps core's keys, so a module can add to the page but not break it.
+    $data = $data + \Lamb\Hooks\apply_filters_safely('settings.data', $data, 'is_array');
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         Security\require_csrf();

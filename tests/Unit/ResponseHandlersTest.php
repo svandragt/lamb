@@ -524,12 +524,33 @@ class ResponseHandlersTest extends TestCase
         $this->assertIsString($result['ini_text']);
     }
 
-    public function testRespondSettingsHasFeedStatusesKey(): void
+    public function testRespondSettingsHasFeedStatusesKeyFromTheFeedReader(): void
     {
         $_SESSION[SESSION_LOGIN] = true;
-        $result = respond_settings();
+        $this->assertArrayNotHasKey('feed_statuses', respond_settings(), 'core alone adds no feed panel');
+
+        \Lamb\Hooks\add_filter('settings.data', fn(array $data): array => [...$data, 'feed_statuses' => \Lamb\Network\get_feed_statuses()]);
+        try {
+            $result = respond_settings();
+        } finally {
+            \Lamb\Hooks\reset('settings.data');
+        }
         $this->assertArrayHasKey('feed_statuses', $result);
         $this->assertIsArray($result['feed_statuses']);
+    }
+
+    public function testASettingsDataFilterCannotDropCoreKeys(): void
+    {
+        $_SESSION[SESSION_LOGIN] = true;
+        \Lamb\Hooks\add_filter('settings.data', fn(): array => ['my_panel' => 1]);
+        try {
+            $result = respond_settings();
+        } finally {
+            \Lamb\Hooks\reset('settings.data');
+        }
+
+        $this->assertArrayHasKey('ini_text', $result);
+        $this->assertSame(1, $result['my_panel']);
     }
 
     // respond_drafts

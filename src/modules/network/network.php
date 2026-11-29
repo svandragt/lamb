@@ -1,0 +1,193 @@
+<?php
+
+namespace Lamb\Network;
+
+use Lamb\Hooks;
+
+use function Lamb\Cron\feed_fetch_due;
+
+// MINUTE_IN_SECONDS is defined in constants.php
+//
+// Feed ingestion is split across src/modules/network/ (all in this namespace):
+//   - sources.php   feed config, SimplePie setup, RSS/Atom crawl recording
+//   - json_feed.php JSON Feed (jsonfeed.org) detection, parsing and adapter
+//   - ingest.php    turning a feed item into a post (dedup, slug, citation)
+//   - status.php    the per-feed `feedstatus` health bean (read by the Logs tab)
+//
+// The /_cron run that drives the crawl is in src/cron.php (Lamb\Cron).
+
+/**
+ * The per-feed outcome line for the cron output.
+ *
+ * @param string $name   Feed name from config.
+ * @param array{ok: bool, items: int, error: ?string} $result As returned by crawl_feed().
+ * @return string The line including its newline.
+ */
+function crawl_line(string $name, array $result): string
+{
+    return $result['ok']
+        ? sprintf('OK: %s - %d item(s) ingested' . PHP_EOL, $name, $result['items'])
+        : sprintf('FAILED: %s - %s' . PHP_EOL, $name, $result['error']);
+}
+
+/**
+ * Fetches and ingests one configured feed, dispatching by source type: JSON Feed
+ * URLs (`.json`) go through the JSON parser, everything else through SimplePie.
+ * Returns the crawl outcome for the cron summary line.
+ *
+ * @param string $name Feed name from config.
+ * @param string $url  Feed URL from config.
+ * @return array{ok: bool, items: int, error: ?string}
+ */
+function crawl_feed(string $name, string $url): array
+{
+    // JSON Feed sources are not XML, so SimplePie cannot parse them. Route
+    // .json URLs through a small JSON parser instead; RSS/Atom is unchanged.
+    if (is_json_feed_url($url)) {
+        echo PHP_EOL . "Processing " . $url . PHP_EOL;
+        return record_json_feed_crawl($name, $url);
+    }
+
+    $feed = init_simplepie_feed($url);
+    echo PHP_EOL . "Processing " . $feed->get_title() . PHP_EOL;
+    return record_feed_crawl($name, $url, $feed);
+}
+
+/**
+ * Crawls one feed, turning any throw into the crawl error shape.
+ *
+ * crawl_feed() only catches SQL around individual stores, so a throw from the
+ * JSON or SimplePie path would abort the whole /_cron run and starve the
+ * notification drains — the same outage a mid-crawl timeout causes. Guarding
+ * here lets one bad feed report a failure and the run continue to the next feed
+ * and the drains.
+ *
+ * @param string $name Feed name from config.
+ * @param string $url  Feed URL from config.
+ * @param (callable(string, string): array{ok: bool, items: int, error: ?string})|null $crawler
+ *        The crawler to run; defaults to crawl_feed(). Injectable for tests.
+ * @return array{ok: bool, items: int, error: ?string}
+ */
+function crawl_feed_guarded(string $name, string $url, ?callable $crawler = null): array
+{
+    $crawler ??= crawl_feed(...);
+    try {
+        return $crawler($name, $url);
+    } catch (\Throwable $e) {
+        // Stamp the attempt so a feed that throws before begin_crawl() runs backs
+        // off on the per-feed gate instead of being re-attempted every run. The
+        // Atom path fetches inside init_simplepie_feed() *before* record_feed_crawl()
+        // stamps last_attempt, so a SimplePie init() throw would otherwise leave
+        // the feed permanently due (#705). begin_crawl() is idempotent, so a throw
+        // after it already ran just re-stamps.
+        begin_crawl($name, $url);
+        return ['ok' => false, 'items' => 0, 'error' => $e->getMessage()];
+    }
+}
+
+/**
+ * Crawls every due feed for a /_cron run, writing one line per feed.
+ *
+ * The feed reader's part of the run: Cron\run_feed_cycle() fires it through the
+ * `cron.fetch` hook, before the run watermark and the drains.
+ *
+ * @param callable(string): void $output Output sink.
+ * @param array<string, string>|null $feeds Feed name => URL map (default get_feeds()).
+ * @param callable(string, string): array{ok: bool, items: int, error: ?string}|null $crawler
+ *        Per-feed crawler (default crawl_feed_guarded(), which never throws).
+ * @param callable(): int|null $clock Current Unix timestamp (default time()).
+ * @return void
+ */
+function crawl_feeds(callable $output, ?array $feeds = null, ?callable $crawler = null, ?callable $clock = null): void
+{
+    $feeds ??= get_feeds();
+    $crawler ??= static fn(string $name, string $url): array => crawl_feed_guarded($name, $url);
+    $clock ??= static fn(): int => time();
+
+    $output("Updating feeds..." . PHP_EOL);
+    foreach ($feeds as $name => $url) {
+        flush();
+        $status = feed_status_bean($name, $url);
+        if (!feed_fetch_due((int)$status->last_attempt, $clock())) {
+            $output('Skipped ' . $url . PHP_EOL);
+            continue;
+        }
+
+        $output(crawl_line($name, $crawler($name, $url)));
+    }
+}
+
+/**
+ * Registers the feed reader's hooks (from module.php). Calling it again adds
+ * nothing, so a test can re-register after resetting the hooks.
+ *
+ * @return void
+ */
+function register_hooks(): void
+{
+    $add = static function (string $hook, callable $callback, int $priority = Hooks\DEFAULT_PRIORITY): void {
+        if (!in_array($callback, Hooks\callbacks($hook), true)) {
+            Hooks\add($hook, $callback, $priority);
+        }
+    };
+    // The prune is its own callback, first, so a failing prune cannot stop the crawl.
+    $add('cron.fetch', __NAMESPACE__ . '\\prune_step', Hooks\DEFAULT_PRIORITY - 1);
+    $add('cron.fetch', __NAMESPACE__ . '\\crawl_feeds');
+    $add('data.migrate', __NAMESPACE__ . '\\add_data_migration_lines');
+    $add('settings.data', __NAMESPACE__ . '\\add_settings_data');
+}
+
+/**
+ * The `cron.fetch` step that drops the health rows of feeds no longer in config.
+ *
+ * @param callable(string): void $output Output sink.
+ * @return void
+ */
+function prune_step(callable $output): void
+{
+    $line = \Lamb\Cron\count_line(prune_feed_status(), 'Pruned %d stale feed status row(s).');
+    if ($line !== '') {
+        $output($line);
+    }
+}
+
+/**
+ * The `data.migrate` callback: appends the feed reader's report lines.
+ *
+ * @param list<string> $lines   The lines so far.
+ * @param bool         $dry_run When true, report what would change but write nothing.
+ * @return list<string>
+ */
+function add_data_migration_lines(array $lines, bool $dry_run): array
+{
+    return [...$lines, ...data_migration_lines($dry_run)];
+}
+
+/**
+ * The `settings.data` callback: adds the Logs tab's feed health.
+ *
+ * @param array<string, mixed> $data The settings template data.
+ * @return array<string, mixed>
+ */
+function add_settings_data(array $data): array
+{
+    return [...$data, 'feed_statuses' => get_feed_statuses()];
+}
+
+/**
+ * The feed reader's data migrations, one report line each, for the
+ * `data.migrate` hook (Bootstrap\migrate_data() adds the dry-run prefix).
+ *
+ * @param bool $dry_run When true, report what would change but write nothing.
+ * @return list<string> The report lines.
+ */
+function data_migration_lines(bool $dry_run): array
+{
+    $count = migrate_feed_watermarks(get_feeds(), $dry_run);
+    $watermarks = 'migrate_feed_watermarks: ' . ($dry_run ? 'would seed' : 'seeded') . " $count feed(s) from their legacy watermark";
+
+    $count = migrate_feed_drafts($dry_run);
+    $drafts = 'migrate_feed_drafts: ' . ($dry_run ? 'would add' : 'added') . " draft: true to $count feed draft(s)";
+
+    return [$watermarks, $drafts];
+}

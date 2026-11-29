@@ -128,7 +128,7 @@ function prepare_item(SimplePieItem|JsonFeedItem $item, string $name, ?OODBBean 
 {
     $contents = get_structured_content($item, $name);
 
-    return populate_bean($contents, $item, $name, $bean);
+    return populate_bean($contents, feed_fields($item), $name, $bean);
 }
 
 /**
@@ -138,7 +138,7 @@ function prepare_item(SimplePieItem|JsonFeedItem $item, string $name, ?OODBBean 
 function create_item(SimplePieItem|JsonFeedItem $item, string $name): bool
 {
     $contents = get_structured_content($item, $name);
-    $bean = populate_bean($contents, $item, $name);
+    $bean = populate_bean($contents, feed_fields($item), $name);
 
     try {
         // Reserved-route and duplicate slugs (e.g. two same-titled items in
@@ -255,4 +255,25 @@ function attributed_content(SimplePieItem|JsonFeedItem $item, string $name): str
     $contents = implode(PHP_EOL, $lines);
     $url = $item->get_permalink();
     return "Originally written on [$name]($url): " . PHP_EOL . PHP_EOL . $contents;
+}
+
+/**
+ * The fields of a feed item that Post\populate_bean() stores, as plain data, so
+ * core needs neither SimplePie nor the JSON Feed adapter.
+ *
+ * @param SimplePieItem|JsonFeedItem $item The feed item.
+ * @return array{id: string, created: ?string, updated: ?string, permalink: ?string}
+ */
+function feed_fields(SimplePieItem|JsonFeedItem $item): array
+{
+    $created = $item->get_date('Y-m-d H:i:s');
+    $updated = $item->get_updated_date('Y-m-d H:i:s');
+    $permalink = $item->get_permalink();
+
+    return [
+        'id' => (string) $item->get_id(),
+        'created' => $created === null ? null : (string) $created,
+        'updated' => $updated === null ? null : (string) $updated,
+        'permalink' => $permalink === null ? null : (string) $permalink,
+    ];
 }

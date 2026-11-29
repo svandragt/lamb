@@ -11,7 +11,7 @@ use function Lamb\Network\attributed_content;
 use function Lamb\Cron\count_line;
 use function Lamb\Network\crawl_line;
 use function Lamb\Cron\cron_run_due;
-use function Lamb\Network\feed_fetch_due;
+use function Lamb\Cron\feed_fetch_due;
 use function Lamb\Network\get_structured_content;
 use function Lamb\Cron\purge_deleted_posts;
 use function Lamb\Cron\webmention_line;

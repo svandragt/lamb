@@ -7,6 +7,7 @@ use RedBeanPHP\R;
 use SimplePie\Item as SimplePieItem;
 
 use function Lamb\Post\parse_matter;
+use function Lamb\Network\feed_fields;
 use function Lamb\Post\populate_bean;
 
 class PopulateBeanTest extends TestCase
@@ -113,7 +114,7 @@ class PopulateBeanTest extends TestCase
         $item->method('get_updated_date')->willReturn('2024-01-01 00:00:00');
         $item->method('get_id')->willReturn('test-id-1');
 
-        $bean = populate_bean("Hello feed", $item, 'test-feed');
+        $bean = populate_bean("Hello feed", feed_fields($item), 'test-feed');
         $config = $saved;
 
         $this->assertSame(1, $bean->draft);
@@ -130,7 +131,7 @@ class PopulateBeanTest extends TestCase
         $item->method('get_updated_date')->willReturn('2024-01-01 00:00:00');
         $item->method('get_id')->willReturn('test-id-2');
 
-        $bean = populate_bean("Hello feed", $item, 'test-feed');
+        $bean = populate_bean("Hello feed", feed_fields($item), 'test-feed');
         $config = $saved;
 
         $this->assertNotSame(1, $bean->draft);
@@ -158,7 +159,7 @@ class PopulateBeanTest extends TestCase
         $item->method('get_updated_date')->willReturn('2024-01-01 00:00:00');
         $item->method('get_id')->willReturn('test-id-3');
 
-        $bean = populate_bean("Hello feed", $item, 'test-feed', $bean);
+        $bean = populate_bean("Hello feed", feed_fields($item), 'test-feed', $bean);
         $config = $saved;
 
         $this->assertNotSame(1, $bean->draft);
@@ -177,7 +178,7 @@ class PopulateBeanTest extends TestCase
         $item->method('get_updated_date')->willReturn('2024-01-01 00:00:00');
         $item->method('get_id')->willReturn('test-id-4');
 
-        $bean = populate_bean("Hello feed", $item, 'test-feed', $bean);
+        $bean = populate_bean("Hello feed", feed_fields($item), 'test-feed', $bean);
         $config = $saved;
 
         $this->assertNotSame(1, $bean->draft);
@@ -215,7 +216,7 @@ class PopulateBeanTest extends TestCase
         $saved = $config;
         $config['feeds_draft'] = true;
 
-        $bean = populate_bean($text, $this->makeFeedItem('draft-fm-1'), 'test-feed');
+        $bean = populate_bean($text, feed_fields($this->makeFeedItem('draft-fm-1')), 'test-feed');
         $config = $saved;
 
         $this->assertSame(1, $bean->draft);
@@ -228,7 +229,7 @@ class PopulateBeanTest extends TestCase
         $saved = $config;
         $config['feeds_draft'] = true;
 
-        $bean = populate_bean("---\ntitle: Hello feed\n---\n\nFeed content", $this->makeFeedItem('draft-fm-2'), 'test-feed');
+        $bean = populate_bean("---\ntitle: Hello feed\n---\n\nFeed content", feed_fields($this->makeFeedItem('draft-fm-2')), 'test-feed');
         $config = $saved;
 
         $this->assertSame('Hello feed', parse_matter($bean->body)['title']);
@@ -245,7 +246,7 @@ class PopulateBeanTest extends TestCase
         $stored->draft = 1;
         R::store($stored);
 
-        $bean = populate_bean($text, $this->makeFeedItem('draft-fm-3'), 'test-feed', $stored);
+        $bean = populate_bean($text, feed_fields($this->makeFeedItem('draft-fm-3')), 'test-feed', $stored);
 
         $this->assertSame(1, $bean->draft);
         $this->assertTrue(parse_matter($bean->body)['draft'] ?? null);
@@ -261,7 +262,7 @@ class PopulateBeanTest extends TestCase
         $stored->draft = 0;
         R::store($stored);
 
-        $bean = populate_bean($text, $this->makeFeedItem('draft-fm-4'), 'test-feed', $stored);
+        $bean = populate_bean($text, feed_fields($this->makeFeedItem('draft-fm-4')), 'test-feed', $stored);
 
         $this->assertArrayNotHasKey('draft', parse_matter($bean->body));
         $this->assertStringNotContainsString('draft', $bean->body);
@@ -276,7 +277,7 @@ class PopulateBeanTest extends TestCase
         $saved = $config;
         $config['feeds_draft'] = 'false';
 
-        $bean = populate_bean($text, $this->makeFeedItem('draft-fm-5'), 'test-feed');
+        $bean = populate_bean($text, feed_fields($this->makeFeedItem('draft-fm-5')), 'test-feed');
         $config = $saved;
 
         $this->assertStringNotContainsString('draft', $bean->body);
@@ -327,7 +328,7 @@ class PopulateBeanTest extends TestCase
         $item->method('get_id')->willReturn('test-id-src');
         $item->method('get_permalink')->willReturn('https://example.com/article');
 
-        $bean = populate_bean("Feed content", $item, 'test-feed');
+        $bean = populate_bean("Feed content", feed_fields($item), 'test-feed');
 
         $this->assertSame('https://example.com/article', $bean->source_url);
     }
@@ -343,7 +344,7 @@ class PopulateBeanTest extends TestCase
         $item->method('get_id')->willReturn('test-id-xss');
         $item->method('get_permalink')->willReturn('javascript:alert(document.cookie)');
 
-        $bean = populate_bean("Feed content", $item, 'test-feed');
+        $bean = populate_bean("Feed content", feed_fields($item), 'test-feed');
 
         $this->assertNull($bean->source_url);
     }
@@ -360,7 +361,7 @@ class PopulateBeanTest extends TestCase
     public function testFeedItemSlugIsPrefixedWithFeedName(): void
     {
         $text = "---\ntitle: Hello World\n---\nContent.";
-        $bean = populate_bean($text, $this->makeFeedItem('item-1'), 'myfeed');
+        $bean = populate_bean($text, feed_fields($this->makeFeedItem('item-1')), 'myfeed');
 
         $this->assertSame('myfeed-hello-world', $bean->slug);
     }
@@ -368,8 +369,8 @@ class PopulateBeanTest extends TestCase
     public function testSameTitleFromTwoFeedsYieldsDistinctSlugs(): void
     {
         $text = "---\ntitle: Hello World\n---\nContent.";
-        $a = populate_bean($text, $this->makeFeedItem('item-a'), 'feeda');
-        $b = populate_bean($text, $this->makeFeedItem('item-b'), 'feedb');
+        $a = populate_bean($text, feed_fields($this->makeFeedItem('item-a')), 'feeda');
+        $b = populate_bean($text, feed_fields($this->makeFeedItem('item-b')), 'feedb');
 
         $this->assertSame('feeda-hello-world', $a->slug);
         $this->assertSame('feedb-hello-world', $b->slug);
@@ -380,11 +381,11 @@ class PopulateBeanTest extends TestCase
     {
         $text = "---\ntitle: Hello World\n---\nContent.";
         $item = $this->makeFeedItem('item-upd');
-        $bean = populate_bean($text, $item, 'myfeed');
+        $bean = populate_bean($text, feed_fields($item), 'myfeed');
         R::store($bean);
 
         // Cron's update_item() runs the same bean through populate_bean again.
-        $bean = populate_bean($text, $item, 'myfeed', $bean);
+        $bean = populate_bean($text, feed_fields($item), 'myfeed', $bean);
 
         $this->assertSame('myfeed-hello-world', $bean->slug);
     }
@@ -399,7 +400,7 @@ class PopulateBeanTest extends TestCase
         $first->method('get_updated_date')->willReturn('2020-01-01 00:00:00');
         $first->method('get_id')->willReturn('rel-1');
 
-        $bean = populate_bean('Release notes', $first, 'gh');
+        $bean = populate_bean('Release notes', feed_fields($first), 'gh');
         R::store($bean);
         $this->assertSame('2020-01-01 00:00:00', $bean->created);
 
@@ -408,7 +409,7 @@ class PopulateBeanTest extends TestCase
         $renamed->method('get_updated_date')->willReturn('2026-08-22 12:00:00');
         $renamed->method('get_id')->willReturn('rel-1');
 
-        $bean = populate_bean('Release notes', $renamed, 'gh', $bean);
+        $bean = populate_bean('Release notes', feed_fields($renamed), 'gh', $bean);
 
         $this->assertSame('2020-01-01 00:00:00', $bean->created);
         $this->assertSame('2026-08-22 12:00:00', $bean->updated);

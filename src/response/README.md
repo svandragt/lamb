@@ -142,7 +142,7 @@ own permalink, which would otherwise 404 straight back at the visitor.
 feed-ingested post through the edit form, so a later crawl stops re-syncing
 over their changes. This is the response-side half of an invariant that
 lives mostly in feed ingestion — see
-[`../network/README.md`](../network/README.md) ("The watermark model") for
+[`../modules/network/README.md`](../modules/network/README.md) ("The watermark model") for
 why `feed_locked` exists and how the crawl side reads it.
 
 ## Checkbox toggle: AJAX without CSRF

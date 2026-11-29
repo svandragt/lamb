@@ -6,17 +6,13 @@ use JetBrains\PhpStorm\NoReturn;
 use RedBeanPHP\R;
 
 use function Lamb\get_option;
-use function Lamb\Network\crawl_feed_guarded;
-use function Lamb\Network\crawl_line;
-use function Lamb\Network\feed_fetch_due;
-use function Lamb\Network\feed_status_bean;
-use function Lamb\Network\get_feeds;
-use function Lamb\Network\prune_feed_status;
 use function Lamb\set_option;
 
 // The /_cron run: its lock, its rate limit, the data migrations it triggers,
-// and the housekeeping and notification steps around the feed crawl. The feed
-// reader itself lives in src/network.php and src/network/.
+// and the housekeeping and notification steps around the feed crawl, plus the
+// per-fetch window (feed_fetch_due()) that the feed reader and SocialSpec's
+// following-list refresh share. The feed reader itself is the network module
+// (src/modules/network/). See cron/README.md for the run's design.
 //
 // MINUTE_IN_SECONDS is defined in constants.php. The `/_cron` route is
 // registered centrally in Lamb\Route\register_app_routes().
@@ -34,6 +30,23 @@ use function Lamb\set_option;
 function cron_run_due(int $last_run, int $now): bool
 {
     return ($now - $last_run) >= MINUTE_IN_SECONDS;
+}
+
+/**
+ * Whether an individual feed is due another fetch. Core because SocialSpec's
+ * following-list refresh shares the same window.
+ *
+ * Gated on the last *attempt*, not the last success, so a failing feed is retried
+ * on schedule rather than locked out — and a healthy one is not re-fetched inside
+ * the 30-minute window.
+ *
+ * @param int $last_attempt Unix timestamp of the last fetch attempt (0 = never).
+ * @param int $now          Current Unix timestamp.
+ * @return bool
+ */
+function feed_fetch_due(int $last_attempt, int $now): bool
+{
+    return ($now - $last_attempt) >= FEED_FETCH_INTERVAL;
 }
 
 /**
@@ -73,24 +86,25 @@ function webmention_line(array $sent): string
 }
 
 /**
- * Crawls every due feed, then drains the notification queues and advances the
- * run watermark.
+ * Runs the fetch phase (`cron.fetch`: the feed reader crawls its feeds), then
+ * advances the run watermark and runs the drain phase (`cron.run` and the
+ * outbound webmentions).
  *
  * Extracted from process_feeds() so the run's orchestration is unit-testable —
  * process_feeds() itself is not, because it sends a header, takes a file lock
  * and ends in exit()/die(). Every collaborator is injectable so a test drives
- * the loop and drains without touching the network; real /_cron requests get
- * the production collaborators from the defaults, and the output is byte-for-byte
- * what process_feeds() emitted inline before.
+ * the phases without touching the network; real /_cron requests get the
+ * production collaborators from the defaults. The feed crawl's own due checks
+ * use Network\crawl_feeds()'s clock, not this one.
  *
  * The watermark advance and both drains run in a `finally`, so a feed that fails
- * — or the loop throwing outright — can never starve webmention/WebSub delivery.
- * The watermark is advanced before draining so a partial run still rate-limits
- * the next one even if a drain throws; the drains then retry on the next run.
+ * — or the fetch phase throwing outright — can never starve webmention/WebSub
+ * delivery. The watermark is advanced after the fetch phase and before draining,
+ * so a partial run still rate-limits the next one even if a drain throws; the
+ * drains then retry on the next run.
  *
- * @param array<string, string>|null $feeds Feed name => URL map (default get_feeds()).
- * @param callable(string, string): array{ok: bool, items: int, error: ?string}|null $crawler
- *        Per-feed crawler (default crawl_feed_guarded(), which never throws).
+ * @param callable(callable(string): void): void|null $fetch Runs the fetch
+ *        phase, handed the output sink (default fires `cron.fetch` safely).
  * @param callable(callable(string): void): void|null $module_drain Runs the
  *        modules' cron work, handed the output sink (default fires `cron.run`).
  * @param callable(): array{sent: int, failed: int, skipped: int, cancelled: int}|null $webmention_drain
@@ -98,20 +112,24 @@ function webmention_line(array $sent): string
  * @param callable(int): void|null $advance_watermark Persists the run timestamp
  *        (default writes the last_processed_date option).
  * @param callable(string): void|null $output Output sink (default echo).
- * @param callable(): int|null $clock Current Unix timestamp (default time()).
+ * @param callable(): int|null $clock The run timestamp for the watermark (default time()).
  * @return void
  */
 function run_feed_cycle(
-    ?array $feeds = null,
-    ?callable $crawler = null,
+    ?callable $fetch = null,
     ?callable $module_drain = null,
     ?callable $webmention_drain = null,
     ?callable $advance_watermark = null,
     ?callable $output = null,
     ?callable $clock = null
 ): void {
-    $feeds ??= get_feeds();
-    $crawler ??= static fn(string $name, string $url): array => crawl_feed_guarded($name, $url);
+    $fetch ??= static function (callable $output): void {
+        // A crawl that threw is logged by do_action_safely(); say so in the reply
+        // too, so the scheduler's log shows the run was cut short.
+        if (\Lamb\Hooks\do_action_safely('cron.fetch', $output) > 0) {
+            $output('Feed fetch failed; see the PHP error log.' . PHP_EOL);
+        }
+    };
     $module_drain ??= static fn(callable $output) => run_cron_hooks($output);
     $webmention_drain ??= static fn(): array => \Lamb\Webmention\process_outbound();
     $output ??= static function (string $line): void {
@@ -123,17 +141,7 @@ function run_feed_cycle(
     };
 
     try {
-        $output("Updating feeds..." . PHP_EOL);
-        foreach ($feeds as $name => $url) {
-            flush();
-            $status = feed_status_bean($name, $url);
-            if (!feed_fetch_due((int)$status->last_attempt, $clock())) {
-                $output('Skipped ' . $url . PHP_EOL);
-                continue;
-            }
-
-            $output(crawl_line($name, $crawler($name, $url)));
-        }
+        $fetch($output);
     } finally {
         $advance_watermark($clock());
 
@@ -159,7 +167,7 @@ function run_cron_hooks(callable $output): void
 /**
  * The /_cron route: takes the lock, runs pending data migrations, then (when a
  * run is due) the housekeeping steps and run_feed_cycle(), and ends the request.
- * The name predates the move out of src/network.php. See network/README.md for
+ * The name predates the move out of src/network.php. See cron/README.md for
  * the run's design.
  *
  * @return void Never returns: it ends the request with exit().
@@ -176,7 +184,7 @@ function run_cron_hooks(callable $output): void
     // below, and because the watermark is unwritten the next run walks the same
     // feeds and dies the same way — webmentions then never deliver. Raise the
     // limit so a normal run (each fetch bounded to FEED_FETCH_TIMEOUT) finishes
-    // well within it. See network/README.md ("Finishing the run").
+    // well within it. See cron/README.md ("Finishing the run").
     //
     // A finite cap, not 0: the run holds the cron flock until the process ends,
     // so an unbounded run that wedged would leave every later /_cron stuck on
@@ -190,7 +198,7 @@ function run_cron_hooks(callable $output): void
     // Serialise overlapping runs before anything else: /_cron is unauthenticated
     // and the rate-limit watermark is only written after all work finishes, so a
     // concurrent burst without this lock would run in parallel on the same stale
-    // watermark. See network/README.md ("The run") for what that duplicates.
+    // watermark. See cron/README.md ("The run") for what that duplicates.
     $lock = acquire_cron_lock();
     if ($lock === false) {
         http_response_code(500);
@@ -212,7 +220,7 @@ function run_cron_hooks(callable $output): void
     foreach ($migration['lines'] as $line) {
         echo $line . PHP_EOL;
     }
-    // See network/README.md ("Data migrations after an upgrade") for why each of these ends the run.
+    // See cron/README.md ("Data migrations after an upgrade") for why each of these ends the run.
     if ($result === 'failed' || isset($_GET['migrations'])) {
         exit;
     }
@@ -226,7 +234,6 @@ function run_cron_hooks(callable $output): void
     }
 
     echo count_line(purge_deleted_posts(), 'Purged %d deleted post(s).');
-    echo count_line(prune_feed_status(), 'Pruned %d stale feed status row(s).');
     echo count_line(\Lamb\flatten_redirects(), 'Flattened %d redirect(s).');
     // Before the drain in run_feed_cycle(), so a post queued here is sent in this run.
     echo count_line(\Lamb\Webmention\enqueue_pending_posts(), 'Queued webmentions for %d post(s).');
@@ -272,7 +279,7 @@ function cron_lock_path(?string $data_dir = null): string
  *
  * The two failure modes are kept apart deliberately — a lock file that cannot
  * be *opened* is a broken install (false), not another run in progress (null);
- * collapsing them once silently stopped every cron run. See network/README.md
+ * collapsing them once silently stopped every cron run. See cron/README.md
  * ("The run").
  *
  * A file that cannot be opened for writing is opened read-only: flock() needs no

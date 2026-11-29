@@ -8,7 +8,7 @@ use SimplePie\Item as SimplePieItem;
 use SimplePie\SimplePie;
 
 use function Lamb\Network\begin_crawl;
-use function Lamb\Network\feed_fetch_due;
+use function Lamb\Cron\feed_fetch_due;
 use function Lamb\Network\feed_status_bean;
 use function Lamb\Network\get_feed_statuses;
 use function Lamb\Network\migrate_feed_watermarks;
@@ -99,6 +99,7 @@ class FeedStatusTest extends TestCase
         $this->assertSame(1, $count);
         $bean = feed_status_bean('TestBlog', 'https://testblog.example.com/feed');
         $this->assertSame(1700000000, (int)$bean->last_success);
+        $this->assertSame(1700000000, (int)$bean->last_item_date, 'the create/skip mark, so trashed entries stay gone');
     }
 
     public function testMigrateFeedWatermarksDryRunChangesNothing(): void

@@ -1,0 +1,1 @@
+- Upgrading from a release that stored one watermark per feed no longer makes the next feed update re-create posts you had trashed: the upgrade now carries the old watermark over to the date new feed entries are compared against.

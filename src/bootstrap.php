@@ -825,11 +825,15 @@ function migrate_data(bool $dry_run = false): array
     $count = backfill_imported_post_identity($columns, $dry_run);
     $lines[] = "{$prefix}backfill_imported_post_identity: " . ($dry_run ? 'would move' : 'moved') . " $count post(s) onto import_uuid";
 
-    $count = \Lamb\Network\migrate_feed_watermarks(\Lamb\Network\get_feeds(), $dry_run);
-    $lines[] = "{$prefix}migrate_feed_watermarks: " . ($dry_run ? 'would seed' : 'seeded') . " $count feed(s) from their legacy watermark";
-
-    $count = \Lamb\Network\migrate_feed_drafts($dry_run);
-    $lines[] = "{$prefix}migrate_feed_drafts: " . ($dry_run ? 'would add' : 'added') . " draft: true to $count feed draft(s)";
+    // Modules' own migrations (the feed reader's). Not fired safely on purpose: a
+    // migration that throws must fail the run, as a core step does.
+    $module_lines = \Lamb\Hooks\apply_filters('data.migrate', [], $dry_run);
+    if (!\Lamb\Hooks\is_string_list($module_lines)) {
+        throw new RuntimeException('A data.migrate callback returned something other than a list of strings.');
+    }
+    foreach ($module_lines as $line) {
+        $lines[] = $prefix . $line;
+    }
 
     $count = drop_experimental_gate_stamp($dry_run);
     $lines[] = "{$prefix}drop_experimental_gate_stamp: " . ($dry_run ? 'would delete' : 'deleted') . " $count unused option row(s)";
@@ -920,7 +924,7 @@ function data_migration_result_line(string $result): string
  *
  * The caller must hold the cron lock. Any failure, a database error while reading
  * the option included, is logged and returned as `failed`, not thrown, and leaves
- * the marker alone. The retry rules are in src/network/README.md ("Data migrations
+ * the marker alone. The retry rules are in src/cron/README.md ("Data migrations
  * after an upgrade").
  *
  * @param int|null $now Unix time; null means now.

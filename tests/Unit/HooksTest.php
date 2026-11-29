@@ -149,7 +149,7 @@ class HooksTest extends TestCase
         mkdir("$dir/beta", 0777, true);
         mkdir("$dir/alpha", 0777, true);
         mkdir("$dir/broken", 0777, true);
-        file_put_contents("$dir/beta/module.php", '<?php return fn() => \Lamb\Hooks\add_action("m", fn() => null);');
+        file_put_contents("$dir/beta/module.php", '<?php $file = "clobbered"; return fn() => \Lamb\Hooks\add_action("m", fn() => null);');
         file_put_contents("$dir/alpha/module.php", '<?php return fn() => \Lamb\Hooks\add_filter("render.test", fn($v) => $v);');
         mkdir("$dir/throws", 0777, true);
         file_put_contents("$dir/broken/module.php", '<?php return 1;');
