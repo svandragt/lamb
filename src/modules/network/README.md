@@ -12,7 +12,7 @@ and the post columns `feed_name` and `feeditem_uuid`. The `/_cron` run that driv
 
 ## What a feed item means to the rest of Lamb
 
-Core names no feed column. Everything that treats a feed item differently from
+Core reads no feed column for these rules (its one fallback is below). Everything that treats a feed item differently from
 the author's own post lives here, behind hooks core fires:
 
 | Hook | Callback | Effect |

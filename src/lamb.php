@@ -968,8 +968,10 @@ function is_draft(OODBBean $post): bool
  * WebSub): it is not a draft, and no module says it is someone else's content.
  *
  * The `post.notifiable` filter decides the second part; the feed reader answers
- * false for a feed item. It is not fired safely: a callback that throws stops
- * the notification rather than sending one it would have refused. A callback
+ * false for a feed item. A callback that throws is logged and the post counts
+ * as not notifiable: mark_pending() calls this inside the save's transaction,
+ * so letting it throw would roll back the author's save, and treating it as
+ * notifiable would send what the module may have refused. A callback
  * may get a bean with only some columns loaded (the webmention sweep loads a
  * few, after its query applied notifiable_clause()), so it adds the same rule to
  * `post.notifiable_sql`.
@@ -988,7 +990,13 @@ function is_notifiable(OODBBean $post): bool
         }
     }
 
-    return (bool) Hooks\apply_filters('post.notifiable', true, $post);
+    try {
+        return (bool) Hooks\apply_filters('post.notifiable', true, $post);
+    } catch (\Throwable $e) {
+        Hooks\log_failure('post.notifiable', $e);
+
+        return false;
+    }
 }
 
 /**

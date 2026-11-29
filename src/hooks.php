@@ -28,12 +28,13 @@
  *    post that is not a draft may notify others (Webmention, WebSub); return
  *    false for someone else's content (the feed reader's feed items). Read by
  *    Lamb\is_notifiable(). The bean may carry only some columns, so add the
- *    same rule to post.notifiable_sql.
+ *    same rule to post.notifiable_sql. A callback that throws is logged and
+ *    the post is not notified; the save itself goes ahead.
  *  - post.notifiable_sql (filter, list<string> $conditions, called with []) —
  *    post.notifiable as SQL conditions without bound parameters, ANDed by
  *    Lamb\notifiable_clause(). Name a column only while the table has it.
- *    Neither notifiable hook is fired safely: a callback that throws stops the
- *    notification rather than sending one.
+ *    Not fired safely: a callback that throws fails the query (the WebSub
+ *    and Webmention cron steps log it), so nothing is notified.
  *  - post.attribution (filter, string $html, OODBBean $bean, called with '') —
  *    escaped HTML crediting the post's source, which Theme\attribution() prints
  *    (the feed reader's "Via <feed>"). Fired safely.

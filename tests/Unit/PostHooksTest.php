@@ -91,6 +91,27 @@ class PostHooksTest extends TestCase
         $this->assertFalse(is_notifiable($bean));
     }
 
+    public function testAFailingNotifiableCallbackFailsClosedAndKeepsTheSave(): void
+    {
+        add_filter('post.notifiable', static function (): bool {
+            throw new \RuntimeException('broken module');
+        });
+        \register_webmention_write_hooks();
+        $bean = populate_bean('Mine [a](https://other.example/a).');
+
+        $log = ini_set('error_log', '/dev/null');
+        try {
+            $this->assertFalse(is_notifiable($bean));
+            // mark_pending() asks inside the save's transaction.
+            \Lamb\Post\save($bean, ['notify' => true]);
+        } finally {
+            ini_set('error_log', (string) $log);
+        }
+
+        $this->assertSame(1, R::count('post'));
+        $this->assertEmpty(R::load('post', $bean->id)->webmentions_pending);
+    }
+
     public function testAFeedItemLeftByARemovedFeedReaderIsNotNotifiable(): void
     {
         $bean = populate_bean('Copied from a feed.');

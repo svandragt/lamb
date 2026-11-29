@@ -39,13 +39,15 @@ The hooks core fires are listed in the `src/hooks.php` docblock.
 ## Posts from elsewhere
 
 A module that brings in someone else's content keeps what that means in the
-module, so core names none of its columns. The feed reader is the example
+module, and core reads none of its columns for it. Core keeps only a fallback:
+`Lamb\THIRD_PARTY_MARKER_COLUMNS` keeps a removed feed reader's items out of
+notifications by their `feed_name`. The feed reader is the example
 (`network/README.md`):
 
 - build the bean with `Post\populate_bean()`, then set your own columns
   (declared through `db.schema`);
-- credit the source through `post.attribution`, which `Theme\attribution()`
-  prints in every theme;
+- credit the source through `post.attribution`, which theme templates can
+  print with `Theme\attribution()` (each theme decides where, and for whom);
 - keep the post out of Webmention and WebSub through `post.notifiable` and its
   SQL twin `post.notifiable_sql`;
 - react to the author's edit through `post.saving` and the `author_edit`
