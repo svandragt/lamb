@@ -121,6 +121,8 @@ class MicropubModuleTest extends TestCase
             'relative' => ['/auth'],
             'empty' => [''],
             'breaks out of the Link header' => ['https://a.example/>; rel="javascript"'],
+            'carriage return and line feed' => ["https://a.example/auth\r\nX-Injected: 1"],
+            'line feed' => ["https://a.example/auth\nfoo"],
         ];
     }
 
