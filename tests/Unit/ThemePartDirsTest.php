@@ -113,5 +113,9 @@ class ThemePartDirsTest extends TestCase
         add_filter('theme.part_dirs', fn(array $dirs): array => [...$dirs, $this->tmp . '/module']);
 
         $this->assertNull(part_path('../parts/_extra', 'parts', $this->tmp . '/theme/'));
+        // From the module's theme/ directory, '../module/parts' would reach the file unsanitised.
+        add_filter('theme.part_dirs', fn(array $dirs): array => [...$dirs, $this->tmp . '/theme']);
+        $this->assertNull(part_path('_extra', '../module/parts', $this->tmp . '/theme/'));
+        $this->assertNull(part_path('_extra', '../parts', $this->tmp . '/theme/'));
     }
 }
