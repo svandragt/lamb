@@ -140,10 +140,10 @@ own permalink, which would otherwise 404 straight back at the visitor.
 
 `redirect_edited()` saves with the `author_edit` context flag. Core does
 nothing with it; the feed reader's `post.saving` callback
-(`Network\lock_on_author_edit()`) then sets `feed_locked` on a feed item, so a
-later crawl stops re-syncing over the author's changes. See
+(`Network\lock_on_author_edit()`) then locks a feed item in its own column, so
+a later crawl stops re-syncing over the author's changes. See
 [`../modules/network/README.md`](../modules/network/README.md) ("The watermark model") for
-why `feed_locked` exists and how the crawl side reads it.
+why the lock exists and how the crawl side reads it.
 
 ## Checkbox toggle: AJAX without CSRF
 

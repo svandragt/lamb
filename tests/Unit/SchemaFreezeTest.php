@@ -25,7 +25,7 @@ class SchemaFreezeTest extends TestCase
                 'transformed' => 'x', 'created' => '2024-01-01', 'updated' => '2024-01-01',
                 'version' => 1, 'import_uuid' => 'i', 'source_url' => 'url', 'in_reply_to' => 'r',
                 'syndicated_to' => 'y', 'draft' => 0, 'deleted' => 0,
-                'deleted_at' => '2024-01-01', 'feed_locked' => 0,
+                'deleted_at' => '2024-01-01',
                 'preview_token' => 'tok', 'preview_token_expires' => '2024-01-01',
             ],
             'option' => ['name' => 'n', 'value' => 'v', 'updated' => '2024-01-01 00:00:00'],
@@ -58,7 +58,7 @@ class SchemaFreezeTest extends TestCase
     public function testFrozenSchemaAcceptsTheFeedReadersColumnsAndTable(): void
     {
         $this->assertFrozenSchemaAccepts([
-            'post' => ['slug' => 'f', 'feed_name' => 'f', 'feeditem_uuid' => 'u'],
+            'post' => ['slug' => 'f', 'feed_name' => 'f', 'feeditem_uuid' => 'u', 'feed_locked' => 1],
             'feedstatus' => [
                 'feedkey' => 'k', 'name' => 'n', 'url' => 'u', 'last_success' => 1,
                 'last_item_date' => 1, 'last_attempt' => 1, 'last_error' => 0,
@@ -203,14 +203,15 @@ class SchemaFreezeTest extends TestCase
                 R::store($bean);
                 $post = \Lamb\Export\collect_posts()[0];
                 echo json_encode([
-                    in_array('feed_name', $columns, true) || in_array('feeditem_uuid', $columns, true),
+                    array_values(array_intersect(['feed_name', 'feeditem_uuid', 'feed_locked'], $columns)),
                     $post['module_fields'],
+                    array_key_exists('feed_locked', $post),
                 ]);
                 PHP);
         } finally {
             $this->removeDataDir($dir);
         }
 
-        $this->assertSame('[false,[]]', $boot->getOutput(), $boot->getErrorOutput());
+        $this->assertSame('[[],[],false]', $boot->getOutput(), $boot->getErrorOutput());
     }
 }

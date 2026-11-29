@@ -6,12 +6,23 @@ Entries marked **[deduced]** were reconstructed from code and history rather tha
 
 ---
 
+## 2026-11-29 — The feed reader owns the edit lock column
+
+**Status:** Accepted
+**Context:** After #1056 and #1064, `feed_locked` was the last feed column in core's `SCHEMA` and in core's export and restore. Only the feed reader writes it (its `post.saving` callback, on an author's edit) and only its crawl reads it, so on a site without the module the column protected nothing. The entry below kept it in core as the author's takeover record.
+
+**Decision:** The feed reader declares `feed_locked` in its `db.schema` and carries it through its `export.post_fields` and `restore.post` callbacks, beside `feed_name` and `feeditem_uuid`. Core no longer names it. Module fields sit after `post_version`, so with the feed reader loaded `feed_locked` moves from before `post_version` to the first module field. The keys and values are unchanged. We rejected a hook for placing module fields anywhere in the entry: a JSON object's key order means nothing to the Lamb restore, which reads by key, nor to any JSON parser, so keeping the old bytes was not worth a positional API.
+
+**Consequences:** A new site without the feed reader has no `feed_locked` column, and an existing one keeps it and its values. Without the module an export has no `feed_locked` key and a restore leaves the column alone, so an archive taken there and restored on a site with the feed reader reads every post as unlocked. A tool that compared export manifests byte for byte sees `feed_locked` move once.
+
+---
+
 ## 2026-11-29 — The feed reader carries its columns through export and restore
 
 **Status:** Accepted
 **Context:** After #1053 and #1056, the Lamb export and restore were the last core code that named `feed_name` and `feeditem_uuid`, apart from the notification fallback. The feed-columns entry below kept them there on purpose. That way a site that removed the feed reader would still export the values its table kept, and a restore with `--replace` would still overwrite them. Core can only keep doing that by naming the columns, or by a fallback like `THIRD_PARTY_MARKER_COLUMNS`, which brings back the coupling.
 
-**Decision:** Core fires an `export.post_fields` filter for each post's manifest entry and a `restore.post` action when it applies an entry, before the save. The feed reader answers both. Core places module fields between `post_version` and `source_url`, where the feed fields always sat, so with the feed reader loaded an export is byte for byte what it was. Core skips a field that would replace a core key or a key the restore sets on the entry (`damaged`), has an unsafe name or holds a non-scalar, INF or NAN value. Neither hook is fired safely, so a throwing callback fails the export, or stops the restore run at that post as a failed save does, instead of silently dropping the module's state. `feed_locked` stays in core's export and restore: it is core's column, the author's takeover record.
+**Decision:** Core fires an `export.post_fields` filter for each post's manifest entry and a `restore.post` action when it applies an entry, before the save. The feed reader answers both. Core places module fields between `post_version` and `source_url`, where the feed fields always sat, so with the feed reader loaded an export is byte for byte what it was. Core skips a field that would replace a core key or a key the restore sets on the entry (`damaged`), has an unsafe name or holds a non-scalar, INF or NAN value. Neither hook is fired safely, so a throwing callback fails the export, or stops the restore run at that post as a failed save does, instead of silently dropping the module's state. `feed_locked` stays in core's export and restore: it is core's column, the author's takeover record. (Reversed above: the feed reader now owns `feed_locked` too.)
 
 **Consequences:** This reverses the feed-columns entry's choice for export and restore. A site without the feed reader exports no `feed_name`/`feeditem_uuid` keys, even when its table still holds values, and a restore there leaves those columns as they are rather than clearing stale values. Core's one remaining mention of a feed column is `THIRD_PARTY_MARKER_COLUMNS`.
 

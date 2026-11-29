@@ -329,7 +329,7 @@ function primary_sqlite_result_code(SQL $e): int
  * fluid mode would otherwise have inferred from the first value written.
  *
  * Modules declare their own columns, also on `post` (the feed reader's
- * `feed_name` and `feeditem_uuid`). Without the module a new database lacks
+ * `feed_name`, `feeditem_uuid` and its edit lock). Without the module a new database lacks
  * them and an existing one keeps them, so code outside the module names them
  * only when post_columns() lists them (or, for a bean write, schema() does).
  */
@@ -350,7 +350,6 @@ const SCHEMA = [
         'draft' => 'INTEGER',
         'deleted' => 'INTEGER',
         'deleted_at' => 'TEXT',
-        'feed_locked' => 'INTEGER',
         'preview_token' => 'TEXT',
         'preview_token_expires' => 'TEXT',
     ],

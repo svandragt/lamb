@@ -73,7 +73,6 @@ class ExportTest extends TestCase
             'draft'         => false,
             'deleted'       => false,
             'deleted_at'    => null,
-            'feed_locked'   => false,
             'version'       => 3,
             'source_url'    => null,
         ];
@@ -212,20 +211,18 @@ class ExportTest extends TestCase
         $this->assertSame('2026-07-20 10:00:00', $entry['deleted_at']);
     }
 
-    public function testManifestEntryRecordsTheFeedLock(): void
+    public function testManifestEntryWritesTheFeedLockOnlyAsAModuleField(): void
     {
-        // feed_locked is author-owned state, not feed provenance: it records
-        // that the author took a feed-sourced post over through the edit form,
-        // which is the only thing stopping the next crawl overwriting it. An
-        // archive that drops it hands the post back to the feed on restore.
+        // The feed reader exports feed_locked (export.post_fields); core names
+        // none of the feed columns, so without the module the key is absent.
+        $plain = manifest_post_entry($this->post(['feed_locked' => true]), 'posts/2026/07/hello-world.md');
         $locked = manifest_post_entry(
-            $this->post(['module_fields' => ['feeditem_uuid' => 'abc123'], 'feed_locked' => true]),
+            $this->post(['module_fields' => ['feed_locked' => true]]),
             'posts/2026/07/hello-world.md'
         );
-        $unlocked = manifest_post_entry($this->post(), 'posts/2026/07/hello-world.md');
 
+        $this->assertArrayNotHasKey('feed_locked', $plain);
         $this->assertTrue($locked['feed_locked']);
-        $this->assertFalse($unlocked['feed_locked']);
     }
 
     public function testManifestEntryRecordsTheSourceUrl(): void
