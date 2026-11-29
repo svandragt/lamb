@@ -26,7 +26,7 @@ Senders that don't follow the rules are rejected: a missing or non-`http(s)` `so
 
 ## Seeing your mentions
 
-Received webmentions appear at the bottom of the relevant post page, visible to the **logged-in author only**. Lamb treats them as a private notification for you rather than public comments, so they are not displayed to visitors. Each entry links to the source page, with the author and a short snippet where they can be detected.
+Received webmentions appear at the bottom of the relevant post page, visible to the **logged-in author only**. Lamb treats them as a private notification for you rather than public comments, so they are not displayed to visitors. Each entry links to the source page, with the author and a short snippet where they can be detected. A theme can change how this list and the `/mentions` page look; see [Changing how mentions look]({{ site.baseurl }}{% link themes.md %}#changing-how-mentions-look).
 
 To see mentions on posts you are not looking at, open **Mentions** in the admin toolbar, or go to `/mentions`. The toolbar link shows the number of received mentions and appears only when there is at least one. The page lists the 100 most recent mentions across all your posts, newest first. Mentions of a post in the trash, or of a post that no longer exists, are neither counted nor listed. Each entry links to the source page and to the post it mentions. Like the other admin pages, it needs you to be logged in.
 
@@ -54,4 +54,5 @@ When you delete a post that already sent webmentions, Lamb re-sends them on the 
 * [Cron / scheduled tasks]({{ site.baseurl }}{% link cron-scheduled-tasks.md %}): How `/_cron` drives feed ingestion and outbound webmentions.
 * [Scheduling posts]({{ site.baseurl }}{% link scheduling.md %}): Scheduled posts send their webmentions when they go live.
 * [Cross-posting]({{ site.baseurl }}{% link cross-posting.md %}): Pull posts in from other feeds.
+* [Themes]({{ site.baseurl }}{% link themes.md %}#changing-how-mentions-look): Override how received mentions and the `/mentions` page look.
 * [Theme functions]({{ site.baseurl }}{% link theme-functions.md %}): The microformats2 (h-entry / h-card) markup the themes emit, which Webmention receivers parse.

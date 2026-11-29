@@ -36,7 +36,7 @@ class ThemeScheduledPartTest extends TestCase
      */
     public function testAdminListPartDoesNotDoublePaginate(string $part): void
     {
-        $source = file_get_contents($this->partsDir() . '/' . $part);
+        $source = file_get_contents(dirname(__DIR__, 2) . '/src/' . $part);
         $this->assertStringNotContainsString(
             "part('_pagination')",
             $source,
@@ -48,10 +48,10 @@ class ThemeScheduledPartTest extends TestCase
     public static function adminListParts(): array
     {
         return [
-            'drafts'    => ['drafts.php'],
-            'trash'     => ['trash.php'],
-            'scheduled' => ['scheduled.php'],
-            'mentions'  => ['mentions.php'],
+            'drafts'    => ['themes/base/parts/drafts.php'],
+            'trash'     => ['themes/base/parts/trash.php'],
+            'scheduled' => ['themes/base/parts/scheduled.php'],
+            'mentions'  => ['modules/webmention/theme/parts/mentions.php'],
         ];
     }
 }
