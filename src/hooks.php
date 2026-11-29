@@ -27,6 +27,10 @@
  *  - http.link_headers (filter, list<string> $links) — `Link:` header values.
  *  - theme.head (action) — fired inside each theme's <head> with
  *    do_action_safely(); echo extra tags (the micropub module's discovery link).
+ *  - theme.after_content (action) — fired after the main content in each theme,
+ *    safely; echo what follows it (Webmention's received mentions).
+ *  - admin.toolbar_links (filter, list<string> $links) — escaped HTML links for
+ *    the logged-in admin toolbar.
  *  - feed.hubs (filter, list<string> $hubs, array $config) — WebSub hub URLs
  *    advertised in the Atom and JSON feeds.
  *  - render.code_block (filter, string $html) — one fenced code block of a post
