@@ -181,6 +181,21 @@ mv /tmp/websub src/modules/
 
 A new module needs no workflow change: the job lists the directories itself.
 
+The job's extra `all` entry deletes every module at once and skips every
+module's group, so core must also pass with no module at all. Deleting one
+module at a time cannot show that while a core test can lean on whichever
+module is still there. Reproduce it locally:
+
+```bash
+mkdir /tmp/lamb-modules && mv src/modules/*/ /tmp/lamb-modules/
+skip=(); for d in /tmp/lamb-modules/*/; do skip+=(--skip-group "module-$(basename "$d")"); done
+vendor/bin/codecept run Unit "${skip[@]}"
+vendor/bin/codecept run Acceptance "${skip[@]}"
+mv /tmp/lamb-modules/*/ src/modules/ && rmdir /tmp/lamb-modules
+```
+
+No module may be named `all`; the job that lists the modules fails on one.
+
 ## Personal modules
 
 `.gitignore` ignores every module directory except the shipped ones, so an

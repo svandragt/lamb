@@ -167,6 +167,10 @@ jobs:
       - name: List src/modules/*/
         id: list
         run: |
+          if [ -d src/modules/all ]; then
+            echo "::error::src/modules/all clashes with the without-module job's 'all' entry; rename the module."
+            exit 1
+          fi
           names=$(find src/modules -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | jq -Rnc '[inputs]')
           echo "Modules: $names"
           echo "names=$names" >> "$GITHUB_OUTPUT"
@@ -174,7 +178,10 @@ jobs:
   # Deleting a module's directory must remove the feature without touching
   # core (src/modules/README.md). Each entry deletes one module and runs the
   # Unit and Acceptance suites without the tests of that module's own feature,
-  # which carry `@group module-<name>`.
+  # which carry `@group module-<name>`. The extra `all` entry deletes every
+  # module at once and skips every module's group: core must also pass with no
+  # module at all, which one deletion at a time cannot show while a test can
+  # lean on whichever module is still there.
   without-module:
     needs: modules
     runs-on: ubuntu-latest
@@ -182,6 +189,8 @@ jobs:
       fail-fast: false
       matrix:
         module: ${{ fromJSON(needs.modules.outputs.names) }}
+        include:
+          - module: all
     name: without-module (${{ matrix.module }})
 
     steps:
@@ -207,17 +216,30 @@ jobs:
       - name: Delete the module
         env:
           MODULE: ${{ matrix.module }}
-        run: rm -rf "src/modules/$MODULE"
+        run: |
+          if [ "$MODULE" = all ]; then
+            modules=$(find src/modules -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)
+          else
+            modules=$MODULE
+          fi
+          for name in $modules; do
+            rm -rf "src/modules/$name"
+          done
+          echo "Deleted: $(echo $modules)"
+          echo "DELETED_MODULES=$(echo $modules)" >> "$GITHUB_ENV"
 
       - name: Run Codeception tests
         env:
           GIT_REF: ${{ github.ref }}
-          MODULE: ${{ matrix.module }}
         run: |
           LAMB_WRITE_TEST_PASSWORD=1 php make-password.php "$GIT_REF"
+          skip=()
+          for name in $DELETED_MODULES; do
+            skip+=(--skip-group "module-$name")
+          done
           status=0
-          vendor/bin/codecept run Unit --skip-group "module-$MODULE" -o "settings: shuffle: true" || status=1
-          vendor/bin/codecept run Acceptance --skip-group "module-$MODULE" || status=1
+          vendor/bin/codecept run Unit "${skip[@]}" -o "settings: shuffle: true" || status=1
+          vendor/bin/codecept run Acceptance "${skip[@]}" || status=1
           exit $status
 
   # Client-side JavaScript unit tests (node:test + jsdom). Fast and
