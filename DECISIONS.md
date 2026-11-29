@@ -6,6 +6,17 @@ Entries marked **[deduced]** were reconstructed from code and history rather tha
 
 ---
 
+## 2026-11-29 — Micropub renders the syndication links; core keeps the column
+
+**Status:** Accepted
+**Context:** After the settings moved into their modules, core's `Theme\syndication_links()` still read Micropub's `[syndicate_to]` to label the "Also on" links, and `Theme\the_indieauth_metadata()` read its `indieauth_metadata`. The module already printed the metadata tag from `theme.head`, so the second helper served only custom themes. Before 1.0, theme-facing APIs may change without a deprecation cycle (AGENTS.md, Deprecations). The post's `syndicated_to` column and `syndicated-to` front-matter key could have moved into the module through `db.schema`, as the feed reader's columns did.
+
+**Decision:** Both helpers are removed. The bundled post lists fire a `theme.after_entry_content` action with each post, right where they called `syndication_links()`, and the micropub module prints the same HTML from it. Like `theme.after_content`, the hook is generic, so the themes name no module. Two shapes were rejected. Keeping the helpers as wrappers over filters would leave core API that exists only for custom themes. Keeping the markup in core with the module supplying only the target names would leave a Micropub feature's markup in core. The column and the front-matter key stay in core. The value is a copy of front matter core parses anyway, and an author can write it by hand without Micropub. Kept in core, a site that removes Micropub and adds it back shows the links again at once. Moved, the rows saved while the module was gone would lack the value until each post was saved again, and the move would need a new parse hook and optional-column checks in the parse and restore paths for no visible gain.
+
+**Consequences:** A custom theme that called either helper fails until it fires the hook instead (changelog). With Micropub removed, posts keep their `syndicated-to` targets but show no "Also on" links. Before, they showed links labelled by host name. A future POSSE module can print from the same `theme.after_entry_content` action and read the same column. `MicropubModuleTest` fails when a core file reads one of Micropub's settings.
+
+---
+
 ## 2026-11-29 — Modules declare their settings through a filter
 
 **Status:** Accepted
@@ -13,7 +24,7 @@ Entries marked **[deduced]** were reconstructed from code and history rather tha
 
 **Decision:** A `settings.fields` filter, fired safely, returns INI key => declaration (`type` text, checkbox or section, `label`, `help`, `group`, `ini` default text). `Config\module_settings()` validates the declarations, and core folds them into the places its own settings live: the default INI (core's values, the modules' values, core's sections, the modules' sections), which is also the defaults and the shape schema, and the form's field lists, prefill, validation, save and template. Keys stay the same and in the same sections, so stored INI reads exactly as before, and with the shipped modules a first boot seeds INI that parses to the same values. A declaration cannot take a core key, and its `ini` text may set only its own key, so a module cannot change core's defaults. The filter's priority orders the fieldsets: Micropub registers at 20 so IndieWeb still follows Feeds. Micropub's IndieAuth discovery links moved with its settings, from `index.php` and the bundled `html.php` files to `http.link_headers` and `theme.head`. `[me]`, `site_url` and `following_url` stay in core: rel="me", the canonical URL and SocialSpec do not depend on a module.
 
-**Consequences:** Without a module its settings leave the defaults and the form, but stored values stay in the INI and the form carries them over like an author's own keys, so they return with the module. A core reader of a module's setting (`feed_urls()` for the "Via" link, `syndication_links()`) must accept a value of either shape, because without the module there is no schema to coerce it. A custom `html.php` that hard-codes the IndieAuth links now prints them twice until the lines are removed (changelog). No module-specific validation hook yet; modules read their values defensively.
+**Consequences:** Without a module its settings leave the defaults and the form, but stored values stay in the INI and the form carries them over like an author's own keys, so they return with the module. A core reader of a module's setting (`feed_urls()` for the "Via" link) must accept a value of either shape, because without the module there is no schema to coerce it. A custom `html.php` that hard-codes the IndieAuth links now prints them twice until the lines are removed (changelog). No module-specific validation hook yet; modules read their values defensively.
 
 ---
 

@@ -5,9 +5,13 @@ namespace Tests\Unit;
 use PHPUnit\Framework\TestCase;
 use RedBeanPHP\R;
 
-use function Lamb\Theme\syndication_links;
+use function Lamb\Micropub\syndication_links;
 
-class SyndicationLinksTest extends TestCase
+/**
+ * The micropub module's "Also on" links, which it prints under each post from
+ * `theme.after_entry_content` (see ThemeSyndicationPartTest).
+ */
+class MicropubSyndicationLinksTest extends TestCase
 {
     protected function setUp(): void
     {
@@ -81,6 +85,18 @@ class SyndicationLinksTest extends TestCase
         $bean = $this->makeBean('https://bsky.app/profile/me');
         $html = syndication_links($bean);
         $this->assertStringContainsString('Also on', $html);
+    }
+
+    public function testSyndicationLinksRendersTheSameMarkupAsBeforeTheModuleOwnedIt(): void
+    {
+        global $config;
+        $config['syndicate_to'] = ['https://bsky.app/profile/me' => 'Bluesky'];
+
+        $this->assertSame(
+            '<small>Also on: <a class="u-syndication" href="https://bsky.app/profile/me" rel="syndication">Bluesky</a>, '
+            . '<a class="u-syndication" href="https://mastodon.social/@me" rel="syndication">mastodon.social</a></small>',
+            syndication_links($this->makeBean('https://bsky.app/profile/me https://mastodon.social/@me'))
+        );
     }
 
     /**

@@ -138,6 +138,7 @@ The built-in themes mark each post up with [microformats2](https://microformats.
 * `date_created($bean)` supplies `u-url` + `dt-published`.
 * `author_card()` supplies the `p-author h-card`, placed inside the `h-entry`.
 * `the_reply_context($bean)` supplies `u-in-reply-to` for replies.
+* `<?php \Lamb\Hooks\render_safely('theme.after_entry_content', $bean); ?>`, right after the `e-content` element, lets optional features print what follows a post's body: [Micropub]({{ site.baseurl }}{% link micropub.md %}#syndicating-a-post) prints the `u-syndication` "Also on: …" links there.
 
 The classes coexist with the schema.org markup the themes also emit, and can be hidden visually (e.g. with `screen-reader-text`) without affecting parsers.
 
@@ -147,3 +148,4 @@ The classes coexist with the schema.org markup the themes also emit, and can be 
 * [Themes]({{ site.baseurl }}{% link themes.md %}): how themes are structured, the fallback to `base`, and the part resolution rules.
 * [Site Configuration]({{ site.baseurl }}{% link site-configuration.md %}): the **Theme** dropdown and the config values exposed in `$config`.
 * [Post Types]({{ site.baseurl }}{% link post-types.md %}): how status posts and page-style posts differ, which affects `$bean->slug` and permalinks.
+* [Micropub]({{ site.baseurl }}{% link micropub.md %}): records the `syndicated-to` targets it shows after each post.

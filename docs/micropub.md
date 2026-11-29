@@ -115,7 +115,9 @@ Each entry is a `profile URL = name` pair. The profile URL identifies the syndic
 
 When your Micropub client sends `mp-syndicate-to` on create, Lamb records the selected targets on the post as `syndicated-to`. The `syndicated-to` field is also visible in the `q=source` response as a `syndication` property.
 
-The status page then shows "Also on: …" links (with `u-syndication` microformat class) for any recorded targets.
+The status page then shows "Also on: …" links (with `u-syndication` microformat class) for any recorded targets. A target listed under **Syndication targets** shows its name, and any other target shows its host name. Micropub prints them from a hook that each theme's post list fires; a custom theme fires it as described in [Themes]({{ site.baseurl }}{% link themes.md %}#theme-documentation).
+
+The links come from the micropub module that ships with Lamb (`src/modules/micropub/`), as do the IndieAuth discovery links, including the [`indieauth-metadata` tag](#moving-to-indiekey) that IndieKey reads to verify your domain. Without the module, posts keep their `syndicated-to` front matter but show no "Also on: …" links, and pages carry none of those `<link>` tags. Both come back when you add the module back.
 
 Actual delivery to silos is handled by [Bridgy](https://brid.gy/) via outbound webmentions — Lamb only configures, records, and surfaces the targets.
 
@@ -129,3 +131,4 @@ Visit [MicroPub Rocks](https://micropub.rocks/) and enter your site. Lamb's impl
 * [Site Configuration]({{ site.baseurl }}{% link site-configuration.md %}): The `[me]`, `authorization_endpoint`, and `token_endpoint` settings, and the optional `indieauth_metadata` setting.
 * [Scheduling]({{ site.baseurl }}{% link scheduling.md %}): Send a future `published` date or `post-status: scheduled` to schedule a post.
 * [Webmentions]({{ site.baseurl }}{% link webmentions.md %}): Receive notifications when other sites link to your posts.
+* [Themes]({{ site.baseurl }}{% link themes.md %}): The hooks a custom theme fires so Micropub can add its links.
