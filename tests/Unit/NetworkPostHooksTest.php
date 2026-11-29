@@ -19,6 +19,8 @@ use function Lamb\Theme\attribution;
  * The feed reader's answers to the post hooks core fires: the "Via" attribution,
  * keeping feed items out of notifications, and taking a feed item over when the
  * author edits it.
+ *
+ * @group module-network
  */
 class NetworkPostHooksTest extends TestCase
 {

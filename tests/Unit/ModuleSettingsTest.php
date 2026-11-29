@@ -262,10 +262,23 @@ class ModuleSettingsTest extends TestCase
         $this->assertSame('false', $saved['feeds_draft']);
         $this->assertSame(['releases' => 'https://example.com/releases.atom'], $saved['feeds']);
         $this->assertSame(['https://bsky.app/profile/ada' => 'Bluesky'], $saved['syndicate_to']);
-        $config = compose_config($stored, get_default_ini_text());
+    }
+
+    /**
+     * @group module-network
+     */
+    public function testAStoredFeedsSectionReadsBackWithoutTheSettingsDeclared(): void
+    {
+        reset('settings.fields');
+
+        $config = compose_config("[feeds]\nreleases = https://example.com/releases.atom\n", get_default_ini_text());
+
         $this->assertSame(['releases' => 'https://example.com/releases.atom'], feed_urls($config));
     }
 
+    /**
+     * @group module-network
+     */
     public function testFeedUrlsIgnoresASingleValueWithoutTheFeedReader(): void
     {
         reset('settings.fields');

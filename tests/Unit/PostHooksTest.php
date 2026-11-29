@@ -120,6 +120,9 @@ class PostHooksTest extends TestCase
         $this->assertFalse(is_notifiable($bean));
     }
 
+    /**
+     * @group module-network
+     */
     public function testWhileTheFeedReaderIsLoadedItsOwnRuleDecides(): void
     {
         // Its schema is declared, so core's guard for a removed module stands aside.

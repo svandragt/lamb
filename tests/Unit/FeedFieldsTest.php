@@ -61,6 +61,9 @@ class FeedFieldsTest extends TestCase
         );
     }
 
+    /**
+     * @group module-network
+     */
     public function testFeedUrlsKeepsOnlyHttpUrls(): void
     {
         $this->assertSame(
