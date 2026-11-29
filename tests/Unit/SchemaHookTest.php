@@ -51,7 +51,7 @@ class SchemaHookTest extends TestCase
 
     public function testAModuleAddsATableAndAColumnButCannotChangeCore(): void
     {
-        add_filter('db.schema', fn(array $s): array => [...$s,
+        add_filter('db.schema', fn(): array => [
             'mytable' => ['label' => 'TEXT', 'hits' => 'INTEGER'],
             'post' => ['my_flag' => 'INTEGER', 'body' => 'INTEGER'],
         ]);
@@ -65,18 +65,54 @@ class SchemaHookTest extends TestCase
 
     public function testUnsafeNamesAndTypesAreSkipped(): void
     {
-        add_filter('db.schema', fn(array $s): array => [...$s,
+        add_filter('db.schema', fn(): array => [
             'bad; DROP TABLE post' => ['x' => 'TEXT'],
-            'okay' => ['fine' => 'TEXT', 'evil)' => 'TEXT', 'typed' => 'TEXT); DROP TABLE post; --'],
+            'sqlite_sequence' => ['x' => 'TEXT'],
+            'okay' => ['fine' => 'TEXT', 'order' => 'TEXT', 'id' => 'INTEGER', 'evil)' => 'TEXT', 'typed' => 'TEXT); DROP TABLE post; --'],
         ]);
-        add_filter('db.post_indexes', fn(array $i): array => [...$i, 'idx_ok' => 'slug', 'idx bad' => 'slug']);
+        add_filter('db.post_indexes', fn(): array => ['idx_ok' => 'slug', 'idx bad' => 'slug']);
 
         $schema = $this->quietly(fn() => schema());
         $indexes = $this->quietly(fn() => post_indexes());
 
         $this->assertArrayNotHasKey('bad; DROP TABLE post', $schema);
-        $this->assertSame(['fine' => 'TEXT'], $schema['okay']);
+        $this->assertArrayNotHasKey('sqlite_sequence', $schema);
+        $this->assertSame(['fine' => 'TEXT', 'order' => 'TEXT'], $schema['okay'], 'a keyword is fine (quoted); id is not');
         $this->assertSame('slug', $indexes['idx_ok']);
         $this->assertArrayNotHasKey('idx bad', $indexes);
+    }
+
+    public function testTwoModulesAddingToOneTableBothKeepTheirColumns(): void
+    {
+        add_filter('db.schema', fn(): array => ['post' => ['a_flag' => 'INTEGER']]);
+        add_filter('db.schema', fn(): array => ['post' => ['b_flag' => 'INTEGER']]);
+
+        $post = schema()['post'];
+
+        $this->assertSame('INTEGER', $post['a_flag']);
+        $this->assertSame('INTEGER', $post['b_flag']);
+    }
+
+    public function testABadModuleTableIsSkippedAndTheRestIsCreated(): void
+    {
+        \RedBeanPHP\R::addDatabase('schema-hook-test', 'sqlite::memory:');
+        \RedBeanPHP\R::selectDatabase('schema-hook-test');
+        try {
+            \RedBeanPHP\R::exec('CREATE TABLE "taken" (id INTEGER PRIMARY KEY)');
+            add_filter('db.post_indexes', fn(): array => ['taken' => 'slug']);
+            $this->quietly(fn() => \Lamb\Bootstrap\ensure_tables(
+                ['good' => ['label' => 'TEXT'], 'post' => ['slug' => 'TEXT']],
+                ['taken']
+            ));
+            $this->quietly(fn() => \Lamb\Bootstrap\ensure_post_indexes(['slug']));
+            $tables = \RedBeanPHP\R::getCol("SELECT name FROM sqlite_master WHERE type='table'");
+            $indexes = \RedBeanPHP\R::getCol("SELECT name FROM sqlite_master WHERE type='index'");
+        } finally {
+            \RedBeanPHP\R::selectDatabase('default');
+        }
+
+        $this->assertContains('good', $tables);
+        $this->assertNotContains('taken', $indexes, 'an index name already used by a table is skipped');
+        $this->assertContains('idx_post_slug', $indexes);
     }
 }

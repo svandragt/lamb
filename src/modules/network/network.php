@@ -196,12 +196,12 @@ function data_migration_lines(bool $dry_run): array
 /**
  * The `db.schema` callback: the per-feed `feedstatus` health table.
  *
- * @param array<string, array<string, string>> $schema Tables added so far.
+ * @param array<string, array<string, string>> $schema Unused: each callback returns only its own additions.
  * @return array<string, array<string, string>>
  */
 function add_schema(array $schema): array
 {
-    $schema['feedstatus'] = [
+    return ['feedstatus' => [
         'feedkey' => 'TEXT',
         'name' => 'TEXT',
         'url' => 'TEXT',
@@ -211,7 +211,5 @@ function add_schema(array $schema): array
         'last_error' => 'INTEGER',
         'item_count' => 'INTEGER',
         'error_message' => 'TEXT',
-    ];
-
-    return $schema;
+    ]];
 }

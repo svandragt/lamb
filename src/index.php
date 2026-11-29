@@ -16,8 +16,7 @@ Post\register_default_subscribers();
 Hooks\load_modules(ROOT_DIR . '/modules');
 Bootstrap\bootstrap_db($data_dir);
 // Before the session, because its cookie follows the configured site URL. On a first
-// boot this also writes the default INI, before the session exists and before the
-// post subscribers are registered.
+// boot this also writes the default INI, before the session exists.
 $config = Config\load();
 $site_url = Config\canonical_site_url($config);
 // One decision for every cookie (see Http\is_https()).

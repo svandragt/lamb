@@ -25,10 +25,11 @@
  *    being rendered, as `<pre><code …>…</code></pre>` HTML.
  *  - import.sources (action) — fired by bin/lamb only; call
  *    Import\register_source() here to add a `bin/lamb import` source.
- *  - db.schema (filter, array $schema) — tables or columns a module needs, as
- *    table => [column => TEXT|INTEGER|REAL]; core's columns win. Modules load
- *    before the database is opened, so a module must not touch it at load.
- *  - db.post_indexes (filter, array $indexes) — index name => post column.
+ *  - db.schema (filter, called with []) — return only your own tables or columns,
+ *    table => [column => TEXT|INTEGER|REAL]; Bootstrap\schema() merges them,
+ *    core's columns win. Modules load before the database is opened, so a
+ *    module must not touch it at load.
+ *  - db.post_indexes (filter, called with []) — return index name => post column.
  *  - data.migrate (filter, list<string> $lines, bool $dry_run) — a module's data
  *    migrations; return one report line per step. Not fired safely: a
  *    migration that throws fails the run.

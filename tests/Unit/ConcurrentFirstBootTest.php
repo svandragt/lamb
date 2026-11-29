@@ -23,7 +23,7 @@ class ConcurrentFirstBootTest extends TestCase
     while (!file_exists($argv[3])) {
         usleep(1000);
     }
-    \Lamb\Bootstrap\bootstrap_db($argv[2]);
+    \Lamb\Hooks\load_modules("src/modules"); \Lamb\Bootstrap\bootstrap_db($argv[2]);
     echo \RedBeanPHP\R::getCell('PRAGMA journal_mode');
     PHP;
 
