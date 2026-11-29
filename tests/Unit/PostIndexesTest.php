@@ -122,6 +122,34 @@ class PostIndexesTest extends TestCase
         $this->assertStringContainsString('idx_post_webmentions_pending', $plan);
     }
 
+    /**
+     * @group module-network
+     */
+    public function testTheFeedItemDedupLookupIsAnIndexProbe(): void
+    {
+        // ingest_item() and update_item() look each crawled item up by its
+        // feeditem_uuid. The column and its index come from the feed reader, and an
+        // existing post table without the index gets it on the next boot.
+        $this->createPostTable(['slug TEXT', 'feed_name TEXT', 'feeditem_uuid TEXT']);
+        $hooks = \hooks_snapshot();
+        \Lamb\Network\register_hooks();
+        try {
+            ensure_schema();
+            migrate_post_table();
+        } finally {
+            \hooks_restore($hooks);
+        }
+
+        // The statement R::findOne('post', ' feeditem_uuid = ? ', …) runs.
+        $plan = implode(' ', array_column(
+            R::getAll('EXPLAIN QUERY PLAN SELECT post.* FROM post WHERE feeditem_uuid = ? LIMIT 1', ['x']),
+            'detail'
+        ));
+
+        $this->assertStringContainsString('idx_post_feeditem_uuid', $plan);
+        $this->assertNotContains('idx_post_feed_name', $this->postIndexes());
+    }
+
     public function testVersionAndFeedNameAreNotIndexedEvenWhenPresent(): void
     {
         // Both used to be indexed solely to make their now-moved backfills'
