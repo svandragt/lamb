@@ -55,6 +55,7 @@ class MicropubAdapterTest extends TestCase
 
     protected function tearDown(): void
     {
+        \Lamb\Post\reset_subscribers();
         global $config;
         unset($config['micropub_debug'], $config['site_url']);
         putenv($this->previous_debug_env === false ? 'LAMB_MICROPUB_DEBUG' : 'LAMB_MICROPUB_DEBUG=' . $this->previous_debug_env);
@@ -1567,6 +1568,7 @@ class MicropubAdapterTest extends TestCase
 
     public function testDeleteCallbackEnqueuesWebmentionResend(): void
     {
+        \register_webmention_write_hooks();
         // The Micropub delete path shares soft_delete_post(), so deleting a post
         // that previously sent webmentions re-queues them for re-send (#331).
         $bean = R::dispense('post');

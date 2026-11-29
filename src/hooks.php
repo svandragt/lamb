@@ -13,6 +13,14 @@
  * removing a module's directory removes the feature without touching core.
  *
  * Hooks fired by core:
+ *  - post.saving (action, OODBBean $bean, array $context) — inside the save's
+ *    transaction, before the first store; set fields written with the row.
+ *    finalize_slug() may still change the slug and body after it.
+ *  - post.trashing, post.restoring (action, int $post_id) — inside the trash
+ *    or restore transaction, after the row is stored.
+ *    These three are NOT fired safely: a callback that throws rolls the write
+ *    back, and the caller sees a failed write (RedException\SQL). They run
+ *    while the database write lock is held: keep them short, no network I/O.
  *  - post.created, post.updated, post.published (action, OODBBean $bean)
  *  - routes.register (action, $action, $lookup, $sublookup) — call
  *    Route\register_route() here to add routes.
@@ -70,6 +78,22 @@ function add(string $hook, callable $callback, int $priority = DEFAULT_PRIORITY)
     $hooks = &registry();
     $hooks[$hook][$priority][] = $callback;
     ksort($hooks[$hook]);
+}
+
+/**
+ * Registers a callback unless it is already on the hook, so wiring that may run
+ * twice (a test, a second entry point) never doubles a callback.
+ *
+ * @param string   $hook     The hook name.
+ * @param callable $callback The callback.
+ * @param int      $priority Lower runs earlier.
+ * @return void
+ */
+function add_unique(string $hook, callable $callback, int $priority = DEFAULT_PRIORITY): void
+{
+    if (!in_array($callback, callbacks($hook), true)) {
+        add($hook, $callback, $priority);
+    }
 }
 
 /**

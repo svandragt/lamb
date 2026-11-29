@@ -36,6 +36,7 @@ class PostSaveTest extends TestCase
         $config = ['websub_hubs' => ''];
 
         reset_subscribers();
+        \register_webmention_write_hooks();
         $this->events = [];
         foreach (['post.created', 'post.updated', 'post.published'] as $event) {
             on($event, function () use ($event): void {
@@ -426,7 +427,8 @@ class PostSaveTest extends TestCase
 
     public function testANotifySaveMarksWebmentionsPendingWithoutQueueingAnything(): void
     {
-        // No subscriber is registered: save() only writes the column, it does not call the webmention module.
+        // Only the in-transaction write hooks are registered (setUp), not the post.published
+        // queueing: the save writes the mark through post.saving and queues nothing.
         $bean = populate_bean('A status.');
 
         save($bean, ['notify' => true]);

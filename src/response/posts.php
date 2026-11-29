@@ -253,8 +253,9 @@ function redirect_restored(mixed $args): void
 /**
  * Soft-delete a post by setting its deleted flag and recording the deletion timestamp.
  *
- * The store, the webmention re-sends and the content mark commit together, so a
- * failure in a later step leaves the post live instead of trashed with its
+ * The store, the `post.trashing` writes (Webmention's re-sends, registered by
+ * Post\register_default_subscribers()) and the content mark commit together, so
+ * a failure in a later step leaves the post live instead of trashed with its
  * receivers never told.
  *
  * @param OODBBean $post
@@ -269,15 +270,16 @@ function soft_delete_post(OODBBean $post): void
     change_post_state(
         $post,
         ['deleted' => 1, 'deleted_at' => \Lamb\now()],
-        \Lamb\Webmention\enqueue_deletion_resends(...)
+        'post.trashing'
     );
 }
 
 /**
  * Restore a soft-deleted post by clearing its deleted flags.
  *
- * The store, the re-send reconciliation and the content mark commit together,
- * so a failure in a later step leaves the post in the trash.
+ * The store, the `post.restoring` writes (Webmention's re-send reconciliation,
+ * registered by Post\register_default_subscribers()) and the content mark commit
+ * together, so a failure in a later step leaves the post in the trash.
  *
  * @param OODBBean $post
  * @return void
@@ -292,12 +294,12 @@ function restore_post(OODBBean $post): void
     change_post_state(
         $post,
         ['deleted' => null, 'deleted_at' => null],
-        \Lamb\Webmention\reconcile_resends_on_restore(...)
+        'post.restoring'
     );
 }
 
 /**
- * Stores a post's trash state, its webmention writes and the content mark in one transaction.
+ * Stores a post's trash state, its modules' writes (the `$hook` callbacks) and the content mark in one transaction.
  *
  * Trashing can remove the post currently holding MAX(updated), and a restore is
  * a content mutation too, so both move the monotonic mark forward so
@@ -309,12 +311,14 @@ function restore_post(OODBBean $post): void
  *
  * @param OODBBean             $post              The post to change.
  * @param array<string, mixed> $fields            The fields to set.
- * @param callable(int): mixed $webmention_writes Called with the post id after the store, inside the transaction.
+ * @param string               $hook   `post.trashing` or `post.restoring`, fired with the post id
+ *                                     after the store, inside the transaction, and not safely: a
+ *                                     callback that throws rolls the change back.
  * @return void
  * @throws SQL When a write fails, the transaction did not begin or it ended before the commit.
  * @throws \LogicException When a transaction is already open.
  */
-function change_post_state(OODBBean $post, array $fields, callable $webmention_writes): void
+function change_post_state(OODBBean $post, array $fields, string $hook): void
 {
     $before = [];
     foreach (array_keys($fields) as $name) {
@@ -322,10 +326,10 @@ function change_post_state(OODBBean $post, array $fields, callable $webmention_w
     }
 
     try {
-        \Lamb\with_write_transaction(function () use ($post, $fields, $webmention_writes): void {
+        \Lamb\with_write_transaction(function () use ($post, $fields, $hook): void {
             $post->import($fields);
             R::store($post);
-            $webmention_writes((int) $post->id);
+            \Lamb\Post\fire_write_hook($hook, (int) $post->id);
             bump_content_timestamp();
         });
     } catch (\Throwable $e) {
