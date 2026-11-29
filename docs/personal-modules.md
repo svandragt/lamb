@@ -1,6 +1,7 @@
 ---
 title: Personal modules
 parent: Site customisation
+has_children: true
 ---
 
 # Personal modules
@@ -17,13 +18,7 @@ Tests for a personal module go in `tests/Unit/Personal/`, which git also ignores
 
 ## What a module can do
 
-A module registers callbacks on the hooks Lamb fires. The developer guide, `src/modules/README.md`, shows the shape of a module, and the docblock at the top of `src/hooks.php` lists every hook. These are the ones a personal page usually needs:
-
-* `routes.register`: add a page, such as `/releases`.
-* `theme.part_dirs`: ship the page's templates in the module folder.
-* `theme.head`: add tags to the page's `<head>`, such as a feed link or a few style rules.
-* `theme.after_home_post`: add something right after the home page post. A theme with its own `parts/home.php` has to fire this hook there itself, or the module's output does not appear.
-* `content.timestamp`: report when the module's own content last changed. Lamb answers anonymous repeat visitors with "not modified" until the newest post or the settings change, so without this hook they would not see the new content.
+A module registers callbacks on the hooks Lamb fires: it can add pages, settings, database tables, templates and scheduled work. [Writing a module]({{ site.baseurl }}{% link writing-modules.md %}) lists every hook and walks through a small example.
 
 ## Tell us what's missing
 
@@ -31,5 +26,6 @@ Personal modules are new, and so is this set of hooks. If your module needs a ho
 
 ## Related
 
+* [Writing a module]({{ site.baseurl }}{% link writing-modules.md %}): the hooks, settings, tables, templates and tests of a module, with an example.
 * [Themes]({{ site.baseurl }}{% link themes.md %}): change how pages look; a theme can override a module's templates.
-* [Post types]({{ site.baseurl }}{% link post-types.md %}#home-page): the home page post that `theme.after_home_post` follows.
+* [Post types]({{ site.baseurl }}{% link post-types.md %}#home-page): the home page post a module can add to.

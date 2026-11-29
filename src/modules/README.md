@@ -34,7 +34,12 @@ return static function (): void {
 };
 ```
 
-The hooks core fires are listed in the `src/hooks.php` docblock.
+The hooks core fires are listed in the `src/hooks.php` docblock. The user
+guide, `docs/writing-modules.md`, lists them again for module authors:
+`DocsHookListGuardTest` fails when its table and the docblock name different
+hooks, so add a row there with a new hook. Before 1.0 a hook may change
+without a deprecation cycle, but each change gets a breaking changelog
+fragment (AGENTS.md, Deprecations).
 
 ## Posts from elsewhere
 
@@ -187,4 +192,4 @@ A new module needs no workflow change: the job lists the directories itself.
 author keeps a personal module in their clone without it showing in
 `git status` (and its tests in `tests/Unit/Personal/`). A module Lamb ships
 needs a `!src/modules/<name>/` line there. `docs/personal-modules.md` is the
-user page.
+user page, and `docs/writing-modules.md` the user guide to writing a module.
