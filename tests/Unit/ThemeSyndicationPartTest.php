@@ -12,11 +12,21 @@ use RedBeanPHP\R;
  * "Also on: …" links with the `u-syndication` microformat — the markup Bridgy
  * and other IndieWeb consumers read. Only the base theme did, so on a default
  * install (theme = 2026) the recorded targets were never shown at all.
+ *
+ * The micropub module renders the links; without it the themes still render
+ * the post, without them.
  */
 class ThemeSyndicationPartTest extends TestCase
 {
+    /** @var array<string, array<int, list<callable>>> */
+    private array $hooks;
+
     protected function setUp(): void
     {
+        $this->hooks = \hooks_snapshot();
+        \Lamb\Hooks\reset('theme.after_entry_content');
+        \Lamb\Hooks\add_action('theme.after_entry_content', 'Lamb\Micropub\the_syndication_links');
+
         if (!R::testConnection()) {
             R::setup('sqlite::memory:');
         }
@@ -28,6 +38,7 @@ class ThemeSyndicationPartTest extends TestCase
 
     protected function tearDown(): void
     {
+        \hooks_restore($this->hooks);
         $_SESSION = [];
     }
 
@@ -69,8 +80,23 @@ class ThemeSyndicationPartTest extends TestCase
     {
         $html = $this->renderItem($theme);
 
-        $this->assertStringContainsString('Also on:', $html);
-        $this->assertStringContainsString('u-syndication', $html);
-        $this->assertStringContainsString('Bluesky', $html);
+        $this->assertStringContainsString(
+            '</div>' . "\n" . '            <small>Also on: <a class="u-syndication" href="https://bsky.app/profile/me" rel="syndication">Bluesky</a></small>',
+            $html
+        );
+    }
+
+    /**
+     * @dataProvider themeProvider
+     */
+    public function testThemeRendersThePostWithoutLinksWhenTheMicropubModuleIsGone(string $theme): void
+    {
+        \Lamb\Hooks\reset('theme.after_entry_content');
+
+        $html = $this->renderItem($theme);
+
+        $this->assertStringContainsString('<p>body</p>', $html);
+        $this->assertStringNotContainsString('Also on:', $html);
+        $this->assertStringNotContainsString('u-syndication', $html);
     }
 }

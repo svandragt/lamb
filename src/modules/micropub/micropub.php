@@ -1273,7 +1273,7 @@ class LambMicropubAdapter extends MicropubAdapter
      * all survived intact — stored XSS reachable by any token holding only
      * `create` scope, running in the author's logged-in session. The codebase
      * already treats that scope as a limited-trust principal (see
-     * apply_frontmatter()'s note on `id:`/`deleted:`, and syndication_links()).
+     * apply_frontmatter()'s note on `id:`/`deleted:`, and syndication.php).
      *
      * Import\sanitize_html_in_dom() scrubs `on*` off imported HTML for the same
      * reason; this does the equivalent for the Micropub path, as an attribute

@@ -139,6 +139,27 @@ function the_discovery_links(): void
     foreach (indieauth_endpoints($config ?? []) as $rel => $url) {
         echo '<link rel="' . $rel . '" href="' . escape($url) . '">' . "\n";
     }
-    \Lamb\Theme\the_indieauth_metadata();
+    echo indieauth_metadata_link();
     echo '<link rel="micropub" href="' . escape(ROOT_URL . '/micropub') . '">' . "\n";
+}
+
+/**
+ * <link rel="indieauth-metadata"> for the `indieauth_metadata` setting, or ''
+ * when the setting is unset, empty or not an absolute http(s) URL.
+ *
+ * IndieAuth servers such as IndieKey read this link from the home page to
+ * confirm the domain belongs to your account there.
+ *
+ * @return string The tag, or ''.
+ */
+function indieauth_metadata_link(): string
+{
+    global $config;
+
+    $url = (string) ($config['indieauth_metadata'] ?? '');
+    if (!\Lamb\Http\is_valid_http_url($url)) {
+        return '';
+    }
+
+    return sprintf('<link rel="indieauth-metadata" href="%s">' . PHP_EOL, escape($url));
 }
