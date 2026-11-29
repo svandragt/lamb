@@ -381,11 +381,11 @@ function render_json_feed(array $data, array $config): void
         'items'         => [],
     ];
 
-    $websub_hubs = \Lamb\Hooks\apply_filters_safely('feed.hubs', [], \Lamb\Hooks\is_string_list(...), $config);
-    if ($websub_hubs !== []) {
+    $hubs = \Lamb\Hooks\apply_filters_safely('feed.hubs', [], \Lamb\Hooks\is_string_list(...), $config);
+    if ($hubs !== []) {
         $feed['hubs'] = array_map(
             fn($hub) => ['type' => 'WebSub', 'url' => $hub],
-            $websub_hubs
+            $hubs
         );
     }
 
