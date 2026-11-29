@@ -1,0 +1,1 @@
+- A Lamb export from a site that has removed the feed reader (`src/modules/network/`) no longer has the `feed_locked` field, and restoring an archive on such a site leaves that column as it was. With the feed reader installed, exports carry the same fields and values, with `feed_locked` now listed after `post_version`.

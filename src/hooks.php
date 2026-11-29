@@ -66,8 +66,8 @@
  *    being rendered, as `<pre><code …>…</code></pre>` HTML.
  *  - export.post_fields (filter, array<string, scalar|null> $fields,
  *    OODBBean $post, called with []) — a module's own fields for the post's
- *    entry in a Lamb export manifest (the feed reader's feed_name and
- *    feeditem_uuid). They sit between `post_version` and `source_url`; a
+ *    entry in a Lamb export manifest (the feed reader's feed_locked,
+ *    feed_name and feeditem_uuid). They sit between `post_version` and `source_url`; a
  *    field named like a core key, with an unsafe name or a non-scalar, INF or
  *    NAN value is
  *    logged and skipped. Not fired safely: a callback that throws fails the

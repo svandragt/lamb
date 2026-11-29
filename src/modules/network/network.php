@@ -151,8 +151,10 @@ function register_hooks(): void
 }
 
 /**
- * The `export.post_fields` callback: a post's feed provenance, so a Lamb export
- * carries it. Every post gets both keys, null for the author's own.
+ * The `export.post_fields` callback: a post's feed provenance and edit lock, so
+ * a Lamb export carries them. Every post gets all three keys: `feed_locked`
+ * false and the other two null for the author's own. `feed_locked` comes first,
+ * the closest a module field gets to where core used to write it.
  *
  * @param array<string, mixed> $fields What earlier callbacks added.
  * @param OODBBean             $bean   The post.
@@ -161,18 +163,20 @@ function register_hooks(): void
 function export_fields(array $fields, OODBBean $bean): array
 {
     return $fields + [
+        'feed_locked'   => (bool) $bean->feed_locked,
         'feed_name'     => $bean->feed_name === null ? null : (string) $bean->feed_name,
         'feeditem_uuid' => $bean->feeditem_uuid === null ? null : (string) $bean->feeditem_uuid,
     ];
 }
 
 /**
- * The `restore.post` callback: writes the feed provenance back from the
- * manifest entry, clearing it when the entry has none, because a restore sets
- * the post to what the archive says. Core restores `feed_locked`, which pairs
- * with `feeditem_uuid`: the uuid is what a crawl matches the post on, the lock
- * what stops it overwriting the author's edits. The entry is untrusted, so a
- * value that is not a string reads as null rather than being stored.
+ * The `restore.post` callback: writes the feed provenance and edit lock back
+ * from the manifest entry, clearing them when the entry has none, because a
+ * restore sets the post to what the archive says. `feed_locked` travels with
+ * `feeditem_uuid`: the uuid is what a crawl matches the post on, the lock what
+ * stops it overwriting the author's edits. An entry without `feed_locked`
+ * (an archive older than the key) reads as unlocked. The entry is untrusted, so
+ * a name or uuid that is not a string reads as null rather than being stored.
  *
  * @param OODBBean             $bean The post being restored, not yet saved.
  * @param array<string, mixed> $item The untrusted manifest entry.
@@ -182,6 +186,7 @@ function restore_fields(OODBBean $bean, array $item): void
 {
     $bean->feed_name = is_string($item['feed_name'] ?? null) ? $item['feed_name'] : null;
     $bean->feeditem_uuid = is_string($item['feeditem_uuid'] ?? null) ? $item['feeditem_uuid'] : null;
+    $bean->feed_locked = empty($item['feed_locked']) ? 0 : 1;
 }
 
 /**
@@ -351,8 +356,9 @@ function data_migration_lines(bool $dry_run): array
 
 /**
  * The `db.schema` callback: the per-feed `feedstatus` health table, and the
- * post columns that mark a post as a feed item (`feed_name`) and dedupe it
- * (`feeditem_uuid`, see README.md). add_post_indexes() indexes the second.
+ * post columns that mark a post as a feed item (`feed_name`), dedupe it
+ * (`feeditem_uuid`, see README.md) and record that the author took it over
+ * (`feed_locked`). add_post_indexes() indexes `feeditem_uuid`.
  *
  * @param array<string, array<string, string>> $schema Unused: each callback returns only its own additions.
  * @return array<string, array<string, string>>
@@ -363,6 +369,7 @@ function add_schema(array $schema): array
         'post' => [
             'feed_name' => 'TEXT',
             'feeditem_uuid' => 'TEXT',
+            'feed_locked' => 'INTEGER',
         ],
         'feedstatus' => [
             'feedkey' => 'TEXT',

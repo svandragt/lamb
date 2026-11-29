@@ -56,7 +56,6 @@ class ExportRestoreHooksTest extends TestCase
             'draft'       => false,
             'deleted'     => false,
             'deleted_at'  => null,
-            'feed_locked' => false,
             'version'     => 3,
             'source_url'  => null,
         ];
@@ -96,7 +95,7 @@ class ExportRestoreHooksTest extends TestCase
 
         $this->assertSame(
             ['path', 'id', 'slug', 'created', 'updated', 'draft', 'deleted', 'deleted_at',
-                'feed_locked', 'post_version', 'example_a', 'example_b', 'source_url'],
+                'post_version', 'example_a', 'example_b', 'source_url'],
             array_keys($entry)
         );
     }

@@ -63,10 +63,6 @@ function collect_posts(): array
             'draft'          => (bool) $bean->draft,
             'deleted'        => (bool) $bean->deleted,
             'deleted_at'     => $bean->deleted_at === null ? null : (string) $bean->deleted_at,
-            // Author-owned state, not feed provenance: it says the author took
-            // this post over through the edit form, which is why the next crawl
-            // leaves it alone. Losing it means the feed reclaims the post.
-            'feed_locked'    => (bool) $bean->feed_locked,
             'version'        => $bean->version === null ? null : (int) $bean->version,
             'source_url'     => $bean->source_url === null ? null : (string) $bean->source_url,
             'module_fields'  => module_fields($bean),
@@ -228,7 +224,7 @@ function asset_source_path(string $assets_root, string $relative): ?string
  * token-like field) just by existing. A module field goes in only under a safe
  * name core does not use, with a scalar (not INF or NAN) or null value. Module fields sit
  * between `post_version` and `source_url`, where the feed reader's fields sat
- * when core wrote them, so its exports stay byte for byte the same.
+ * when core wrote them, so its exports keep their order (DECISIONS.md, 2026-11-29).
  *
  * @param array<string, mixed> $post
  * @return array<string, mixed>
@@ -244,7 +240,6 @@ function manifest_post_entry(array $post, string $path): array
         'draft'         => (bool) ($post['draft'] ?? false),
         'deleted'       => (bool) ($post['deleted'] ?? false),
         'deleted_at'    => $post['deleted_at'] ?? null,
-        'feed_locked'   => (bool) ($post['feed_locked'] ?? false),
         'post_version'  => $post['version'] ?? null,
     ];
     $module_fields = $post['module_fields'] ?? [];
@@ -272,8 +267,7 @@ function manifest_post_entry(array $post, string $path): array
  */
 const MANIFEST_CORE_KEYS = [
     'path', 'id', 'slug', 'created', 'updated', 'draft', 'deleted', 'deleted_at',
-    'feed_locked', 'post_version', 'source_url', 'import_uuid', 'body', 'title',
-    'damaged',
+    'post_version', 'source_url', 'import_uuid', 'body', 'title', 'damaged',
 ];
 
 /**

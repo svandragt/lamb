@@ -517,11 +517,6 @@ function import_post(array $item, callable $_downloader, bool $dry_run = false, 
  * non-empty — a slugless status post keeps the empty slug and its
  * /status/<id> permalink.
  *
- * `feed_locked` is restored here even though the feed reader restores the
- * `feeditem_uuid` it pairs with (through `restore.post`): it is core's column,
- * the record that the author took the post over. Restoring the uuid without
- * it would hand the post back to the feed.
- *
  * Then `restore.post` lets each module write its own columns from the entry
  * (the fields its `export.post_fields` callback exported). A site without the
  * module leaves those columns as they are.
@@ -557,10 +552,6 @@ function apply_manifest_state(OODBBean $bean, array $item): void
 
     $bean->draft = empty($item['draft']) ? 0 : 1;
     $bean->deleted = empty($item['deleted']) ? 0 : 1;
-    // Absent from an archive written before the manifest carried it, which
-    // reads as 0 — the value such an install would have had for any post whose
-    // author never took it over.
-    $bean->feed_locked = empty($item['feed_locked']) ? 0 : 1;
     // deleted_at drives purge_deleted_posts(), which hard-deletes a trashed post
     // 30 days after this stamp. A value sorting below that cutoff — '0000-00-00'
     // from an older install, or anything that is not a date at all — purged the

@@ -14,8 +14,9 @@ use function Lamb\Network\register_hooks;
 use function Lamb\Restore\import_post;
 
 /**
- * The feed reader carries a feed item's `feed_name` and `feeditem_uuid` through
- * a Lamb export (`export.post_fields`) and back (`restore.post`).
+ * The feed reader carries a feed item's `feed_locked`, `feed_name` and
+ * `feeditem_uuid` through a Lamb export (`export.post_fields`) and back
+ * (`restore.post`).
  *
  * @group module-network
  */
@@ -56,7 +57,7 @@ class NetworkExportRestoreTest extends TestCase
         $this->assertContains('Lamb\Network\restore_fields', callbacks('restore.post'));
     }
 
-    public function testTheManifestEntryIsByteForByteWhatCoreUsedToWrite(): void
+    public function testTheManifestEntryKeepsEveryValueCoreUsedToWrite(): void
     {
         $bean = R::dispense('post');
         $bean->body = 'Mine now.';
@@ -78,14 +79,17 @@ class NetworkExportRestoreTest extends TestCase
         $entry = manifest_post_entry($posts[0], 'posts/2026/07/taken-over.md');
         $own = manifest_post_entry($posts[1], 'posts/2026/07/2.md');
 
+        // The same keys and values as before the module owned feed_locked; only
+        // feed_locked moved, from before post_version to the module fields.
         $this->assertSame(
             '{"path":"posts/2026/07/taken-over.md","id":' . $id . ',"slug":"taken-over",'
             . '"created":"2026-07-14 09:30:00","updated":"2026-07-15 11:00:00","draft":false,'
-            . '"deleted":false,"deleted_at":null,"feed_locked":true,"post_version":3,'
+            . '"deleted":false,"deleted_at":null,"post_version":3,"feed_locked":true,'
             . '"feed_name":"example","feeditem_uuid":"abc123","source_url":"https://example.test/post"}',
             json_encode($entry, JSON_UNESCAPED_SLASHES)
         );
-        // The author's own post keeps both keys, null, as before.
+        // The author's own post keeps every key, as before.
+        $this->assertFalse($own['feed_locked']);
         $this->assertArrayHasKey('feed_name', $own);
         $this->assertNull($own['feed_name']);
         $this->assertNull($own['feeditem_uuid']);
@@ -110,6 +114,7 @@ class NetworkExportRestoreTest extends TestCase
 
         $this->assertNull(R::load('post', $bean->id)->feed_name);
         $this->assertNull(R::load('post', $bean->id)->feeditem_uuid);
+        $this->assertSame(0, (int) R::load('post', $bean->id)->feed_locked);
     }
 
     public function testARestoreStoresOnlyStringsAndNullForTheFeedColumns(): void
@@ -120,8 +125,11 @@ class NetworkExportRestoreTest extends TestCase
         $this->assertNull($bean->feed_name);
         $this->assertNull($bean->feeditem_uuid);
 
-        \Lamb\Network\restore_fields($bean, ['feed_name' => 'example', 'feeditem_uuid' => 'abc123']);
+        $this->assertSame(0, $bean->feed_locked, 'an entry without feed_locked, as from an older archive, is unlocked');
+
+        \Lamb\Network\restore_fields($bean, ['feed_name' => 'example', 'feeditem_uuid' => 'abc123', 'feed_locked' => true]);
         $this->assertSame('example', $bean->feed_name);
         $this->assertSame('abc123', $bean->feeditem_uuid);
+        $this->assertSame(1, $bean->feed_locked);
     }
 }

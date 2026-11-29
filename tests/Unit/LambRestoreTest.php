@@ -605,10 +605,9 @@ class LambRestoreTest extends TestCase
             'draft'         => false,
             'deleted'       => false,
             'deleted_at'    => null,
-            'feed_locked'   => false,
             'version'       => 3,
             'source_url'    => null,
-            'module_fields' => ['feed_name' => null, 'feeditem_uuid' => null],
+            'module_fields' => ['feed_locked' => false, 'feed_name' => null, 'feeditem_uuid' => null],
         ];
     }
 
@@ -648,9 +647,8 @@ class LambRestoreTest extends TestCase
                 'id'            => 6,
                 'slug'          => 'taken-over',
                 'body'          => "---\ntitle: Taken over\nslug: taken-over\n---\n\nMy words now.\n",
-                'module_fields' => ['feed_name' => 'example', 'feeditem_uuid' => 'abc123'],
+                'module_fields' => ['feed_locked' => true, 'feed_name' => 'example', 'feeditem_uuid' => 'abc123'],
                 'source_url'    => 'https://example.test/post',
-                'feed_locked'   => true,
             ]),
         ];
     }
@@ -779,7 +777,9 @@ class LambRestoreTest extends TestCase
         $taken_over = R::findOne('post', ' slug = ? ', ['taken-over']);
         $this->assertNotNull($taken_over);
         $this->assertSame('https://example.test/post', $taken_over->source_url);
-        $this->assertNotContains('feeditem_uuid', array_column(R::getAll('PRAGMA table_info(post)'), 'name'));
+        $columns = array_column(R::getAll('PRAGMA table_info(post)'), 'name');
+        $this->assertNotContains('feeditem_uuid', $columns);
+        $this->assertNotContains('feed_locked', $columns);
     }
 
     /**
@@ -793,7 +793,7 @@ class LambRestoreTest extends TestCase
         ensure_schema();
         $this->importArchive($this->buildArchive());
         $posts = $this->samplePosts();
-        $posts[5]['module_fields'] = ['feed_name' => null, 'feeditem_uuid' => null];
+        $posts[5]['module_fields'] = ['feed_locked' => false, 'feed_name' => null, 'feeditem_uuid' => null];
         $archive = $this->buildArchive($posts, name: 'cleared.zip');
 
         \Lamb\Hooks\reset('db.schema');

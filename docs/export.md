@@ -49,8 +49,8 @@ The filename comes from the post's slug. A post with no slug is named after its 
       "draft": false,
       "deleted": false,
       "deleted_at": null,
-      "feed_locked": false,
       "post_version": 3,
+      "feed_locked": false,
       "feed_name": null,
       "feeditem_uuid": null,
       "source_url": null
@@ -70,10 +70,12 @@ Each entry in `posts` points at a file in the archive and records the things a M
 | `created` / `updated` | Local timestamps, `Y-m-d H:i:s`. A `created` date in the future means the post is [scheduled]({{ site.baseurl }}{% link scheduling.md %}). |
 | `draft` | `true` for an unpublished [draft]({{ site.baseurl }}{% link drafts.md %}). |
 | `deleted` / `deleted_at` | `true` and a timestamp for a post in the [trash]({{ site.baseurl }}{% link trash.md %}). |
-| `feed_locked` | `true` when you have edited a feed-sourced post through the edit form, which stops later crawls of that [feed]({{ site.baseurl }}{% link cross-posting.md %}) overwriting your version. |
 | `post_version` | Which revision of Lamb's post pipeline last rendered the post. |
-| `feed_name`, `feeditem_uuid`, `source_url` | Set when the post came from a subscribed feed rather than being written locally. Locally authored posts have `null` in all three. `feed_name` and `feeditem_uuid` come from the [feed reader]({{ site.baseurl }}{% link cross-posting.md %}): a site that has removed it (`src/modules/network/`) leaves both fields out, and restoring an archive there does not change them. |
+| `feed_locked` | `true` when you have edited a feed-sourced post through the edit form, which stops later crawls of that [feed]({{ site.baseurl }}{% link cross-posting.md %}) overwriting your version. |
+| `feed_name`, `feeditem_uuid`, `source_url` | Set when the post came from a subscribed feed rather than being written locally. Locally authored posts have `null` in all three. |
 | `site.url` (in the top-level `site` block, not per-post) | The origin the [Lamb importer]({{ site.baseurl }}{% link lamb-import.md %}) uses to namespace restored post ids, so archives from two different sites never collide on id. |
+
+`feed_locked`, `feed_name` and `feeditem_uuid` come from the [feed reader]({{ site.baseurl }}{% link cross-posting.md %}): a site that has removed it (`src/modules/network/`) leaves these three fields out, and restoring an archive there does not change them.
 
 Deliberately absent: titles and bodies (they live in the Markdown file, so there is only ever one source of truth for your content) and preview tokens (they are access credentials for unpublished posts, and an export is a file you may pass around).
 
