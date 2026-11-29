@@ -72,7 +72,7 @@ Each entry in `posts` points at a file in the archive and records the things a M
 | `deleted` / `deleted_at` | `true` and a timestamp for a post in the [trash]({{ site.baseurl }}{% link trash.md %}). |
 | `feed_locked` | `true` when you have edited a feed-sourced post through the edit form, which stops later crawls of that [feed]({{ site.baseurl }}{% link feeds.md %}) overwriting your version. |
 | `post_version` | Which revision of Lamb's post pipeline last rendered the post. |
-| `feed_name`, `feeditem_uuid`, `source_url` | Set when the post came from a subscribed feed rather than being written locally. Locally authored posts have `null` in all three. |
+| `feed_name`, `feeditem_uuid`, `source_url` | Set when the post came from a subscribed feed rather than being written locally. Locally authored posts have `null` in all three. `feed_name` and `feeditem_uuid` come from the [feed reader]({{ site.baseurl }}{% link feeds.md %}): a site that has removed it (`src/modules/network/`) leaves both fields out, and restoring an archive there does not change them. |
 | `site.url` (in the top-level `site` block, not per-post) | The origin the [Lamb importer]({{ site.baseurl }}{% link lamb-import.md %}) uses to namespace restored post ids, so archives from two different sites never collide on id. |
 
 Deliberately absent: titles and bodies (they live in the Markdown file, so there is only ever one source of truth for your content) and preview tokens (they are access credentials for unpublished posts, and an export is a file you may pass around).

@@ -44,11 +44,9 @@ function export_basename(string $date): string
  * that grant access to an unpublished post, and an export is a file the author
  * hands around. They must never travel with the content.
  *
- * Properties are read off the bean rather than named in SQL because a column
- * may be missing: the feed reader module declares `feed_name` and
- * `feeditem_uuid`, so a site that has never run it has neither, and naming
- * them in a SELECT would error. A missing column reads as null, so the entry
- * keeps its keys either way.
+ * A module adds its own post columns through the `export.post_fields` filter
+ * (module_fields()), which lands under `module_fields`; core names none of
+ * them, so a site without the module exports none.
  *
  * @return list<array<string, mixed>> Posts oldest-first.
  */
@@ -70,13 +68,34 @@ function collect_posts(): array
             // leaves it alone. Losing it means the feed reclaims the post.
             'feed_locked'    => (bool) $bean->feed_locked,
             'version'        => $bean->version === null ? null : (int) $bean->version,
-            'feed_name'      => $bean->feed_name === null ? null : (string) $bean->feed_name,
-            'feeditem_uuid'  => $bean->feeditem_uuid === null ? null : (string) $bean->feeditem_uuid,
             'source_url'     => $bean->source_url === null ? null : (string) $bean->source_url,
+            'module_fields'  => module_fields($bean),
         ];
     }
 
     return $posts;
+}
+
+/**
+ * The fields modules add to a post's manifest entry, through the
+ * `export.post_fields` filter (field => scalar or null).
+ *
+ * Not fired safely: a callback that throws fails the export rather than writing
+ * a backup that silently lacks the module's fields. manifest_post_entry() drops
+ * a field that is not safe to write.
+ *
+ * @param \RedBeanPHP\OODBBean $bean The post.
+ * @return array<string, mixed> Field => value.
+ * @throws \UnexpectedValueException When a callback returns something other than an array.
+ */
+function module_fields(\RedBeanPHP\OODBBean $bean): array
+{
+    $fields = \Lamb\Hooks\apply_filters('export.post_fields', [], $bean);
+    if (!is_array($fields)) {
+        throw new \UnexpectedValueException('export.post_fields must return an array of fields.');
+    }
+
+    return $fields;
 }
 
 /**
@@ -200,19 +219,23 @@ function asset_source_path(string $assets_root, string $relative): ?string
  * Deliberately carries no title and no body: those live in the `.md` file at
  * `path`, and duplicating them here would create two sources of truth that can
  * drift. What is recorded instead is the state the front matter cannot express
- * — the row's identity, timestamps, draft/deleted/feed-locked flags and feed
- * provenance.
+ * — the row's identity, timestamps, draft/deleted/feed-locked flags — and
+ * the fields modules add (`module_fields`, such as the feed reader's feed
+ * provenance).
  *
  * The field list is an explicit allowlist so a future column added to the post
  * bean cannot start appearing in exports (and leaking, in the case of another
- * token-like field) just by existing.
+ * token-like field) just by existing. A module field goes in only under a safe
+ * name core does not use, with a scalar or null value. Module fields sit
+ * between `post_version` and `source_url`, where the feed reader's fields sat
+ * when core wrote them, so its exports stay byte for byte the same.
  *
  * @param array<string, mixed> $post
  * @return array<string, mixed>
  */
 function manifest_post_entry(array $post, string $path): array
 {
-    return [
+    $entry = [
         'path'          => $path,
         'id'            => (int) ($post['id'] ?? 0),
         'slug'          => (string) ($post['slug'] ?? ''),
@@ -223,11 +246,30 @@ function manifest_post_entry(array $post, string $path): array
         'deleted_at'    => $post['deleted_at'] ?? null,
         'feed_locked'   => (bool) ($post['feed_locked'] ?? false),
         'post_version'  => $post['version'] ?? null,
-        'feed_name'     => $post['feed_name'] ?? null,
-        'feeditem_uuid' => $post['feeditem_uuid'] ?? null,
-        'source_url'    => $post['source_url'] ?? null,
     ];
+    $module_fields = $post['module_fields'] ?? [];
+    foreach (is_array($module_fields) ? $module_fields : [] as $name => $value) {
+        $safe = !in_array($name, MANIFEST_CORE_KEYS, true)
+            && \Lamb\Bootstrap\is_module_identifier($name)
+            && ($value === null || is_scalar($value));
+        if (!$safe) {
+            error_log(sprintf('export.post_fields: skipped field %s.', var_export($name, true)));
+            continue;
+        }
+        $entry[$name] = $value;
+    }
+    $entry['source_url'] = $post['source_url'] ?? null;
+
+    return $entry;
 }
+
+/**
+ * The keys core writes in a manifest post entry, which a module field cannot take.
+ */
+const MANIFEST_CORE_KEYS = [
+    'path', 'id', 'slug', 'created', 'updated', 'draft', 'deleted', 'deleted_at',
+    'feed_locked', 'post_version', 'source_url', 'import_uuid', 'body', 'title',
+];
 
 /**
  * Assembles the manifest document.

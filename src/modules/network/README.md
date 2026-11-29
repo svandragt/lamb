@@ -21,10 +21,12 @@ the author's own post lives here, behind hooks core fires:
 | `post.attribution` | `attribution()` | "Via <feed>" under the post, linking the item, or the feed URL from `[feeds]` |
 | `post.notifiable`, `post.notifiable_sql` | `notifiable()`, `notifiable_sql()` | A feed item sends no webmentions and pings no WebSub hub |
 | `post.saving` | `lock_on_author_edit()` | A save with `author_edit` (the edit form) sets `feed_locked`, so crawls stop re-syncing it |
+| `export.post_fields`, `restore.post` | `export_fields()`, `restore_fields()` | A Lamb export carries `feed_name` and `feeditem_uuid` (null for the author's own posts), and a restore writes them back; core keeps `feed_locked` |
 
 Without the module, feed items left in the table are ordinary posts: no "Via"
 line (the body still opens with "Originally written on …"), and an edit no
-longer locks anything, since no crawl runs. Core still keeps them out of
+longer locks anything, since no crawl runs, and a Lamb export leaves out
+their `feed_name` and `feeditem_uuid` (a restore leaves those columns alone). Core still keeps them out of
 Webmention and WebSub through `Lamb\THIRD_PARTY_MARKER_COLUMNS`, which names
 `feed_name` and applies only while no loaded module declares that column
 (DECISIONS.md, 2026-11-29).
