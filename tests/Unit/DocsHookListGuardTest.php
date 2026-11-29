@@ -5,27 +5,29 @@ namespace Tests\Unit;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The hooks core fires are listed twice: in the src/hooks.php docblock, which is the
- * reference, and in docs/writing-modules.md, for module authors. These tests fail when
- * the two lists drift, and when the docblock names a hook core no longer mentions.
+ * The hooks core fires are listed twice: under "Hooks fired by core" in
+ * src/modules/README.md, which is the reference, and in docs/writing-modules.md, for
+ * module authors. These tests fail when the two lists drift, and when the reference
+ * names a hook core no longer mentions.
  */
 class DocsHookListGuardTest extends TestCase
 {
     /**
-     * The docblock's "Hooks fired by core" entries, hook name => action|filter.
+     * The README's "Hooks fired by core" entries, hook name => action|filter.
      *
      * @return array<string, string>
      */
-    private function docblockHooks(): array
+    private function referenceHooks(): array
     {
-        $source = (string) file_get_contents(dirname(__DIR__, 2) . '/src/hooks.php');
-        preg_match('~^/\*\*.*?\*/~ms', $source, $docblock);
-        [, $list] = explode('Hooks fired by core:', $docblock[0] ?? '', 2) + [1 => ''];
-        preg_match_all('/^ \*  - ([a-z_., ]+?) \((action|filter)\b/m', $list, $entries, PREG_SET_ORDER);
+        $source = (string) file_get_contents(dirname(__DIR__, 2) . '/src/modules/README.md');
+        [, $list] = explode("\n## Hooks fired by core\n", $source, 2) + [1 => ''];
+        $list = preg_split('/^## /m', $list)[0];
+        preg_match_all('/^- ((?:`[a-z_.]+`(?:, )?)+) \((action|filter)\b/m', $list, $entries, PREG_SET_ORDER);
 
         $hooks = [];
         foreach ($entries as [, $names, $kind]) {
-            foreach (preg_split('/\s*,\s*/', $names) as $name) {
+            preg_match_all('/`([a-z_.]+)`/', $names, $found);
+            foreach ($found[1] as $name) {
                 $hooks[$name] = $kind;
             }
         }
@@ -44,11 +46,11 @@ class DocsHookListGuardTest extends TestCase
         }
         ksort($listed);
 
-        $this->assertNotEmpty($this->docblockHooks(), 'the src/hooks.php docblock lists no hooks');
+        $this->assertNotEmpty($this->referenceHooks(), 'src/modules/README.md lists no hooks');
         $this->assertSame(
-            $this->docblockHooks(),
+            $this->referenceHooks(),
             $listed,
-            'docs/writing-modules.md "Hooks Lamb fires" must list the hooks in the src/hooks.php docblock, with the same kind'
+            'docs/writing-modules.md "Hooks Lamb fires" must list the hooks in src/modules/README.md, with the same kind'
         );
     }
 
@@ -64,12 +66,12 @@ class DocsHookListGuardTest extends TestCase
         }
         $core .= file_get_contents(dirname(__DIR__, 2) . '/bin/lamb');
 
-        $this->assertNotEmpty($this->docblockHooks(), 'the src/hooks.php docblock lists no hooks');
+        $this->assertNotEmpty($this->referenceHooks(), 'src/modules/README.md lists no hooks');
         $unfired = array_values(array_filter(
-            array_keys($this->docblockHooks()),
+            array_keys($this->referenceHooks()),
             static fn(string $hook): bool => !str_contains($core, "'$hook'")
         ));
 
-        $this->assertSame([], $unfired, 'the src/hooks.php docblock lists hooks no core file fires');
+        $this->assertSame([], $unfired, 'src/modules/README.md lists hooks no core file fires');
     }
 }

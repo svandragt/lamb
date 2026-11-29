@@ -34,11 +34,11 @@ return static function (): void {
 };
 ```
 
-The hooks core fires are listed in the `src/hooks.php` docblock. The user
-guide, `docs/writing-modules.md`, lists them again for module authors:
-`DocsHookListGuardTest` fails when its table and the docblock name different
+The hooks core fires are listed under [Hooks fired by core](#hooks-fired-by-core).
+The user guide, `docs/writing-modules.md`, lists them again for module authors:
+`DocsHookListGuardTest` fails when its table and that list name different
 hooks or give one a different kind, so a new hook needs both an entry in the
-docblock and a row in that table, with the same kind (action or filter). Before 1.0 a hook may change
+list and a row in that table, with the same kind (action or filter). Before 1.0 a hook may change
 without a deprecation cycle, but each change gets a breaking changelog
 fragment (AGENTS.md, Deprecations).
 
@@ -219,3 +219,93 @@ author keeps a personal module in their clone without it showing in
 `git status` (and its tests in `tests/Unit/Personal/`). A module Lamb ships
 needs a `!src/modules/<name>/` line there. `docs/personal-modules.md` is the
 user page, and `docs/writing-modules.md` the user guide to writing a module.
+
+## Hooks fired by core
+
+- `post.saving` (action, OODBBean $bean, array $context) — inside the save's
+  transaction, before the first store; set fields written with the row.
+  finalize_slug() may still change the slug and body after it. $context is
+  Post\save()'s: `notify` for a save that announces the post, `author_edit`
+  for one the author made through the edit form.
+- `post.trashing`, `post.restoring` (action, int $post_id) — inside the trash
+  or restore transaction, after the row is stored.
+  These three are NOT fired safely: a callback that throws rolls the write
+  back, and the caller sees a failed write (RedException\SQL). They run
+  while the database write lock is held: keep them short, no network I/O.
+- `post.created`, `post.updated`, `post.published` (action, OODBBean $bean)
+- `post.notifiable` (filter, bool $notifiable, OODBBean $post) — whether a
+  post that is not a draft may notify others (Webmention, WebSub); return
+  false for someone else's content (the feed reader's feed items). Read by
+  Lamb\is_notifiable(). The bean may carry only some columns, so add the
+  same rule to post.notifiable_sql. A callback that throws is logged and
+  the post is not notified; the save itself goes ahead.
+- `post.notifiable_sql` (filter, list<string> $conditions, called with []) —
+  post.notifiable as SQL conditions without bound parameters, ANDed by
+  Lamb\notifiable_clause(). Name a column only while the table has it.
+  Not fired safely: a callback that throws fails the query (the WebSub
+  and Webmention cron steps log it), so nothing is notified.
+- `post.attribution` (filter, string $html, OODBBean $bean, called with '') —
+  escaped HTML crediting the post's source, which Theme\attribution() prints
+  (the feed reader's "Via <feed>"). Fired safely.
+- `routes.register` (action, $action, $lookup, $sublookup) — call
+  Route\register_route() here to add routes.
+- `http.link_headers` (filter, list<string> $links) — `Link:` header values.
+- `theme.head` (action) — fired inside each theme's <head> with
+  do_action_safely(); echo extra tags (the micropub module's discovery link).
+- `theme.after_content` (action) — fired after the main content in each theme
+  with render_safely(); echo what follows it (Webmention's received mentions).
+- `theme.after_home_post` (action, OODBBean $home_post) — fired by the base
+  theme's home part right after the post slugged `home` (first page only)
+  with render_safely(); echo what follows it.
+- `content.timestamp` (filter, int $timestamp) — the newest content change, for
+  the anonymous pages' ETag/Last-Modified; return a later one when a module's
+  own content changed. Fired safely; a lower value is ignored.
+- `theme.after_entry_content` (action, OODBBean $bean) — fired after each
+  post's e-content in each theme's post list with render_safely(); echo
+  what follows the post body (Micropub's "Also on" syndication links).
+- `theme.part_dirs` (filter, list<string> $dirs, called with []) — directories
+  laid out like a theme (`<dir>/parts/<name>.php`) that Theme\part() searches
+  after the active and base themes, so a module ships its own templates and
+  a theme overrides one by shipping a part of the same name. Fired safely.
+- `admin.toolbar_links` (filter, list<string> $links) — escaped HTML links for
+  the logged-in admin toolbar.
+- `feed.hubs` (filter, list<string> $hubs, array $config) — WebSub hub URLs
+  advertised in the Atom and JSON feeds.
+- `render.code_block` (filter, string $html) — one fenced code block of a post
+  being rendered, as `<pre><code …>…</code></pre>` HTML.
+- `export.post_fields` (filter, array<string, scalar|null> $fields,
+  OODBBean $post, called with []) — a module's own fields for the post's
+  entry in a Lamb export manifest (the feed reader's feed_locked,
+  feed_name and feeditem_uuid). They sit between `post_version` and `source_url`; a
+  field named like a core key, with an unsafe name or a non-scalar, INF or
+  NAN value is
+  logged and skipped. Not fired safely: a callback that throws fails the
+  export.
+- `restore.post` (action, OODBBean $post, array $item) — a Lamb restore
+  (or --replace) applying a manifest entry, after core set its own fields
+  and before the save; write your columns from what export.post_fields
+  exported, clearing them when $item lacks them. $item is untrusted. Not
+  fired safely: a callback that throws stops the restore run before that
+  post is saved, as a failed save does; earlier posts stay restored.
+- `import.sources` (action) — fired by bin/lamb only; call
+  Import\register_source() here to add a `bin/lamb import` source.
+- `db.schema` (filter, called with []) — return only your own tables or columns,
+  table => [column => TEXT|INTEGER|REAL]; Bootstrap\schema() merges them,
+  core's columns win. Modules load before the database is opened, so a
+  module must not touch it at load.
+- `db.post_indexes` (filter, called with []) — return index name => post column.
+- `data.migrate` (filter, list<string> $lines, bool $dry_run) — a module's data
+  migrations; return one report line per step. Not fired safely: a
+  migration that throws fails the run.
+- `settings.data` (filter, array $data) — the /settings template data; add
+  keys for a module's panel. Fired safely.
+- `settings.fields` (filter, array<string, array> $fields) — add your own
+  settings, INI key => declaration (`type` text|checkbox|section, `label`,
+  `help` HTML, `group` fieldset legend, `ini` default text, `placeholder`,
+  `inputmode`, `rows`). They join the default INI, the config shape schema
+  and the /settings form; see Config\module_settings() and
+  [Settings](#settings). Fired safely, on every config read: no I/O.
+- `cron.fetch` (action, callable(string): void $output) — the slow part of a
+  /_cron run (the feed crawl), before the run watermark; fired safely.
+- `cron.run` (action, callable(string): void $output) — work for each /_cron
+  run, after the feeds are crawled; write result lines to $output.

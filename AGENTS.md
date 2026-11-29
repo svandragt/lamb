@@ -522,7 +522,7 @@ After that, `git add` works normally for all files inside the theme.
 
 ### Personal modules
 
-`.gitignore` ignores every directory under `src/modules/` except the shipped modules, which it lists one by one, and `tests/Unit/Personal/` for their tests. A new shipped module needs its own `!src/modules/<name>/` line, or `git add` refuses its files; `PersonalModulesGitignoreGuardTest` fails when a tracked module lacks one. Core fires two hooks for them: `theme.after_home_post` (base `parts/home.php`, after the home post; a theme that ships its own `parts/home.php` must fire it there) and `content.timestamp` (folded into `latest_content_timestamp()`, never lowering it). `docs/personal-modules.md` is the user page, and its child `docs/writing-modules.md` the guide to writing a module. That guide's hook table lists the hooks of the `src/hooks.php` docblock, and `DocsHookListGuardTest` fails when the two name different hooks or kinds, or the docblock names a hook no core file mentions, so a new hook needs a docblock entry and a table row of the same kind.
+`.gitignore` ignores every directory under `src/modules/` except the shipped modules, which it lists one by one, and `tests/Unit/Personal/` for their tests. A new shipped module needs its own `!src/modules/<name>/` line, or `git add` refuses its files; `PersonalModulesGitignoreGuardTest` fails when a tracked module lacks one. Core fires two hooks for them: `theme.after_home_post` (base `parts/home.php`, after the home post; a theme that ships its own `parts/home.php` must fire it there) and `content.timestamp` (folded into `latest_content_timestamp()`, never lowering it). `docs/personal-modules.md` is the user page, and its child `docs/writing-modules.md` the guide to writing a module. That guide's hook table lists the hooks of the "Hooks fired by core" list in `src/modules/README.md`, and `DocsHookListGuardTest` fails when the two name different hooks or kinds, or that list names a hook no core file mentions, so a new hook needs a list entry and a table row of the same kind.
 
 ### Minimal new theme checklist
 
@@ -800,8 +800,8 @@ renamed, removed, fired at a different point or given different arguments,
 and the registration functions in `src/hooks.php` may change, without a
 deprecation cycle. Each such change gets its own `changelog.d/` fragment that
 opens with "Breaking for modules:" and tells module authors what to change,
-and updates the `src/hooks.php` docblock and the hook table in
-`docs/writing-modules.md` together (`DocsHookListGuardTest`). Adding a hook is
+and updates the "Hooks fired by core" list in `src/modules/README.md` and the
+hook table in `docs/writing-modules.md` together (`DocsHookListGuardTest`). Adding a hook is
 not breaking. `DECISIONS.md` (2026-11-29) has the reasons.
 
 When adding a deprecation:

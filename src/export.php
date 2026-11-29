@@ -215,7 +215,7 @@ function asset_source_path(string $assets_root, string $relative): ?string
  * Deliberately carries no title and no body: those live in the `.md` file at
  * `path`, and duplicating them here would create two sources of truth that can
  * drift. What is recorded instead is the state the front matter cannot express
- * — the row's identity, timestamps, draft/deleted/feed-locked flags — and
+ * — the row's identity, timestamps, draft/deleted flags — and
  * the fields modules add (`module_fields`, such as the feed reader's feed
  * provenance).
  *
@@ -223,8 +223,9 @@ function asset_source_path(string $assets_root, string $relative): ?string
  * bean cannot start appearing in exports (and leaking, in the case of another
  * token-like field) just by existing. A module field goes in only under a safe
  * name core does not use, with a scalar (not INF or NAN) or null value. Module fields sit
- * between `post_version` and `source_url`, where the feed reader's fields sat
- * when core wrote them, so its exports keep their order (DECISIONS.md, 2026-11-29).
+ * between `post_version` and `source_url`, where `feed_name` and `feeditem_uuid`
+ * sat when core wrote them; `feed_locked`, which core wrote before
+ * `post_version`, now follows it (DECISIONS.md, 2026-11-29).
  *
  * @param array<string, mixed> $post
  * @return array<string, mixed>

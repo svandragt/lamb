@@ -86,8 +86,8 @@ class ExportRestoreHooksTest extends TestCase
 
     public function testModuleFieldsSitBetweenThePostVersionAndTheSourceUrl(): void
     {
-        // Where the feed reader's fields always sat, so an export with it loaded
-        // is byte for byte what it was when core wrote them.
+        // Where feed_name and feeditem_uuid sat when core wrote them. feed_locked,
+        // which core wrote before post_version, now follows it with them.
         $entry = manifest_post_entry(
             $this->post(['module_fields' => ['example_a' => 'a', 'example_b' => null]]),
             'posts/2026/07/hello.md'
