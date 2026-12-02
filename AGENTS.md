@@ -583,6 +583,11 @@ Parts you rarely need to override: `edit.php`, `login.php`, `settings.php`, `404
 
 ## Coding Standards
 
+- Lamb follows PSR-12 as `phpcs.xml` configures it, not the Human Made
+  HM-Minimum standard. Where the `human-made-standards:php-standards` skill
+  differs, follow the existing files in `src/`: they use plain file names such
+  as `post.php`, not `class-*.php` or `namespace.php`, and no namespace has a
+  `bootstrap()` function.
 - **PSR-12** with PHPCompatibility checks for PHP 8.4-8.6 (`testVersion` in `phpcs.xml`).
   PHPCompatibility 9.3 only knows PHP up to 8.0, so `composer.json` pins
   `10.0.0-alpha3@alpha` (needs phpcs 4). Drop the `@alpha` flag and the exact pin
