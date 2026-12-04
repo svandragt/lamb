@@ -4,7 +4,7 @@
     "@mozilla/readability": "^0.6.0",
     "@playwright/test": "^1.65.1",
     "@types/jsdom": "^30.0.0",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "jsdom": "^31.0.1"
   },
   "scripts": {
