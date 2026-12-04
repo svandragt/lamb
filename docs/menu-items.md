@@ -21,7 +21,7 @@ Links can also point to external resources.
 
 ## Footer items
 
-The 2026 theme also supports footer links for secondary navigation, rendered in the page footer. Add them to the **Footer links** box in the same format as menu links, but footer links do **not** hide matching posts from the timeline.
+The 2026 theme also supports footer links for secondary navigation, rendered in the page footer. Add them to the **Footer links** box in the same format as menu links. A footer link to a slug (`/privacy`) hides the matching post from the timeline and the feeds, the same as a menu link.
 
 ```
 Privacy = /privacy

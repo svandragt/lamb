@@ -419,7 +419,7 @@ index.php
 | `$bean->feeditem_uuid` | MD5 dedup key (only for feed items) |
 | `$bean->import_uuid` | MD5 dedup key for posts brought in by an importer (WordPress, Known, lamb export) |
 | `$bean->source_url` | Permalink of the original feed item (only for feed items; `Theme\attribution()` links it through the feed reader) |
-| `$bean->is_menu_item` | Truthy if the post is pinned as a menu item |
+| `$bean->is_menu_item` | Truthy if the post is pinned as a menu or footer item |
 
 **`$data['pagination']`** shape (when present):
 
@@ -467,7 +467,7 @@ Additional helper from `Lamb\Config`:
 
 | Function | Returns | Description |
 |----------|---------|-------------|
-| `is_menu_item($slugOrId)` | `bool` | True if the value matches a configured menu-item slug/id — use to hide menu posts from feed lists |
+| `is_menu_item($slugOrId)` | `bool` | True if the value matches a configured menu or footer item slug/id — use to hide those posts from feed lists |
 
 ### Constants available in parts
 
