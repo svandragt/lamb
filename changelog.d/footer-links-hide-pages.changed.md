@@ -1,0 +1,1 @@
+- A post linked from the footer links by its slug is now hidden from the timeline and the feeds, the same as a post linked from the menu links. A footer link to an ordinary post removes that post from both.

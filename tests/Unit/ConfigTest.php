@@ -55,6 +55,33 @@ class ConfigTest extends TestCase
         $config = $original_config;
     }
 
+    public function testGetMenuSlugsIncludesFooterItems(): void
+    {
+        global $config;
+        $original_config = $config;
+
+        $config['menu_items'] = ['About' => '/about', 'Legal' => '/terms'];
+        $config['footer_items'] = [
+            'Legal' => '/legal',
+            'Now' => '/now',
+            'Privacy' => 'privacy',
+            'Source' => 'https://github.com/svandragt/lamb',
+            'About' => '/about',
+        ];
+
+        $slugs = get_menu_slugs();
+
+        $this->assertContains('now', $slugs);
+        $this->assertContains('privacy', $slugs);
+        $this->assertContains('terms', $slugs, 'A footer label equal to a menu label must not drop the menu slug.');
+        $this->assertContains('legal', $slugs);
+        $this->assertNotContains('https://github.com/svandragt/lamb', $slugs);
+        $this->assertSame(1, count(array_keys($slugs, 'about', true)));
+        $this->assertTrue(is_menu_item('now'));
+
+        $config = $original_config;
+    }
+
     // is_menu_item
 
     public function testIsMenuItemReturnsTrueForConfiguredSlug(): void

@@ -88,7 +88,8 @@ Home = /
 Feed = /feed
 
 [footer_items]
-;; Add <label>=<url> entries here for the site footer. Same format as [menu_items].
+;; Add <label>=<url> entries here for the site footer. Same format as [menu_items],
+;; including that a slug hides its post from the timeline and the feeds.
 ;; Useful for secondary navigation: privacy policy, colophon, social links, etc.
 ;Privacy = /privacy
 
@@ -1309,7 +1310,7 @@ function ini_line(string $key, string $value): string
 }
 
 /**
- * Retrieves a list of slugs derived from menu items that should be excluded from the timeline.
+ * Retrieves a list of slugs derived from menu and footer items that should be excluded from the timeline.
  *
  * @return list<string> An array of slugs to exclude.
  */
@@ -1317,10 +1318,10 @@ function get_menu_slugs(): array
 {
     global $config;
 
-    $menu_items = $config['menu_items'] ?? [];
+    $items = [...array_values($config['menu_items'] ?? []), ...array_values($config['footer_items'] ?? [])];
     $slugs = [];
 
-    foreach ($menu_items as $value) {
+    foreach ($items as $value) {
         // "The home link must never match slugs."
         if ($value === '/') {
             continue;
