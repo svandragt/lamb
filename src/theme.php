@@ -366,7 +366,7 @@ function attribution(OODBBean $bean): string
 
 /**
  * Returns true when a post-list row should be hidden for being a menu page —
- * a post pinned in [menu_items] or [footer_items] and reachable from the nav instead of the
+ * a post pinned in [menu_items] or [footer_items] and reachable from the nav or footer instead of the
  * chronological stream.
  *
  * Public listings already exclude menu pages in SQL (public_posts_clause());
