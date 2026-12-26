@@ -109,6 +109,17 @@ class HighlightTest extends TestCase
         $this->assertStringContainsString('<p>outside</p>', $bean->transformed);
     }
 
+    public function testCiplangIndentationSurvivesMarkdownLineEndings(): void
+    {
+        foreach (["\r", "\r\n", "\n"] as $newline) {
+            $bean = R::dispense('post');
+            $bean->body = implode($newline, ['```cip', "test 'tabs'", "\tassert true", '```']);
+            parse_bean($bean);
+
+            $this->assertSame("test 'tabs'\n\tassert true", rtrim(html_entity_decode(strip_tags($bean->transformed))));
+        }
+    }
+
     public function testEntitiesAreNotDoubleEscaped(): void
     {
         $html = '<pre><code class="language-php">&lt;?php echo 1 &amp;&amp; 2;</code></pre>';

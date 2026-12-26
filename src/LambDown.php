@@ -85,7 +85,7 @@ class LambDown extends Parsedown
     private static function protectCiplangTabs(string $text, string $tab): string
     {
         // Keep the tabs in the first pass so Parsedown decides list and quote boundaries.
-        $lines = explode("\n", $text);
+        $lines = explode("\n", str_replace(["\r\n", "\r"], "\n", $text));
         $marked = $lines;
         foreach ($lines as $index => $line) {
             if (str_contains($line, "\t") && !preg_match('/^[ >\t]*(?:`{3,}|~{3,})/', $line)) {
