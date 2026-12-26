@@ -1,0 +1,1 @@
+- Lamb highlights Ciplang code blocks labelled `cip` or `ciplang` and preserves tabs for indentation.
