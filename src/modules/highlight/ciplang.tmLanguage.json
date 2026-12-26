@@ -1,0 +1,12 @@
+{
+    "name": "Ciplang",
+    "scopeName": "source.ciplang",
+    "patterns": [
+        { "name": "comment.line.number-sign.ciplang", "match": "#.*$" },
+        { "name": "string.quoted.single.ciplang", "match": "'(?:''|[^'\\n])*'" },
+        { "name": "constant.language.ciplang", "match": "\\b(?:true|false|none)\\b" },
+        { "name": "keyword.control.ciplang", "match": "\\b(?:action|and|assert|case|else|error|for|function|if|import|in|is|match|move|not|or|output|own|public|range|resource|return|returns|self|test|try|type|unit|using|where|while|with)\\b" },
+        { "name": "constant.numeric.ciplang", "match": "\\b[0-9]+(?:\\.[0-9]+)?%?" },
+        { "name": "keyword.operator.ciplang", "match": "!=|<=|>=|==|//|\\.\\.|[-+*/%=<>]" }
+    ]
+}

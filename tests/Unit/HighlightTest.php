@@ -39,6 +39,87 @@ class HighlightTest extends TestCase
         $this->assertStringContainsString('<span', $result);
     }
 
+    public function testCiplangFencesHighlightTheSameCode(): void
+    {
+        $code = "test 'O''Brien #1' # example\n\tassert 2 > 1";
+        $blocks = [];
+        foreach (['cip', 'ciplang'] as $language) {
+            $bean = R::dispense('post');
+            $bean->body = "```$language\n$code\n```";
+            parse_bean($bean);
+            $blocks[] = $bean->transformed;
+        }
+
+        $this->assertSame($blocks[0], $blocks[1]);
+        $this->assertSame($code, rtrim(html_entity_decode(strip_tags($blocks[0]))));
+        $colours = [];
+        foreach (['test', "'O''Brien #1'", '# example', '2', '>'] as $token) {
+            $this->assertSame(1, preg_match(
+                '/<span [^>]*style="color: (#[a-f0-9]+)[^"]+"[^>]*>' . preg_quote($token, '/') . '\n?<\/span>/',
+                html_entity_decode($blocks[0]),
+                $match
+            ));
+            $colours[$token] = $match[1];
+        }
+        $this->assertNotSame($colours["'O''Brien #1'"], $colours['# example']);
+    }
+
+    public function testOnlyCiplangPreservesTabsInMixedFences(): void
+    {
+        $bean = R::dispense('post');
+        $bean->body = "```unknown\n\tplain\n```\n\n~~~cip\n\tassert true\n~~~";
+        parse_bean($bean);
+
+        $text = strip_tags($bean->transformed);
+        $this->assertStringContainsString('    plain', $text);
+        $this->assertStringContainsString("\tassert true", $text);
+    }
+
+    public function testCiplangTabsInQuotesAndAfterIndentedCode(): void
+    {
+        $bean = R::dispense('post');
+        $bean->body = "Example\n\n    ```\n\n```cip\n\tassert true\n```\n\n> ```ciplang\n> \tassert false\n> ```";
+        parse_bean($bean);
+
+        $text = strip_tags($bean->transformed);
+        $this->assertStringContainsString("\tassert true", $text);
+        $this->assertStringContainsString("\tassert false", $text);
+    }
+
+    public function testListAndQuoteBoundariesKeepTabsInTheirOwnBlock(): void
+    {
+        $bean = R::dispense('post');
+        $bean->body = "- item\n\n    ```cip\n    \tassert true\n    ```\n\n"
+            . "> ```ciplang\n> \tassert false\n\noutside\n\n\tindented";
+        parse_bean($bean);
+
+        $this->assertStringContainsString("\tassert true", strip_tags($bean->transformed));
+        $this->assertStringContainsString('<pre><code>indented</code></pre>', $bean->transformed);
+    }
+
+    public function testTabsInFenceMarkersRemainMarkdownWhitespace(): void
+    {
+        $bean = R::dispense('post');
+        $bean->body = "```\tcip\n\tassert true\n```\n\n```ciplang\n\tassert false\n\t```\n\noutside";
+        parse_bean($bean);
+
+        $text = strip_tags($bean->transformed);
+        $this->assertStringContainsString("\tassert true", $text);
+        $this->assertStringContainsString("\tassert false", $text);
+        $this->assertStringContainsString('<p>outside</p>', $bean->transformed);
+    }
+
+    public function testCiplangIndentationSurvivesMarkdownLineEndings(): void
+    {
+        foreach (["\r", "\r\n", "\n"] as $newline) {
+            $bean = R::dispense('post');
+            $bean->body = implode($newline, ['```cip', "test 'tabs'", "\tassert true", '```']);
+            parse_bean($bean);
+
+            $this->assertSame("test 'tabs'\n\tassert true", rtrim(html_entity_decode(strip_tags($bean->transformed))));
+        }
+    }
+
     public function testEntitiesAreNotDoubleEscaped(): void
     {
         $html = '<pre><code class="language-php">&lt;?php echo 1 &amp;&amp; 2;</code></pre>';
