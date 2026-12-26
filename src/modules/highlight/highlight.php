@@ -31,7 +31,14 @@ function highlight_code_blocks(string $html): string
         $code = html_entity_decode($matches[2], ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
         try {
-            return (new Phiki())->codeToHtml($code, strtolower($matches[1]), [
+            $language = strtolower($matches[1]);
+            $phiki = new Phiki();
+            if ($language === 'cip' || $language === 'ciplang') {
+                $language = 'ciplang';
+                $phiki->grammar($language, __DIR__ . '/ciplang.tmLanguage.json');
+            }
+
+            return $phiki->codeToHtml($code, $language, [
                 'light' => Theme::GithubLight,
                 'dark'  => Theme::GithubDark,
             ])->toString();

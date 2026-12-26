@@ -19,6 +19,8 @@ Highlighting comes from the highlight module that ships with Lamb (`src/modules/
 
 Lamb uses [Phiki](https://github.com/phikiphp/phiki), which supports over 200 languages via TextMate grammars — including `html`, `css`, `scss`, `javascript`, `python`, `php`, `shell`, `yaml`, `ini`, and `gdscript`.
 
+Use `cip` or `ciplang` for [Ciplang](https://github.com/svandragt/ciplang) examples. Both labels preserve tabs for indentation. To highlight an existing example, save the post again.
+
 Code blocks without a language hint, or with an unrecognised language, are rendered as plain preformatted text.
 
 Posts written before this feature are re-rendered automatically the next time they are viewed.

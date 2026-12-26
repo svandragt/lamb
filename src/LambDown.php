@@ -61,7 +61,13 @@ class LambDown extends Parsedown
      */
     public function text($text)
     {
-        $html = parent::text($text);
+        // Parsedown expands tabs before parsing fences. Ciplang requires them for indentation.
+        if (str_contains($text, "\t") && preg_match('/(?:`{3,}|~{3,})[ \t]*cip(?:lang)?\b/i', $text)) {
+            $tab = bin2hex(random_bytes(16));
+            $html = str_replace($tab, "\t", parent::text(self::protectCiplangTabs($text, $tab)));
+        } else {
+            $html = parent::text($text);
+        }
 
         $this->checkboxStates = [];
         $index = 0;
@@ -74,6 +80,31 @@ class LambDown extends Parsedown
             },
             $html
         ) ?? $html;
+    }
+
+    private static function protectCiplangTabs(string $text, string $tab): string
+    {
+        // Keep the tabs in the first pass so Parsedown decides list and quote boundaries.
+        $lines = explode("\n", $text);
+        $marked = $lines;
+        foreach ($lines as $index => $line) {
+            if (str_contains($line, "\t") && !preg_match('/^[ >\t]*(?:`{3,}|~{3,})/', $line)) {
+                $marked[$index] .= $tab . $index . '_';
+            }
+        }
+        $html = (new Parsedown())->setSafeMode(true)->text(implode("\n", $marked));
+        [, $blocks] = Highlight\extract_code_blocks($html);
+        foreach ($blocks as $block) {
+            if (preg_match('/^<pre><code class="language-cip(?:lang)?">/i', $block)) {
+                preg_match_all('/' . $tab . '(\d+)_/', $block, $matches);
+                foreach ($matches[1] as $number) {
+                    $index = (int) $number;
+                    $lines[$index] = str_replace("\t", $tab, $lines[$index]);
+                }
+            }
+        }
+
+        return implode("\n", $lines);
     }
 
     /**
