@@ -17,6 +17,11 @@ updates:
           - "minor"
           - "patch"
 
+      security:
+        applies-to: security-updates
+        update-types:
+          - minor
+          - patch
   - package-ecosystem: "github-actions" # Keep GitHub Actions up to date
     directory: "/" # Workflow files live under .github/workflows
     schedule:
@@ -27,6 +32,11 @@ updates:
           - "minor"
           - "patch"
 
+      security:
+        applies-to: security-updates
+        update-types:
+          - minor
+          - patch
   - package-ecosystem: "npm" # JS dev dependencies (Playwright, jsdom, etc.)
     directory: "/"
     schedule:
@@ -39,6 +49,11 @@ updates:
           - "minor"
           - "patch"
 
+      security:
+        applies-to: security-updates
+        update-types:
+          - minor
+          - patch
   - package-ecosystem: "docker" # Base images in .docker/
     directories:
       - "/.docker"
@@ -50,6 +65,11 @@ updates:
           - "minor"
           - "patch"
 
+      security:
+        applies-to: security-updates
+        update-types:
+          - minor
+          - patch
   - package-ecosystem: "devcontainers" # .devcontainer/devcontainer.json image
     directory: "/"
     schedule:
@@ -59,3 +79,8 @@ updates:
         update-types:
           - "minor"
           - "patch"
+      security:
+        applies-to: security-updates
+        update-types:
+          - minor
+          - patch
