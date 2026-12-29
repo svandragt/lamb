@@ -1061,6 +1061,7 @@ class MicropubAdapterTest extends TestCase
         $adapter->createCallback($data, []);
         $post = R::findOne('post', ' body = ? ', ['A draft post']);
         $this->assertNotNull($post);
+        $this->assertNotEmpty($post->uuid);
         $this->assertSame(1, (int) $post->draft);
     }
 

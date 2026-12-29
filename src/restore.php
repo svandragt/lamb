@@ -434,11 +434,17 @@ function manifest_items(array $manifest, callable $reader, string $origin): arra
     if (!is_array($posts)) {
         return [];
     }
+    $site_url = \Lamb\Config\normalize_site_url(origin_id($manifest, null) ?: $origin);
     $origin = namespaced_origin($manifest, $origin);
 
     foreach ($posts as $post) {
         if (!is_array($post)) {
             continue;
+        }
+        // Before UUIDs, both feeds used the archive site's permalink, including the original status ID.
+        if (!isset($post['uuid']) && $site_url !== null && (int) ($post['id'] ?? 0) > 0) {
+            $post['uuid'] = Post\new_uuid();
+            $post['legacy_feed_id'] = $site_url . \Lamb\post_path((string) ($post['slug'] ?? ''), (int) $post['id']);
         }
         $path = (string) ($post['path'] ?? '');
         $safe = safe_entry_path($path);
@@ -503,9 +509,37 @@ function import_post(array $item, callable $_downloader, bool $dry_run = false, 
 
     $bean = Post\populate_bean((string) ($item['body'] ?? ''), $bean);
     apply_manifest_state($bean, $item);
+    if (!$bean->id) {
+        restore_identity($bean, $item);
+    }
     Post\save($bean, ['finalize_slug' => true]);
 
     return $bean;
+}
+
+/** @param array<string, mixed> $item */
+function restore_identity(OODBBean $bean, array $item): void
+{
+    $uuid = $item['uuid'] ?? null;
+    if (!is_string($uuid) || !preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/D', $uuid)) {
+        return;
+    }
+    if (\RedBeanPHP\R::getCell('SELECT 1 FROM post WHERE uuid = ?', [$uuid])) {
+        return;
+    }
+    $bean->uuid = $uuid;
+    $legacy = $item['legacy_feed_id'] ?? null;
+    if (!is_string($legacy) || preg_match('/[\x00-\x20\x7f]/', $legacy)) {
+        return;
+    }
+    if (!\Lamb\Http\is_valid_http_url($legacy)) {
+        return;
+    }
+    // The CLI cannot tell which host a local path will use until the site has a configured URL.
+    $path = parse_url($legacy, PHP_URL_PATH);
+    if (!\RedBeanPHP\R::getCell('SELECT 1 FROM post WHERE legacy_feed_id IN (?, ?)', [$legacy, $path])) {
+        $bean->legacy_feed_id = $legacy;
+    }
 }
 
 /**

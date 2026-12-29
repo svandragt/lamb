@@ -83,12 +83,15 @@ class PostIndexesTest extends TestCase
     public function testEveryIndexedColumnGetsAnIndex(): void
     {
         $this->createPostTable([
-            'slug TEXT', 'updated TEXT', 'version INTEGER', 'feed_name TEXT',
+            'slug TEXT', 'updated TEXT', 'version INTEGER', 'feed_name TEXT', 'uuid TEXT', 'legacy_feed_id TEXT',
             'draft INTEGER', 'deleted INTEGER', 'webmentions_pending INTEGER',
         ]);
 
         migrate_post_table();
 
+        $this->assertContains('idx_post_uuid', $this->postIndexes());
+        $this->assertContains('idx_post_legacy_feed_id', $this->postIndexes());
+        $this->assertSame([], $this->ddlDuringEnsureColumns());
         $expected = array_keys(POST_INDEXES);
         sort($expected);
         $this->assertSame($expected, $this->postIndexes());

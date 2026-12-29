@@ -738,6 +738,25 @@ function reset_subscribers(): void
     }
 }
 
+function legacy_feed_id(OODBBean $bean): ?string
+{
+    $legacy = $bean->legacy_feed_id;
+    if (is_string($legacy) && str_starts_with($legacy, '/') && defined('ROOT_URL')) {
+        return ROOT_URL . $legacy;
+    }
+
+    return $legacy;
+}
+
+function new_uuid(): string
+{
+    $bytes = random_bytes(16);
+    $bytes[6] = chr((ord($bytes[6]) & 0x0f) | 0x40);
+    $bytes[8] = chr((ord($bytes[8]) & 0x3f) | 0x80);
+
+    return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
+}
+
 /**
  * The single funnel every post write goes through.
  *
@@ -786,6 +805,7 @@ function save(OODBBean $bean, array $context = []): void
             // Inside the transaction, before the store and not fired safely: a
             // callback sets fields written with the row, and one that throws rolls
             // the whole save back.
+            $bean->uuid ??= new_uuid();
             fire_write_hook('post.saving', $bean, $context);
             R::store($bean);
             // finalize_slug() needs the minted id for any dedup suffix, so it runs after

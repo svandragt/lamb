@@ -474,6 +474,27 @@ XML;
         $this->assertSame(POST_VERSION, $this->storedPostVersion($data_dir, $id));
     }
 
+    public function testDryRunDoesNotFixTheFeedIdToAPreviewHost(): void
+    {
+        $data_dir = "$this->tmp_dir/data";
+        mkdir($data_dir);
+        $db = new \PDO("sqlite:$data_dir/lamb.db");
+        $db->exec('CREATE TABLE post (id INTEGER PRIMARY KEY, slug TEXT, body TEXT, version INTEGER)');
+        $db->exec("INSERT INTO post (slug, body, version) VALUES ('original', 'Body', " . POST_VERSION . ")");
+        foreach (['migrate', 'upgrade-posts'] as $command) {
+            $process = new Process(
+                ['php', codecept_root_dir('bin/lamb'), $command, '--dry-run'],
+                codecept_root_dir(),
+                ['LAMB_DATA_DIR' => $data_dir, 'LAMB_SITE_URL' => 'https://preview.example'] + getenv(),
+            );
+            $process->mustRun();
+            $this->assertNull($db->query('SELECT legacy_feed_id FROM post')->fetchColumn());
+            $this->assertNull($db->query('SELECT uuid FROM post')->fetchColumn());
+        }
+        $this->runMigrate($data_dir);
+        $this->assertSame('/original', $db->query('SELECT legacy_feed_id FROM post')->fetchColumn());
+    }
+
     public function testMigrateDryRunDoesNotUpgradeStalePosts(): void
     {
         $data_dir = "$this->tmp_dir/data";

@@ -261,6 +261,12 @@ function feed_item_content_html(\RedBeanPHP\OODBBean $bean): string
     return \Lamb\Theme\the_reply_context($bean) . \Lamb\absolute_urls($bean->transformed);
 }
 
+function feed_entry_id(\RedBeanPHP\OODBBean $bean): string
+{
+    return \Lamb\Post\legacy_feed_id($bean)
+        ?? ($bean->uuid ? 'urn:uuid:' . $bean->uuid : \Lamb\permalink($bean));
+}
+
 /**
  * Renders the Atom feed for the given view data.
  *
@@ -315,7 +321,7 @@ function render_atom_feed(array $data, array $config): void
         $entry = $xml->addChild('entry');
         // addChild() does not escape, so a permalink carrying `&` would break the
         // element — escape_xml() first (an empty <id/> made the whole feed invalid).
-        $entry->addChild('id', \Lamb\Theme\escape_xml(\Lamb\permalink($bean)));
+        $entry->addChild('id', \Lamb\Theme\escape_xml(feed_entry_id($bean)));
         $entry->addChild('title', \Lamb\Theme\escape_xml($bean->title ?: ''));
         $entry->addChild('published', date(DATE_ATOM, strtotime($bean->created)));
         $entry->addChild('updated', date(DATE_ATOM, strtotime($bean->updated)));
@@ -392,7 +398,7 @@ function render_json_feed(array $data, array $config): void
     foreach ($data['posts'] as $bean) {
         $url = \Lamb\permalink($bean);
         $item = [
-            'id'             => $url,
+            'id'             => feed_entry_id($bean),
             'url'            => $url,
             // Reply context inside content_html as well as _microblog below: the
             // extension is a best-effort hint (micro.blog is not documented to
