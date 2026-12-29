@@ -34,6 +34,18 @@ class WebfingerTest extends TestCase
         $this->assertArrayNotHasKey('fediverse_actor', Config\parse_ini_safe(Config\form_to_ini([], $ini)));
     }
 
+    public function testEquivalentHandlesReuseTheActorDuringAnOutage(): void
+    {
+        $ini = Config\form_to_ini(self::FORM, '', actor: self::ACTOR);
+        foreach (['writer@social.example', '@Writer@Social.Example'] as $account) {
+            $form = ['fediverse_account' => $account] + self::FORM;
+            $this->assertSame(self::ACTOR, Config\discover_actor($form, $ini, fn() => $this->fail('Unexpected lookup')));
+        }
+
+        $changed = ['fediverse_account' => '@other@social.example'] + self::FORM;
+        $this->assertNull(Config\discover_actor($changed, $ini, fn() => null));
+    }
+
     public function testDiscoveryKeepsHttpsAndAcceptsCanonicalCase(): void
     {
         $fetch = function ($url, $opts) {

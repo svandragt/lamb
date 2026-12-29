@@ -969,11 +969,14 @@ function discover_actor(array $post, string $stored_ini, ?callable $fetch = null
     }
     $stored = parse_ini_safe($stored_ini);
     $actor = $stored['fediverse_actor'] ?? null;
-    if (($stored['fediverse_account'] ?? '') === $account && valid_actor_url($actor)) {
+    $previous = $stored['fediverse_account'] ?? null;
+    $handle = ltrim($account, '@');
+    $same_account = is_string($previous) && strcasecmp(ltrim($previous, '@'), $handle) === 0;
+    if ($same_account && valid_actor_url($actor)) {
         return $actor;
     }
 
-    $subject = 'acct:' . ltrim($account, '@');
+    $subject = 'acct:' . $handle;
     $domain = substr(strrchr($account, '@') ?: '', 1);
     $url = 'https://' . $domain . '/.well-known/webfinger?resource=' . rawurlencode($subject);
     $fetch ??= \Lamb\Http\fetch_guarded(...);

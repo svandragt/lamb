@@ -78,7 +78,8 @@ class SettingsFormCest
         $I->click('Save settings');
         $I->amOnPage('/settings');
         $I->seeInField('fediverse_alias', 'newname');
-        $I->seeStoredSettingsContain('fediverse_actor');
+        $I->seeInField('fediverse_account', '@writer@social.example');
+        $I->seeStoredSettingsContain("fediverse_actor = https://actors.example/users/42\n");
         $I->fillField('fediverse_alias', '');
         $I->fillField('fediverse_account', '');
         $I->click('Save settings');
