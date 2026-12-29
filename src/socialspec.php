@@ -380,6 +380,29 @@ function respond_well_known(array $args): array
 {
     global $config;
 
+    if (($args[0] ?? '') === 'webfinger') {
+        $host = parse_url(ROOT_URL, PHP_URL_HOST);
+        $resource = $_GET['resource'] ?? null;
+        $alias = $config['fediverse_alias'] ?? '';
+        $account = $config['fediverse_account'] ?? '';
+        $actor = $config['fediverse_actor'] ?? null;
+        $invalid = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) !== '/.well-known/webfinger'
+            || !is_string($alias) || $alias === '' || !is_string($account) || $account === ''
+            || !\Lamb\Config\valid_actor_url($actor)
+            || !is_string($resource) || strcasecmp($resource, "acct:{$alias}@{$host}") !== 0;
+        if ($invalid) {
+            return \Lamb\Response\respond_404();
+        }
+
+        header('Content-Type: application/jrd+json');
+        header('Access-Control-Allow-Origin: *');
+        echo json_encode([
+            'subject' => 'acct:' . ltrim($account, '@'),
+            'links' => [['rel' => 'self', 'type' => 'application/activity+json', 'href' => $actor]],
+        ], JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
     $doc = well_known_document((string) ($args[0] ?? ''), $config, ROOT_URL, following_cache_path());
     if ($doc === null) {
         return \Lamb\Response\respond_404();

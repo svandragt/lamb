@@ -606,6 +606,10 @@ function respond_settings(): array
         );
 
         $form_errors = Config\settings_form_errors($_POST, $stored_ini, $theme_settings);
+        $actor = $form_errors === [] ? Config\discover_actor($_POST, $stored_ini) : null;
+        if ($form_errors === [] && $actor === null) {
+            $form_errors[] = 'Lamb could not verify the Fediverse account. Check the address and try again.';
+        }
         if ($form_errors !== []) {
             $_SESSION['flash'][] = 'Settings not saved. Fix the following and save again.';
             foreach ($form_errors as $form_error) {
@@ -616,7 +620,7 @@ function respond_settings(): array
             return $data;
         }
 
-        $submitted_ini = Config\form_to_ini($_POST, $stored_ini, $theme_settings);
+        $submitted_ini = Config\form_to_ini($_POST, $stored_ini, $theme_settings, $actor);
         $validation = Config\validate_ini($submitted_ini);
 
         if ($validation['valid']) {

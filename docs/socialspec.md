@@ -60,6 +60,22 @@ good copy stays. Clear the following list field and the file goes away.
 
 Use a list your reader publishes on purpose. It will be public on your site.
 
+## Fediverse alias
+
+To help readers find your Fediverse account by searching for an address on
+your domain, open **Settings** and go to **Identity links**.
+
+1. In **Fediverse alias**, enter a name such as `alex`. If your site runs at
+   `https://blog.example`, readers can search Mastodon for `@alex@blog.example`.
+2. In **Fediverse account**, enter your full handle, such as `@writer@social.example`.
+3. Save your settings. Lamb checks the account with its server using WebFinger.
+   If the check fails, Lamb keeps your previous settings.
+
+Your account keeps its original handle and followers. Your domain must serve
+`/.well-known/webfinger` through Lamb. To disable discovery, clear both fields
+and save. If your provider changes your account’s ActivityPub URL, disable
+discovery and set it up again.
+
 ## Related
 
 * [Feeds]({{ site.baseurl }}{% link feeds.md %}) — the Atom and JSON feeds SocialSpec builds on
