@@ -59,6 +59,33 @@ class SettingsFormCest
     }
 
     /**
+     * @group seeds-db
+     */
+    public function fediverseSettingsSurviveEditsUntilCleared(AcceptanceTester $I): void
+    {
+        $this->login($I);
+        $I->haveStoredSettings("site_title = Blog\nsite_url = https://blog.example\nauthor_name = Alex\n"
+            . "fediverse_alias = alex\nfediverse_account = @writer@social.example\nfediverse_actor = https://actors.example/users/42\n");
+        $I->amOnPage('/settings');
+        $I->seeInField('fediverse_alias', 'alex');
+        $I->fillField('fediverse_account', '');
+        $I->click('Save settings');
+        $I->see('Enter a Fediverse alias');
+        $I->seeInField('fediverse_alias', 'alex');
+        $I->amOnPage('/settings');
+        $I->seeInField('fediverse_account', '@writer@social.example');
+        $I->fillField('fediverse_alias', 'newname');
+        $I->click('Save settings');
+        $I->amOnPage('/settings');
+        $I->seeInField('fediverse_alias', 'newname');
+        $I->seeStoredSettingsContain('fediverse_actor');
+        $I->fillField('fediverse_alias', '');
+        $I->fillField('fediverse_account', '');
+        $I->click('Save settings');
+        $I->dontSeeStoredSettingsContain('fediverse_actor');
+    }
+
+    /**
      * @group module-network
      */
     public function savedValuesAreShownAgainOnReload(AcceptanceTester $I): void

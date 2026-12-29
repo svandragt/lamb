@@ -665,6 +665,8 @@ const SETTINGS_FORM_FIELDS = [
     'author_name',
     'author_email',
     'following_url',
+    'fediverse_alias',
+    'fediverse_account',
 ];
 
 /**
@@ -703,7 +705,7 @@ const SETTING_SECTION = 'section';
 /**
  * Names the settings form posts for itself, which no module setting may take.
  */
-const SETTINGS_FORM_RESERVED = ['settings_form', 'action', 'csrf', THEME_SETTINGS_FIELD];
+const SETTINGS_FORM_RESERVED = ['settings_form', 'action', 'csrf', 'fediverse_actor', THEME_SETTINGS_FIELD];
 
 /**
  * Returns the settings modules declare through the `settings.fields` filter, by key, in the order declared.
@@ -954,6 +956,67 @@ function posted_theme_values(array $post): array
 }
 
 /**
+ * @param array<string, mixed> $post Validated settings form.
+ * @param string $stored_ini Settings before this edit.
+ * @param callable|null $fetch Replaces the guarded HTTP client in tests.
+ * @return string|null The actor URL, an empty string when disabled or null if discovery failed.
+ */
+function discover_actor(array $post, string $stored_ini, ?callable $fetch = null): ?string
+{
+    $account = settings_form_value($post, 'fediverse_account');
+    if ($account === '') {
+        return '';
+    }
+    $stored = parse_ini_safe($stored_ini);
+    $actor = $stored['fediverse_actor'] ?? null;
+    if (($stored['fediverse_account'] ?? '') === $account && valid_actor_url($actor)) {
+        return $actor;
+    }
+
+    $subject = 'acct:' . ltrim($account, '@');
+    $domain = substr(strrchr($account, '@') ?: '', 1);
+    $url = 'https://' . $domain . '/.well-known/webfinger?resource=' . rawurlencode($subject);
+    $fetch ??= \Lamb\Http\fetch_guarded(...);
+    $result = $fetch($url, [
+        'headers' => ['Accept: application/jrd+json, application/json'],
+        'https_only' => true,
+        'timeout' => 5,
+        'max_bytes' => 65536,
+    ]);
+    if (($result['status'] ?? null) !== 200) {
+        return null;
+    }
+    $doc = json_decode($result['body'], true);
+    $returned = $doc['subject'] ?? null;
+    if (!is_string($returned) || strcasecmp($returned, $subject) !== 0 || !is_array($doc['links'] ?? null)) {
+        return null;
+    }
+    foreach ($doc['links'] as $link) {
+        $href = $link['href'] ?? null;
+        $is_actor = ($link['rel'] ?? null) === 'self'
+            && in_array($link['type'] ?? null, [
+                'application/activity+json',
+                'application/ld+json; profile="https://www.w3.org/ns/activitystreams"',
+            ], true);
+        if ($is_actor && valid_actor_url($href)) {
+            return $href;
+        }
+    }
+    return null;
+}
+
+/**
+ * @param mixed $url The self link from the provider or stored settings.
+ * @return bool Whether the link is an HTTPS URL without credentials.
+ * @phpstan-assert-if-true string $url
+ */
+function valid_actor_url(mixed $url): bool
+{
+    return is_string($url) && str_starts_with($url, 'https://')
+        && filter_var($url, FILTER_VALIDATE_URL) !== false && parse_url($url, PHP_URL_USER) === null;
+}
+
+/**
  * Builds the stored INI text from the settings form fields.
  *
  * Storage stays one INI blob, so existing installs need no migration. The form
@@ -981,8 +1044,12 @@ function posted_theme_values(array $post): array
  * @return string The INI text to store.
  * @throws \InvalidArgumentException When a posted value spans lines (settings_form_errors() reports it).
  */
-function form_to_ini(array $post, string $current_ini, array $theme_settings = NO_THEME_SETTINGS): string
-{
+function form_to_ini(
+    array $post,
+    string $current_ini,
+    array $theme_settings = NO_THEME_SETTINGS,
+    string $actor = ''
+): string {
     $values = [];
     foreach (settings_form_fields() as $key) {
         $value = settings_form_value($post, $key);
@@ -999,7 +1066,10 @@ function form_to_ini(array $post, string $current_ini, array $theme_settings = N
         $sections[$name] = parse_section_text(settings_form_value($post, $name, false))['entries'];
     }
 
-    $owned = [...settings_form_scalars(), ...array_keys($sections)];
+    if ($actor !== '') {
+        $values['fediverse_actor'] = $actor;
+    }
+    $owned = ['fediverse_actor', ...settings_form_scalars(), ...array_keys($sections)];
     foreach (parse_ini_safe($current_ini) as $key => $value) {
         if (in_array((string) $key, $owned, true) || isset(REMOVED_SETTINGS[$key])) {
             continue;
@@ -1070,6 +1140,20 @@ function settings_form_errors(array $post, string $current_ini = '', array $them
     $site_url = settings_form_value($post, 'site_url');
     if ($site_url !== '' && normalize_site_url($site_url) === null) {
         $errors[] = 'Site URL must be a full web address, such as https://example.com.';
+    }
+
+    $alias = settings_form_value($post, 'fediverse_alias');
+    $account = settings_form_value($post, 'fediverse_account');
+    if ($alias !== '' || $account !== '') {
+        $host = parse_url((string) canonical_site_url(['site_url' => $site_url]), PHP_URL_HOST);
+        $invalid = !preg_match('/^[a-z0-9_.-]+$/iD', $alias)
+            || !preg_match('/^@?[a-z0-9_.-]+@([^@]+)$/iD', $account, $match)
+            || !filter_var($match[1], FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME);
+        if ($invalid) {
+            $errors[] = 'Enter a Fediverse alias such as alex and a Fediverse account such as @writer@social.example, or clear both.';
+        } elseif (strcasecmp(ltrim($account, '@'), $alias . '@' . $host) === 0) {
+            $errors[] = 'The Fediverse account must differ from the alias.';
+        }
     }
 
     foreach (settings_form_fields() as $key) {

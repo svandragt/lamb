@@ -284,6 +284,17 @@ $list_field = static function (string $name, string $label, string $help, int $r
                     'Optional. A public OPML list of the feeds you follow. Lamb serves a copy at /.well-known/following.opml.',
                     'url'
                 );
+                $host = parse_url((string) \Lamb\Config\canonical_site_url($fields), PHP_URL_HOST);
+                $text_field(
+                    'fediverse_alias',
+                    'Fediverse alias',
+                    'Enter the name before your domain. For example, alex gives you @alex@' . escape($host ?: 'example.com') . '.'
+                );
+                $text_field(
+                    'fediverse_account',
+                    'Fediverse account',
+                    'Enter the account readers should find, such as @writer@social.example. Clear both fields to disable discovery.'
+                );
                 ?>
             </fieldset>
 

@@ -786,7 +786,7 @@ function resolve_redirect_location(string $base, string $location): string
  * address that was checked.
  *
  * @param string               $url
- * @param array<string, mixed> $opts         Same as {@see fetch}; `follow_location`/`max_redirects` are ignored.
+ * @param array<string, mixed> $opts         Set `https_only` to require HTTPS on every hop. Other options follow {@see fetch}.
  * @param int                  $max_redirects
  * @param callable|null        $resolver     Passed through to {@see resolve_validated_ip}.
  * @param callable|null        $fetcher      fn(string $url, array $opts): array|null — defaults to {@see fetch}. Overridable for testing.
@@ -804,6 +804,9 @@ function fetch_guarded(
     $fetcher ??= __NAMESPACE__ . '\\fetch';
 
     for ($hop = 0; $hop <= $max_redirects; $hop++) {
+        if (!empty($opts['https_only']) && strtolower((string) parse_url($url, PHP_URL_SCHEME)) !== 'https') {
+            return null;
+        }
         if (!is_valid_http_url($url)) {
             return null;
         }

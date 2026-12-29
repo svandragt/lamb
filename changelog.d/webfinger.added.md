@@ -1,0 +1,1 @@
+- You can add a Fediverse alias under Identity links so readers can find your account on Mastodon by searching for an address on your domain.
