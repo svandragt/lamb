@@ -131,7 +131,7 @@ function login_password(): string
  *                          database is read-only (unwritable WAL sidecars or data directory).
  * @throws SQL For any other database error on the first query.
  */
-function bootstrap_db(string $data_dir): void
+function bootstrap_db(string $data_dir, bool $dry_run = false): void
 {
     apply_dns_resolve_timeout();
 
@@ -158,6 +158,44 @@ function bootstrap_db(string $data_dir): void
     // Frozen: a write to an undeclared column throws instead of adding it. After
     // ensure_schema() and migrate_post_table(), which a frozen connection refuses.
     R::freeze(true);
+    if (!$dry_run) {
+        ensure_post_identities();
+    }
+}
+
+/**
+ * Capture old URLs before an edit can change a slug, even if cron has not run.
+ * Without a configured origin, keep the path. Never persist a request Host header.
+ */
+function ensure_post_identities(): void
+{
+    // An older worker can still insert posts after the schema upgrade.
+    $missing = R::getCell('SELECT 1 FROM post WHERE uuid IS NULL LIMIT 1');
+    $relative = "legacy_feed_id GLOB '/*'";
+    if (!$missing && !R::getCell("SELECT 1 FROM post WHERE $relative LIMIT 1")) {
+        return;
+    }
+
+    $ini = (string) get_option('site_config_ini', '')->value;
+    $root = \Lamb\Config\canonical_site_url(\Lamb\Config\parse_ini_safe($ini));
+    if (!$missing) {
+        if ($root !== null) {
+            R::exec("UPDATE post SET legacy_feed_id = ? || legacy_feed_id WHERE $relative", [$root]);
+        }
+        return;
+    }
+
+    with_write_transaction(static function () use ($root): void {
+        do {
+            $rows = R::getAll('SELECT id, slug FROM post WHERE uuid IS NULL LIMIT 500');
+            foreach ($rows as $row) {
+                $path = \Lamb\post_path((string) $row['slug'], (int) $row['id']);
+                R::exec('UPDATE post SET uuid = ?, legacy_feed_id = ? WHERE id = ?', [
+                    \Lamb\Post\new_uuid(), $root . $path, $row['id'],
+                ]);
+            }
+        } while (count($rows) === 500);
+    });
 }
 
 /**
@@ -318,6 +356,8 @@ const SCHEMA = [
         'created' => 'TEXT',
         'updated' => 'TEXT',
         'version' => 'INTEGER',
+        'uuid' => 'TEXT',
+        'legacy_feed_id' => 'TEXT',
         'import_uuid' => 'TEXT',
         'source_url' => 'TEXT',
         'in_reply_to' => 'TEXT',
@@ -667,6 +707,8 @@ function post_columns(): array
  * which is slower than a table scan, costing search what it saves the home page).
  */
 const POST_INDEXES = [
+    'idx_post_uuid' => 'uuid',
+    'idx_post_legacy_feed_id' => 'legacy_feed_id',
     'idx_post_slug'      => 'slug',
     'idx_post_updated'   => 'updated',
     'idx_post_draft'     => 'draft',
@@ -721,7 +763,8 @@ function ensure_post_indexes(array $columns): void
             error_log(sprintf('db.post_indexes: skipped %s, a name already in use.', $name));
             continue;
         }
-        R::exec(sprintf('CREATE INDEX IF NOT EXISTS "%s" ON post("%s")', $name, $column));
+        $type = $name === 'idx_post_uuid' ? 'UNIQUE INDEX' : 'INDEX';
+        R::exec(sprintf('CREATE %s IF NOT EXISTS "%s" ON post("%s")', $type, $name, $column));
     }
 }
 

@@ -1,0 +1,1 @@
+- When you rename a post, feed readers that match entries by ID now update the existing entry instead of showing a duplicate.

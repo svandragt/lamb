@@ -43,6 +43,8 @@ The filename comes from the post's slug. A post with no slug is named after its 
     {
       "path": "posts/2026/07/hello-world.md",
       "id": 1,
+      "uuid": "32e6a14a-b8bd-414d-9059-f60cd9f855d4",
+      "legacy_feed_id": null,
       "slug": "hello-world",
       "created": "2026-07-14 09:30:00",
       "updated": "2026-07-14 09:30:00",
@@ -66,6 +68,8 @@ Each entry in `posts` points at a file in the archive and records the things a M
 | --- | --- |
 | `path` | Where the post's Markdown file sits in the archive. |
 | `id` | The post's database id. |
+| `uuid` | Lamb assigns this permanent identifier to the post. |
+| `legacy_feed_id` | Lamb preserves the original feed ID for posts that predate UUIDs. New posts have `null` here. |
 | `slug` | The post's URL slug, as served. |
 | `created` / `updated` | Local timestamps, `Y-m-d H:i:s`. A `created` date in the future means the post is [scheduled]({{ site.baseurl }}{% link scheduling.md %}). |
 | `draft` | `true` for an unpublished [draft]({{ site.baseurl }}{% link drafts.md %}). |
@@ -97,6 +101,7 @@ Export needs PHP's `zip` extension. It is present in the Docker image and in mos
 
 ## Related
 
+- [Feeds]({{ site.baseurl }}{% link feeds.md %}) explains how readers identify posts.
 - [Trash]({{ site.baseurl }}{% link trash.md %}) — trashed posts are included in the export and flagged in the manifest.
 - [Drafts]({{ site.baseurl }}{% link drafts.md %}) — so are drafts.
 - [Media]({{ site.baseurl }}{% link media.md %}) — how the assets in the archive were stored and converted.

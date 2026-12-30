@@ -117,7 +117,7 @@ Import\register_source([
  *                         hint, so it matches whichever command refused.
  * @return string Absolute path to the data directory.
  */
-function open_data_dir(int $refusal_exit_code = 1, string $example = 'import ...'): string
+function open_data_dir(int $refusal_exit_code = 1, string $example = 'import ...', bool $dry_run = false): string
 {
     $data_dir = Bootstrap\data_dir(dirname(__DIR__));
 
@@ -142,7 +142,7 @@ function open_data_dir(int $refusal_exit_code = 1, string $example = 'import ...
         exit($refusal_exit_code);
     }
 
-    Bootstrap\bootstrap_db($data_dir);
+    Bootstrap\bootstrap_db($data_dir, $dry_run);
 
     return $data_dir;
 }
@@ -157,7 +157,7 @@ if ($command === 'upgrade-posts') {
         exit(1);
     }
 
-    $data_dir = open_data_dir(example: 'upgrade-posts');
+    $data_dir = open_data_dir(example: 'upgrade-posts', dry_run: $dry_run);
 
     global $config;
     $config = Config\load();
@@ -181,7 +181,7 @@ if ($command === 'migrate') {
     // fires: bin/upgrade runs this automatically, and it must be able to
     // tell "never touched the database" apart from "a migration genuinely
     // failed" so it can warn and finish the upgrade instead of failing it.
-    $data_dir = open_data_dir(refusal_exit_code: 3, example: 'migrate');
+    $data_dir = open_data_dir(refusal_exit_code: 3, example: 'migrate', dry_run: $dry_run);
 
     global $config;
     $config = Config\load();
@@ -316,7 +316,7 @@ if (!$experimental) {
     exit(1);
 }
 
-$data_dir = open_data_dir();
+$data_dir = open_data_dir(dry_run: $dry_run);
 
 global $config;
 $config = Config\load();

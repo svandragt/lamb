@@ -56,6 +56,8 @@ function collect_posts(): array
     foreach (R::findAll('post', ' ORDER BY created ASC, id ASC ') as $bean) {
         $posts[] = [
             'id'             => (int) $bean->id,
+            'uuid'           => $bean->uuid,
+            'legacy_feed_id' => \Lamb\Post\legacy_feed_id($bean),
             'slug'           => (string) ($bean->slug ?? ''),
             'body'           => (string) ($bean->body ?? ''),
             'created'        => (string) ($bean->created ?? ''),
@@ -243,6 +245,10 @@ function manifest_post_entry(array $post, string $path): array
         'deleted_at'    => $post['deleted_at'] ?? null,
         'post_version'  => $post['version'] ?? null,
     ];
+    if (isset($post['uuid'])) {
+        $entry['uuid'] = $post['uuid'];
+        $entry['legacy_feed_id'] = $post['legacy_feed_id'] ?? null;
+    }
     $module_fields = $post['module_fields'] ?? [];
     foreach (is_array($module_fields) ? $module_fields : [] as $name => $value) {
         $safe = !in_array($name, MANIFEST_CORE_KEYS, true)
@@ -267,7 +273,7 @@ function manifest_post_entry(array $post, string $path): array
  * (`title`, `body`, `damaged`, `import_uuid`), which a module field cannot take.
  */
 const MANIFEST_CORE_KEYS = [
-    'path', 'id', 'slug', 'created', 'updated', 'draft', 'deleted', 'deleted_at',
+    'path', 'id', 'uuid', 'legacy_feed_id', 'slug', 'created', 'updated', 'draft', 'deleted', 'deleted_at',
     'post_version', 'source_url', 'import_uuid', 'body', 'title', 'damaged',
 ];
 

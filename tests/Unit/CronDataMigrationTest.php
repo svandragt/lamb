@@ -409,7 +409,7 @@ class CronDataMigrationTest extends TestCase
     private function seedUnmigratablePost(): int
     {
         return (int) $this->inDatabase(
-            '\RedBeanPHP\R::exec("INSERT INTO post (body) VALUES (\'unversioned\')"); '
+            '\RedBeanPHP\R::exec("INSERT INTO post (body, uuid) VALUES (\'unversioned\', ?)", [\Lamb\Post\new_uuid()]); '
             . '$id = \RedBeanPHP\R::getCell("SELECT last_insert_rowid()"); '
             . '\RedBeanPHP\R::exec("CREATE TRIGGER refuse_updates BEFORE UPDATE ON post BEGIN SELECT RAISE(ABORT, \'refused by the test\'); END"); '
             . 'echo $id;'
@@ -423,7 +423,7 @@ class CronDataMigrationTest extends TestCase
     private function seedSnapshotPost(): void
     {
         $this->inDatabase(
-            '\RedBeanPHP\R::exec("INSERT INTO post (body) VALUES (\'unversioned\')"); '
+            '\RedBeanPHP\R::exec("INSERT INTO post (body, uuid) VALUES (\'unversioned\', ?)", [\Lamb\Post\new_uuid()]); '
             . '\RedBeanPHP\R::exec("CREATE TABLE snapshot (value TEXT)"); '
             . '\RedBeanPHP\R::exec("CREATE TRIGGER snapshot_attempt BEFORE UPDATE ON post BEGIN '
             . 'INSERT INTO snapshot (value) SELECT value FROM option WHERE name = \'data_migration_failed\'; END");'
