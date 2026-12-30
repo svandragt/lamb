@@ -250,6 +250,10 @@ user page, and `docs/writing-modules.md` the user guide to writing a module.
 - `routes.register` (action, $action, $lookup, $sublookup) — call
   Route\register_route() here to add routes.
 - `http.link_headers` (filter, list<string> $links) — `Link:` header values.
+- `http.well_known_document` (filter, array|null $document, string $path) — serves
+  an additional document under `/.well-known/` when no built-in document matches.
+  Return a `body`, a MIME `type` and a Unix `modified` timestamp, or leave the value
+  alone when the path belongs to another module.
 - `theme.head` (action) — fired inside each theme's <head> with
   do_action_safely(); echo extra tags (the micropub module's discovery link).
 - `theme.after_content` (action) — fired after the main content in each theme

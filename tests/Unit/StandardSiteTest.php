@@ -1,0 +1,128 @@
+<?php
+
+namespace Tests\Unit;
+
+use PHPUnit\Framework\TestCase;
+use RedBeanPHP\R;
+
+/** @group module-standardsite */
+class StandardSiteTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        if (!R::testConnection()) {
+            R::setup('sqlite::memory:');
+        }
+    }
+
+    public function testOnlyNewAuthorPostsAreEnrolledAndEditsKeepTheRecordKey(): void
+    {
+        $old = R::dispense('post');
+        $old->id = 12;
+        $new = R::dispense('post');
+
+        \Lamb\StandardSite\queue_save($old, ['notify' => true], true);
+        \Lamb\StandardSite\queue_save($new, ['notify' => true], true);
+
+        self::assertNull($old->standardsite_key);
+        $key = $new->standardsite_key;
+        self::assertMatchesRegularExpression('/^[234567a-z]{13}$/', (string) $key);
+
+        $new->id = 13;
+        \Lamb\StandardSite\queue_save($new, [], true);
+        self::assertSame($key, $new->standardsite_key);
+    }
+
+    public function testSyncRetriesTheSameRecordAndWithdrawsItAfterTrash(): void
+    {
+        $hooks = \Lamb\Hooks\registry();
+        R::addDatabase('standardsite-test', 'sqlite::memory:');
+        R::selectDatabase('standardsite-test');
+        try {
+            $register = require __DIR__ . '/../../src/modules/standardsite/module.php';
+            $register();
+            \Lamb\Bootstrap\ensure_schema();
+            R::freeze(true);
+            $GLOBALS['config'] = ['standardsite_enabled' => 'false'];
+
+            $connection = ['did' => 'did:plc:example', 'key' => 'publication-key'];
+            \Lamb\StandardSite\save_connection($connection);
+            $paused = R::dispense('post');
+            $paused->created = '2026-01-01 12:00:00';
+            \Lamb\Post\save($paused, ['notify' => true]);
+            self::assertNull($paused->standardsite_key);
+            $GLOBALS['config']['standardsite_enabled'] = 'true';
+            $publication = \Lamb\StandardSite\publication_record('https://example.com', 'Example blog');
+
+            $old = R::dispense('post');
+            $old->created = '2026-01-01 12:00:00';
+            \Lamb\Post\save($old);
+            \Lamb\Post\save($old, ['notify' => true]);
+
+            $post = R::dispense('post');
+            $post->created = '2026-01-01 12:00:00';
+            $post->description = 'An untitled note.';
+            \Lamb\Post\save($post, ['notify' => true]);
+            $scheduled = R::dispense('post');
+            $scheduled->created = '2099-01-01 12:00:00';
+            \Lamb\Post\save($scheduled, ['notify' => true]);
+
+            $requests = [];
+            $write = static function (string $collection, string $key, ?array $record) use (&$requests): void {
+                $requests[] = [$collection, $key, $record];
+                if (count($requests) === 2) {
+                    throw new \RuntimeException('Reply lost');
+                }
+            };
+            try {
+                \Lamb\StandardSite\sync($connection, $publication, $write);
+                self::fail('The fake PDS must lose the first document response.');
+            } catch (\RuntimeException $failure) {
+                self::assertSame('Reply lost', $failure->getMessage());
+            }
+            $connection = \Lamb\StandardSite\connection();
+            self::assertNull(\Lamb\StandardSite\document_uri(R::load('post', $post->id), $connection));
+            \Lamb\StandardSite\sync($connection, $publication, $write);
+            self::assertCount(3, $requests);
+            self::assertSame($requests[1], $requests[2]);
+            self::assertSame('An untitled note.', $requests[2][2]['title'] ?? null);
+            self::assertSame('/status/' . $post->id, $requests[2][2]['path'] ?? null);
+            self::assertSame(
+                'at://did:plc:example/site.standard.publication/publication-key',
+                \Lamb\StandardSite\verification_document('/.well-known/site.standard.publication', $connection)['body'] ?? null
+            );
+            self::assertSame(
+                'at://did:plc:example/site.standard.document/' . $post->standardsite_key,
+                \Lamb\StandardSite\document_uri(R::load('post', $post->id), $connection)
+            );
+
+            $post->title = 'Edited title';
+            \Lamb\Post\save($post, ['notify' => true]);
+            $trashDuringWrite = static function (string $collection, string $key, ?array $record) use ($write, $post): void {
+                $write($collection, $key, $record);
+                \Lamb\Response\soft_delete_post(R::load('post', $post->id));
+            };
+            \Lamb\StandardSite\sync($connection, $publication, $trashDuringWrite);
+            self::assertSame($post->standardsite_key, $requests[3][1]);
+            self::assertSame('Edited title', $requests[3][2]['title'] ?? null);
+            self::assertNull(\Lamb\StandardSite\document_uri(R::load('post', $post->id), $connection));
+            \Lamb\StandardSite\sync($connection, $publication, $write);
+            self::assertSame(['site.standard.document', $post->standardsite_key, null], $requests[4]);
+
+            \Lamb\Response\restore_post(R::load('post', $post->id));
+            \Lamb\StandardSite\sync($connection, $publication, $write);
+            self::assertSame($requests[3], $requests[5]);
+
+            \Lamb\Response\soft_delete_post(R::load('post', $post->id));
+            R::trash('post', $post->id);
+            \Lamb\StandardSite\sync($connection, $publication, $write);
+            self::assertSame($requests[4], $requests[6]);
+            self::assertNull(R::findOne('standardsitejob', 'record_key = ?', [$post->standardsite_key]));
+        } finally {
+            $registry = &\Lamb\Hooks\registry();
+            $registry = $hooks;
+            R::close();
+            R::selectDatabase('default');
+        }
+    }
+}

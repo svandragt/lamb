@@ -46,6 +46,9 @@ function register_module_settings(): void
     if (module_present('network')) {
         \Lamb\Hooks\add_unique('settings.fields', 'Lamb\Network\add_settings_fields');
     }
+    if (module_present('standardsite')) {
+        \Lamb\Hooks\add_unique('settings.fields', 'Lamb\StandardSite\settings_fields');
+    }
     if (module_present('websub')) {
         \Lamb\Hooks\add_unique('settings.fields', 'Lamb\Websub\settings_fields');
     }
