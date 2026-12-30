@@ -491,7 +491,12 @@ XML;
             $this->assertNull($db->query('SELECT legacy_feed_id FROM post')->fetchColumn());
             $this->assertNull($db->query('SELECT uuid FROM post')->fetchColumn());
         }
-        $this->runMigrate($data_dir);
+        $process = new Process(
+            ['php', codecept_root_dir('bin/lamb'), 'migrate'],
+            codecept_root_dir(),
+            ['LAMB_DATA_DIR' => $data_dir, 'LAMB_SITE_URL' => false] + getenv(),
+        );
+        $process->mustRun();
         $this->assertSame('/original', $db->query('SELECT legacy_feed_id FROM post')->fetchColumn());
     }
 
