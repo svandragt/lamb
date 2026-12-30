@@ -15,6 +15,18 @@ class StandardSiteTest extends TestCase
         }
     }
 
+    public function testHandleFieldDisablesMobileTextAssistance(): void
+    {
+        $GLOBALS['data'] = [];
+        ob_start();
+        require __DIR__ . '/../../src/modules/standardsite/theme/parts/standard-site.php';
+        $html = (string) ob_get_clean();
+
+        self::assertMatchesRegularExpression('/name="handle"[^>]*autocapitalize="none"/', $html);
+        self::assertMatchesRegularExpression('/name="handle"[^>]*autocorrect="off"/', $html);
+        self::assertMatchesRegularExpression('/name="handle"[^>]*spellcheck="false"/', $html);
+    }
+
     public function testOnlyNewAuthorPostsAreEnrolledAndEditsKeepTheRecordKey(): void
     {
         $old = R::dispense('post');

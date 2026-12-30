@@ -15,6 +15,8 @@ Publish your new Lamb posts as Standard.site records so compatible apps can find
 4. In **Settings**, enable **Publish new posts to Standard.site** and save.
 5. Set up [scheduled cron requests]({{ site.baseurl }}{% link cron-scheduled-tasks.md %}) if you haven't already. The next run creates your publication.
 
+The OAuth server reads Lamb's client metadata while Lamb starts the connection. If you test with PHP's built-in server on Linux, set `PHP_CLI_SERVER_WORKERS=4` before starting it so both requests can run at once.
+
 ## What gets published
 
 Lamb syncs new posts you write after you connect and enable publishing. It sends the title, description when available, and publication date. Untitled notes use the description as their title when available. A scheduled post syncs after it goes live. Lamb leaves your existing posts and imported feed items out of the sync.

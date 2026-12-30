@@ -19,7 +19,8 @@ $connection = $data['standardsite'] ?? [];
 <?php endif; ?>
 <form method="post" action="/standard-site" class="settings-form">
     <label for="standardsite-handle">AT Protocol handle</label>
-    <input id="standardsite-handle" name="handle" type="text" placeholder="your-handle.bsky.social" required>
+    <input id="standardsite-handle" name="handle" type="text"
+           autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="your-handle.bsky.social" required>
     <input type="hidden" name="<?= HIDDEN_CSRF_NAME ?>" value="<?= escape(csrf_token()) ?>">
     <button><?= empty($connection['did']) ? 'Connect account' : 'Reconnect account' ?></button>
 </form>
