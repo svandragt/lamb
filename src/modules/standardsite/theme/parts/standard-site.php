@@ -11,9 +11,11 @@ $connection = $data['standardsite'] ?? [];
 <h1>Standard.site</h1>
 <?php if (!empty($connection['did'])) : ?>
     <p>Connected to <?= escape((string) $connection['did']) ?>.</p>
-    <?php if (\Lamb\get_option('standardsite_sync_failed', false)->value) : ?>
+    <?php if (!publishing_enabled()) : ?>
+        <p>Publishing is off. Enable it in Settings to sync new posts.</p>
+    <?php elseif (\Lamb\get_option('standardsite_sync_failed', false)->value) : ?>
         <p>The last sync failed. Lamb retries when cron runs. Reconnect if publishing access has expired.</p>
-    <?php elseif (publishing_enabled() && empty($connection['publication'])) : ?>
+    <?php elseif (empty($connection['publication'])) : ?>
         <p>Lamb creates the publication on the next cron run.</p>
     <?php endif; ?>
 <?php endif; ?>

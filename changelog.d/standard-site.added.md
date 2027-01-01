@@ -1,1 +1,1 @@
-- Connect an AT Protocol account to publish new public posts to Standard.site. Readers can open the original posts on your Lamb site.
+- Connect an AT Protocol account and enable Standard.site publishing to share new public posts. Readers can open the original posts on your Lamb site.

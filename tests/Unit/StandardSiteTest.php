@@ -59,6 +59,13 @@ class StandardSiteTest extends TestCase
 
             $connection = ['did' => 'did:plc:example', 'key' => 'publication-key'];
             \Lamb\StandardSite\save_connection($connection);
+            $GLOBALS['data'] = ['standardsite' => $connection];
+            \Lamb\set_option(\Lamb\get_option('standardsite_sync_failed', false), true);
+            ob_start();
+            require __DIR__ . '/../../src/modules/standardsite/theme/parts/standard-site.php';
+            $html = (string) ob_get_clean();
+            self::assertStringNotContainsString('Lamb retries when cron runs.', $html);
+            self::assertStringContainsString('Publishing is off.', $html);
             $paused = R::dispense('post');
             $paused->created = '2026-01-01 12:00:00';
             \Lamb\Post\save($paused, ['notify' => true]);

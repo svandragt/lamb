@@ -5,7 +5,7 @@ parent: Sharing & discovery
 
 # Standard.site
 
-Publish your new Lamb posts as Standard.site records so compatible apps can find your blog and readers can subscribe to it. Readers open each post at its original Lamb URL. Bluesky can show a Subscribe button when someone shares a verified post.
+Publish your new Lamb posts as Standard.site records so compatible apps can find your blog and readers can subscribe to it. Readers open each post at its original Lamb URL. Lamb marks the publication for discovery. [Bluesky supports a Subscribe button on links to Standard.site posts](https://bsky.network/docs/about-bluesky-content/app-integrations/#standardsite).
 
 ## Connect your account
 
