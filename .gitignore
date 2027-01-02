@@ -28,6 +28,7 @@ src/modules/*/
 !src/modules/known/
 !src/modules/micropub/
 !src/modules/network/
+!src/modules/standardsite/
 !src/modules/webmention/
 !src/modules/websub/
 !src/modules/wordpress/

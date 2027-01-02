@@ -43,14 +43,14 @@ class ModuleSettingsTest extends TestCase
     }
 
     /**
-     * The shipped modules' settings, read back from the default INI they seed, are the
-     * settings Lamb seeded before they moved out of core.
+     * The default INI includes the defaults declared by the shipped modules.
      *
      * @group module-network
      * @group module-micropub
      * @group module-websub
+     * @group module-standardsite
      */
-    public function testTheShippedModulesSeedTheSameDefaultsAsBefore(): void
+    public function testTheShippedModulesSeedTheExpectedDefaults(): void
     {
         $this->assertEquals(
             [
@@ -58,6 +58,7 @@ class ModuleSettingsTest extends TestCase
                 'site_title' => 'My Microblog',
                 'timezone' => 'UTC',
                 'feeds_draft' => 'true',
+                'standardsite_enabled' => 'false',
                 'authorization_endpoint' => 'https://indieauth.com/auth',
                 'token_endpoint' => 'https://tokens.indieauth.com/token',
                 'menu_items' => ['Home' => '/', 'Feed' => '/feed'],

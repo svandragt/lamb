@@ -43,6 +43,27 @@ class SettingsFormCest
         $I->seeInField('site_title', 'My Microblog');
     }
 
+    /** @group module-standardsite */
+    public function standardSiteSettingsLinkToAccountSetup(AcceptanceTester $I): void
+    {
+        $this->login($I);
+        $I->amOnPage('/settings');
+        $I->seeElement('a[href="/standard-site/account"]');
+        $I->click('Connect your AT Protocol account and check sync status');
+        $I->seeElement('input[name="handle"]');
+    }
+
+    /** @group module-standardsite */
+    public function standardSiteKeepsTheRootSlugAvailable(AcceptanceTester $I): void
+    {
+        $this->login($I);
+        $I->amOnPage('/');
+        $I->fillField('contents', "---\ntitle: Standard site\n---\nThis is an ordinary Lamb post.");
+        $I->click('Create post');
+        $I->amOnPage('/standard-site');
+        $I->see('This is an ordinary Lamb post.');
+    }
+
     public function exportTabOffersTheDownloadAsAButton(AcceptanceTester $I): void
     {
         $this->login($I);

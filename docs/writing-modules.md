@@ -74,6 +74,7 @@ These are all the hooks Lamb fires. The "Hooks fired by core" list in [`src/modu
 | `post.attribution` | filter | Credit a post's source, as HTML that themes print. |
 | `routes.register` | action | Add pages, such as `/reading`. |
 | `http.link_headers` | filter | Add `Link:` response headers. |
+| `http.well_known_document` | filter | Serve an additional document under `/.well-known/`. |
 | `theme.head` | action | Print tags inside each page's `<head>`. |
 | `theme.after_content` | action | Print something after the main content of each page. |
 | `theme.after_home_post` | action | Print something right after the home page post. |

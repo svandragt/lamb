@@ -79,7 +79,7 @@ function bump_content_timestamp(): void
 {
     $option = get_option(CONTENT_MODIFIED_TS, 0);
     $previous = (int) ($option->value ?: 0);
-    set_option($option, max(time(), $previous + 1));
+    set_option($option, max(time(), $previous + 1, \Lamb\Config\config_modified_timestamp() + 1));
 }
 
 /**

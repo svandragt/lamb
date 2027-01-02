@@ -375,6 +375,27 @@ class SocialSpecTest extends TestCase
         $this->assertSame(self::OPML, $opml['body']);
     }
 
+    public function testModuleWellKnownDocumentSkipsThrowingAndMalformedCallbacks(): void
+    {
+        $registry = &\Lamb\Hooks\registry();
+        $original = $registry;
+        $path = '/.well-known/example';
+        $document = ['body' => 'example', 'type' => 'text/plain', 'modified' => 0];
+        try {
+            \Lamb\Hooks\add_filter('http.well_known_document', static function (): never {
+                throw new \RuntimeException('Broken module');
+            });
+            \Lamb\Hooks\add_filter('http.well_known_document', static fn(): array => ['body' => 'incomplete']);
+            \Lamb\Hooks\add_filter('http.well_known_document', static function ($current, $requested) use ($path, $document) {
+                return $current ?? ($requested === $path ? $document : null);
+            });
+
+            $this->assertSame($document, \Lamb\SocialSpec\module_well_known_document($path));
+        } finally {
+            $registry = $original;
+        }
+    }
+
     public function testWellKnownDocumentHidesACopyFetchedFromAnotherUrl(): void
     {
         $calls = [];

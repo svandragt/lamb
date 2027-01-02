@@ -405,7 +405,11 @@ function respond_well_known(array $args): array
 
     $doc = well_known_document((string) ($args[0] ?? ''), $config, ROOT_URL, following_cache_path());
     if ($doc === null) {
-        return \Lamb\Response\respond_404();
+        $path = (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+        $doc = module_well_known_document($path);
+        if ($doc === null) {
+            return \Lamb\Response\respond_404();
+        }
     }
 
     // The ETag hashes the body itself: each file has a different source (a
@@ -425,4 +429,18 @@ function respond_well_known(array $args): array
     }
     echo $doc['body'];
     die();
+}
+
+/** @return array{body: string, type: string, modified: int}|null */
+function module_well_known_document(string $path): ?array
+{
+    return \Lamb\Hooks\apply_filters_safely(
+        'http.well_known_document',
+        null,
+        static fn(mixed $doc): bool => $doc === null || (is_array($doc)
+            && is_string($doc['body'] ?? null)
+            && is_string($doc['type'] ?? null)
+            && is_int($doc['modified'] ?? null)),
+        $path
+    );
 }

@@ -42,3 +42,4 @@ For a Docker install, schedule the request from the host with `docker exec`. See
 * [SocialSpec]({{ site.baseurl }}{% link socialspec.md %}): The following list at `following_url` is refreshed during the cron run.
 * [Drafts]({{ site.baseurl }}{% link drafts.md %}): Feed-ingested posts are saved as drafts by default.
 * [Scheduling]({{ site.baseurl }}{% link scheduling.md %}): Publishing a post at a future date (a different feature, despite the similar name).
+* [Standard.site]({{ site.baseurl }}{% link standard-site.md %}): Lamb syncs enabled publications and their posts during the cron run.
