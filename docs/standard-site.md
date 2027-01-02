@@ -29,6 +29,8 @@ To pause syncing, clear **Publish new posts to Standard.site**. Existing records
 
 Open the Standard.site account connection page from **Settings** to see the sync status. If your account loses publishing access, reconnect the same account.
 
+To keep managing your existing Standard.site records after moving your site, copy the entire Lamb data directory. It holds the connection and the links to your records.
+
 Lamb serves publication verification at `/.well-known/site.standard.publication` and puts a verification link in each synced post's HTML head. If you use a custom theme, make sure it calls the [`theme.head` hook]({{ site.baseurl }}{% link themes.md %}).
 
 ## Related

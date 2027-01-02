@@ -19,7 +19,7 @@ $connection = $data['standardsite'] ?? [];
         <p>Lamb creates the publication on the next cron run.</p>
     <?php endif; ?>
 <?php endif; ?>
-<form method="post" action="/standard-site" class="settings-form">
+<form method="post" action="/standard-site/account" class="settings-form">
     <label for="standardsite-handle">AT Protocol handle</label>
     <input id="standardsite-handle" name="handle" type="text"
            autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="your-handle.bsky.social" required>

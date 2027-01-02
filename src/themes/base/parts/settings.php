@@ -304,8 +304,12 @@ $list_field = static function (string $name, string $label, string $help, int $r
                     <?php foreach ($group as $key => $setting) : ?>
                         <?php if ($setting['type'] === SETTING_CHECKBOX) : ?>
                             <div class="settings-form__field">
-                                <input type="checkbox" name="<?= $key ?>" id="<?= $key ?>" value="1"<?= $form['checks'][$key] ? ' checked' : '' ?>>
+                                <input type="checkbox" name="<?= $key ?>" id="<?= $key ?>" value="1"<?= $form['checks'][$key] ? ' checked' : '' ?>
+                                    <?= $setting['help'] !== '' ? 'aria-describedby="' . $key . '-help"' : '' ?>>
                                 <label for="<?= $key ?>" class="settings-form__check"><?= escape($setting['label']) ?></label>
+                                <?php if ($setting['help'] !== '') : ?>
+                                    <span class="settings-form__help" id="<?= $key ?>-help"><?= $setting['help'] ?></span>
+                                <?php endif; ?>
                             </div>
                         <?php elseif ($setting['type'] === SETTING_SECTION) : ?>
                             <?php $list_field($key, $setting['label'], $setting['help'], $setting['rows']); ?>

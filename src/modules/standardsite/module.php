@@ -25,7 +25,10 @@ return static function (): void {
     Hooks\add_filter('db.post_indexes', static fn(array $indexes): array => ['idx_post_standardsite_key' => 'standardsite_key']);
     Hooks\add_unique('settings.fields', __NAMESPACE__ . '\\settings_fields');
     Hooks\add_action('routes.register', static function (mixed $action, mixed $lookup): void {
-        \Lamb\Route\register_route('standard-site', __NAMESPACE__ . '\\respond_standard_site', $lookup);
+        // The root path remains available to posts and redirects from older installs.
+        if ($action === 'standard-site' && in_array($lookup, ['account', 'client-metadata.json', 'callback'], true)) {
+            \Lamb\Route\register_route($action, __NAMESPACE__ . '\\respond_standard_site', $lookup);
+        }
     });
     Hooks\add_filter('theme.part_dirs', static function (array $dirs): array {
         $dirs[] = __DIR__ . '/theme';

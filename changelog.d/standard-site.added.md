@@ -1,1 +1,2 @@
 - Connect an AT Protocol account and enable Standard.site publishing to share new public posts. Readers can open the original posts on your Lamb site.
+- Lamb now requires the OpenSSL and Sodium PHP extensions for all installations.

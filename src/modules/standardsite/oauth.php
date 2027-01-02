@@ -6,7 +6,10 @@ use Gimucco\Atproto\ClientConfig;
 use Gimucco\Atproto\ClientMetadataBuilder;
 use Gimucco\Atproto\OAuthClient;
 use Gimucco\Atproto\Session;
+use Gimucco\Atproto\SessionStoreInterface;
 use Gimucco\Atproto\Storage\FileSessionStore;
+use Gimucco\Atproto\Storage\InMemorySessionStore;
+use Gimucco\Atproto\StoredSession;
 use Nyholm\Psr7\Factory\Psr17Factory;
 
 use function Lamb\Bootstrap\data_dir;
@@ -64,18 +67,23 @@ function oauth_config(bool $initialize = false): ?ClientConfig
     );
 }
 
-function oauth_client(ClientConfig $config): OAuthClient
+function session_store(ClientConfig $config): FileSessionStore
 {
-    $factory = new Psr17Factory();
     $dir = data_dir() . '/standardsite/sessions';
     ensure_directory($dir, 0700);
     $key = $config->privateKey;
     if (!is_string($key)) {
         throw new \RuntimeException('Expected a PEM key for Standard.site session storage.');
     }
+    return new FileSessionStore($dir, $key);
+}
+
+function oauth_client(ClientConfig $config, ?SessionStoreInterface $store = null): OAuthClient
+{
+    $factory = new Psr17Factory();
     return new OAuthClient(
         config: $config,
-        sessionStore: new FileSessionStore($dir, $key),
+        sessionStore: $store ?? session_store($config),
         stateStore: new OwnerOAuthState(),
         httpClient: new GuardedOAuthHttpClient(),
         requestFactory: $factory,
@@ -109,7 +117,7 @@ function respond_standard_site(array $args): array
     if ($operation === 'callback' && $method === 'POST') {
         complete_connection();
     }
-    if ($operation !== null && $operation !== false && $operation !== '') {
+    if ($operation !== 'account') {
         return respond_404();
     }
     if ($method === 'POST') {
@@ -130,7 +138,7 @@ function begin_connection(): never
         redirect_uri(oauth_client($config)->beginAuthorization($handle));
     } catch (\Throwable) {
         $_SESSION['flash'][] = 'Could not connect to AT Protocol. Check the handle and your HTTPS site URL.';
-        redirect_uri('/standard-site');
+        redirect_uri('/standard-site/account');
     }
 }
 
@@ -162,27 +170,38 @@ function complete_connection(): never
         if (!is_resource($lock)) {
             throw new \RuntimeException('AT Protocol sync is in progress.');
         }
-        $client = oauth_client($config);
+        // The SDK saves the token exchange result before returning it for validation.
+        $pending = new InMemorySessionStore();
+        $client = oauth_client($config, $pending);
         $session = $client->completeAuthorization(
             request_string($_POST['code'] ?? null) ?? '',
             request_string($_POST['state'] ?? null) ?? '',
             request_string($_POST['iss'] ?? null) ?? '',
         );
-        $granted = explode(' ', $session->scope());
-        if (array_diff(explode(' ', OAUTH_SCOPE), $granted) !== []) {
-            throw new \RuntimeException('The account did not grant document and publication access.');
-        }
         $connection = connection();
         if (isset($connection['did']) && $connection['did'] !== $session->did) {
             $client->revokeSession($session);
             throw new \RuntimeException('Reconnect using the original AT Protocol account.');
         }
+        $candidate = $pending->findByDid($session->did);
+        if ($candidate === null) {
+            throw new \RuntimeException('The OAuth session is unavailable.');
+        }
+        persist_granted_session($candidate, session_store($config));
         save_connection($connection + ['did' => $session->did, 'key' => record_key()]);
         $_SESSION['flash'][] = 'AT Protocol account connected. Enable publishing in Settings.';
     } catch (\Throwable) {
         $_SESSION['flash'][] = 'Could not connect. Try again with the original account and grant publishing access.';
     }
-    redirect_uri('/standard-site');
+    redirect_uri('/standard-site/account');
+}
+
+function persist_granted_session(StoredSession $candidate, SessionStoreInterface $store): void
+{
+    if (array_diff(explode(' ', OAUTH_SCOPE), explode(' ', $candidate->scope)) !== []) {
+        throw new \RuntimeException('The account did not grant document and publication access.');
+    }
+    $store->save($candidate);
 }
 
 /** @return resource|false|null */

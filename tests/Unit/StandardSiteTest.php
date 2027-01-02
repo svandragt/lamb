@@ -2,6 +2,8 @@
 
 namespace Tests\Unit;
 
+use Gimucco\Atproto\Storage\InMemorySessionStore;
+use Gimucco\Atproto\StoredSession;
 use PHPUnit\Framework\TestCase;
 use RedBeanPHP\R;
 
@@ -15,6 +17,13 @@ class StandardSiteTest extends TestCase
         }
     }
 
+    private static function registerModule(): void
+    {
+        static $register;
+        $register ??= require __DIR__ . '/../../src/modules/standardsite/module.php';
+        $register();
+    }
+
     public function testHandleFieldDisablesMobileTextAssistance(): void
     {
         $GLOBALS['data'] = [];
@@ -25,6 +34,36 @@ class StandardSiteTest extends TestCase
         self::assertMatchesRegularExpression('/name="handle"[^>]*autocapitalize="none"/', $html);
         self::assertMatchesRegularExpression('/name="handle"[^>]*autocorrect="off"/', $html);
         self::assertMatchesRegularExpression('/name="handle"[^>]*spellcheck="false"/', $html);
+    }
+
+    public function testReconnectKeepsTheWorkingSessionWhenTheNewGrantLacksAccess(): void
+    {
+        $session = static fn(string $scope, string $token): StoredSession => new StoredSession(
+            'did:plc:example',
+            'blog.example',
+            'https://pds.example',
+            'https://auth.example',
+            'https://auth.example/token',
+            $token,
+            'refresh-token',
+            'dpop-key',
+            new \DateTimeImmutable('+1 hour'),
+            $scope,
+        );
+        $store = new InMemorySessionStore();
+        $original = $session(\Lamb\StandardSite\OAUTH_SCOPE, 'original-token');
+        $store->save($original);
+
+        try {
+            \Lamb\StandardSite\persist_granted_session($session('atproto', 'rejected-token'), $store);
+            self::fail('An incomplete grant must be rejected.');
+        } catch (\RuntimeException $failure) {
+            self::assertSame('The account did not grant document and publication access.', $failure->getMessage());
+        }
+        self::assertSame('original-token', $store->findByDid($original->did)?->accessToken);
+
+        \Lamb\StandardSite\persist_granted_session($session(\Lamb\StandardSite\OAUTH_SCOPE, 'renewed-token'), $store);
+        self::assertSame('renewed-token', $store->findByDid($original->did)?->accessToken);
     }
 
     public function testOnlyNewAuthorPostsAreEnrolledAndEditsKeepTheRecordKey(): void
@@ -45,14 +84,38 @@ class StandardSiteTest extends TestCase
         self::assertSame($key, $new->standardsite_key);
     }
 
+    public function testFirstPublicationSyncInvalidatesCachedHomePageWithoutAnyPosts(): void
+    {
+        $hooks = \Lamb\Hooks\registry();
+        R::addDatabase('standardsite-publication-test', 'sqlite::memory:');
+        R::selectDatabase('standardsite-publication-test');
+        try {
+            self::registerModule();
+            \Lamb\Bootstrap\ensure_schema();
+            \Lamb\Config\save_ini_text('site_title = Example');
+            $before = \Lamb\Response\latest_content_timestamp();
+            $connection = ['did' => 'did:plc:example', 'key' => 'publication-key'];
+            $publication = \Lamb\StandardSite\publication_record('https://example.com', 'Example');
+
+            \Lamb\StandardSite\sync($connection, $publication, static function (): void {
+            });
+
+            self::assertGreaterThan($before, \Lamb\Response\latest_content_timestamp());
+        } finally {
+            $registry = &\Lamb\Hooks\registry();
+            $registry = $hooks;
+            R::close();
+            R::selectDatabase('default');
+        }
+    }
+
     public function testSyncRetriesTheSameRecordAndWithdrawsItAfterTrash(): void
     {
         $hooks = \Lamb\Hooks\registry();
         R::addDatabase('standardsite-test', 'sqlite::memory:');
         R::selectDatabase('standardsite-test');
         try {
-            $register = require __DIR__ . '/../../src/modules/standardsite/module.php';
-            $register();
+            self::registerModule();
             \Lamb\Bootstrap\ensure_schema();
             R::freeze(true);
             $GLOBALS['config'] = ['standardsite_enabled' => 'false'];

@@ -30,7 +30,7 @@ function settings_fields(array $fields): array
         'type' => \Lamb\Config\SETTING_CHECKBOX,
         'label' => 'Publish new posts to Standard.site',
         'group' => 'Standard.site',
-        'help' => '<a href="/standard-site">Connect your AT Protocol account and check sync status</a>.',
+        'help' => '<a href="/standard-site/account">Connect your AT Protocol account and check sync status</a>.',
         'ini' => 'standardsite_enabled = false',
     ];
     return $fields;
@@ -151,7 +151,10 @@ function sync(array $connection, array $publication, callable $write): void
     if (($connection['publication'] ?? null) !== $publication) {
         $write(PUBLICATION, (string) $connection['key'], $publication);
         $connection['publication'] = $publication;
-        save_connection($connection);
+        \Lamb\with_write_transaction(static function () use ($connection): void {
+            save_connection($connection);
+            \Lamb\Response\bump_content_timestamp();
+        });
     }
     $uri = publication_uri($connection);
     if ($uri === null) {
