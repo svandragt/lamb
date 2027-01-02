@@ -19,7 +19,7 @@ The OAuth server reads Lamb's client metadata while Lamb starts the connection. 
 
 ## What gets published
 
-Lamb syncs new posts you write after you connect and enable publishing. It sends the title, description when available, and publication date. Untitled notes use the description as their title when available. A scheduled post syncs after it goes live. Lamb leaves your existing posts and imported feed items out of the sync.
+Lamb syncs new posts you write after you connect and enable publishing. It sends the title, description when available, and publication date. Untitled notes use the description as their title when available. New drafts sync when you publish them, and scheduled posts sync after they go live. Lamb leaves your existing posts and imported feed items out of the sync.
 
 Editing a synced post updates its record. Trashing it or reverting it to a draft removes its record when cron next reaches your AT Protocol server. Copies already collected by other services may remain.
 

@@ -200,6 +200,26 @@ class StandardSiteTest extends TestCase
             \Lamb\StandardSite\sync($connection, $publication, $write);
             self::assertSame($requests[4], $requests[6]);
             self::assertNull(R::findOne('standardsitejob', 'record_key = ?', [$post->standardsite_key]));
+
+            $draft = R::dispense('post');
+            $draft->created = '2026-01-01 12:00:00';
+            $draft->draft = 1;
+            \Lamb\Post\save($draft, ['notify' => true]);
+
+            $imported = R::dispense('post');
+            $imported->created = $draft->created;
+            \Lamb\Post\save($imported);
+            self::assertNull($imported->standardsite_key);
+
+            $beforePublishing = $requests;
+            \Lamb\StandardSite\sync($connection, $publication, $write);
+            self::assertSame($beforePublishing, $requests);
+
+            $draft->draft = 0;
+            \Lamb\Post\save($draft, ['notify' => true]);
+            \Lamb\StandardSite\sync($connection, $publication, $write);
+            self::assertCount(count($beforePublishing) + 1, $requests);
+            self::assertSame('/status/' . $draft->id, end($requests)[2]['path']);
         } finally {
             $registry = &\Lamb\Hooks\registry();
             $registry = $hooks;
